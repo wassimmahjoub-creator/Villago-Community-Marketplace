@@ -11,7 +11,9 @@ import {
   Modal,
   useWindowDimensions,
   ActivityIndicator,
+  Animated as RNAnimated,
 } from 'react-native';
+import { Audio } from 'expo-av';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
@@ -21,7 +23,7 @@ import { useTheme } from '@/lib/theme';
 import { VendorSearchCard } from '@/components/VendorCard';
 import { AnimatedListItem } from '@/components/AnimatedList';
 import Colors from '@/constants/colors';
-import { apiRequest } from '@/lib/query-client';
+import { apiRequest, getApiUrl, getAuthToken } from '@/lib/query-client';
 
 const SERVICE_TYPES = [
   'Legal', 'Healthcare', 'Food', 'Housing', 'Education', 'Beauty', 'Other',
@@ -77,6 +79,12 @@ export default function SearchScreen() {
   const [showCommunityModal, setShowCommunityModal] = useState(false);
   const [showServiceModal, setShowServiceModal] = useState(false);
   const [showSortModal, setShowSortModal] = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
+  const [isTranscribing, setIsTranscribing] = useState(false);
+  const recordingRef = useRef<Audio.Recording | null>(null);
+  const webMediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const webChunksRef = useRef<Blob[]>([]);
+  const pulseAnim = useRef(new RNAnimated.Value(1)).current;
 
   const webTopInset = Platform.OS === 'web' ? 67 : 0;
   const numColumns = Platform.OS === 'web' && width >= 900 ? 3 : Platform.OS === 'web' && width >= 600 ? 2 : 1;
@@ -87,6 +95,115 @@ export default function SearchScreen() {
     debounceTimer.current = setTimeout(() => {
       setDebouncedQuery(text);
     }, 300);
+  }, []);
+
+  const startSearchPulse = () => {
+    RNAnimated.loop(
+      RNAnimated.sequence([
+        RNAnimated.timing(pulseAnim, { toValue: 1.3, duration: 600, useNativeDriver: true }),
+        RNAnimated.timing(pulseAnim, { toValue: 1, duration: 600, useNativeDriver: true }),
+      ])
+    ).start();
+  };
+
+  const stopSearchPulse = () => {
+    pulseAnim.stopAnimation();
+    pulseAnim.setValue(1);
+  };
+
+  const handleMicPress = useCallback(async () => {
+    if (isRecording) {
+      await stopVoiceRecording();
+      return;
+    }
+    if (isTranscribing) return;
+
+    if (Platform.OS === 'web') {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        webChunksRef.current = [];
+        const mediaRecorder = new MediaRecorder(stream, { mimeType: 'audio/webm' });
+        mediaRecorder.ondataavailable = (e) => {
+          if (e.data.size > 0) webChunksRef.current.push(e.data);
+        };
+        mediaRecorder.start();
+        webMediaRecorderRef.current = mediaRecorder;
+        setIsRecording(true);
+        startSearchPulse();
+      } catch {
+        return;
+      }
+      return;
+    }
+
+    try {
+      const { status } = await Audio.requestPermissionsAsync();
+      if (status !== 'granted') return;
+      await Audio.setAudioModeAsync({ allowsRecordingIOS: true, playsInSilentModeIOS: true });
+      const { recording } = await Audio.Recording.createAsync(Audio.RecordingOptionsPresets.HIGH_QUALITY);
+      recordingRef.current = recording;
+      setIsRecording(true);
+      startSearchPulse();
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    } catch (err) {
+      console.error('Mic permission error:', err);
+    }
+  }, [isRecording, isTranscribing]);
+
+  const stopVoiceRecording = useCallback(async () => {
+    stopSearchPulse();
+    setIsRecording(false);
+    setIsTranscribing(true);
+    if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+
+    try {
+      const baseUrl = getApiUrl();
+      const token = await getAuthToken();
+      const formData = new FormData();
+
+      if (Platform.OS === 'web') {
+        const recorder = webMediaRecorderRef.current;
+        if (!recorder) { setIsTranscribing(false); return; }
+        const blob = await new Promise<Blob>((resolve) => {
+          recorder.onstop = () => {
+            resolve(new Blob(webChunksRef.current, { type: 'audio/webm' }));
+          };
+          recorder.stop();
+          recorder.stream.getTracks().forEach(t => t.stop());
+        });
+        webMediaRecorderRef.current = null;
+        formData.append('audio', blob, 'recording.webm');
+      } else {
+        if (!recordingRef.current) { setIsTranscribing(false); return; }
+        await recordingRef.current.stopAndUnloadAsync();
+        const uri = recordingRef.current.getURI();
+        recordingRef.current = null;
+        if (!uri) { setIsTranscribing(false); return; }
+        await Audio.setAudioModeAsync({ allowsRecordingIOS: false });
+        const { File: ExpoFile } = await import('expo-file-system');
+        const file = new ExpoFile(uri);
+        formData.append('audio', file as any);
+      }
+
+      const uploadFetch = Platform.OS === 'web' ? globalThis.fetch : (await import('expo/fetch')).fetch;
+      const res = await uploadFetch(`${baseUrl}api/ai/transcribe`, {
+        method: 'POST',
+        headers: { ...(token ? { 'Authorization': `Bearer ${token}` } : {}) },
+        body: formData,
+      });
+
+      if (!res.ok) throw new Error(`Transcription failed: ${res.status}`);
+      const data = await res.json();
+      if (data.text && data.text.trim()) {
+        const transcribed = data.text.trim();
+        setQuery(transcribed);
+        setDebouncedQuery(transcribed);
+      }
+    } catch (err) {
+      console.error('Voice search error:', err);
+    } finally {
+      setIsTranscribing(false);
+    }
   }, []);
 
   const { data: communitiesData } = useQuery<{ communities: Array<{ id: string; name: string; type: string; color: string; icon: string }> }>({
@@ -206,21 +323,35 @@ export default function SearchScreen() {
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <View style={[styles.header, { paddingTop: insets.top + webTopInset + 8, backgroundColor: theme.surface, borderBottomColor: theme.border }]}>
-        <View style={[styles.searchBar, { backgroundColor: theme.surfaceSecondary, borderColor: theme.border }]}>
+        <View style={[styles.searchBar, { backgroundColor: theme.surfaceSecondary, borderColor: theme.border }, isRecording && { borderColor: Colors.error }]}>
           <Feather name="search" size={18} color={theme.textTertiary} />
           <TextInput
             ref={inputRef}
             style={[styles.searchInput, { color: theme.text }]}
-            placeholder="Search services, professionals, or communities..."
-            placeholderTextColor={theme.textTertiary}
+            placeholder={isTranscribing ? "Transcribing..." : isRecording ? "Listening..." : "Search services, professionals..."}
+            placeholderTextColor={isRecording ? Colors.error : theme.textTertiary}
             value={query}
             onChangeText={handleQueryChange}
             autoCapitalize="none"
+            editable={!isRecording && !isTranscribing}
             testID="search-input"
           />
-          {query.length > 0 && (
+          {query.length > 0 && !isRecording && !isTranscribing && (
             <Pressable onPress={() => { setQuery(''); setDebouncedQuery(''); }}>
               <Feather name="x" size={18} color={theme.textTertiary} />
+            </Pressable>
+          )}
+          {isTranscribing ? (
+            <ActivityIndicator size="small" color={Colors.primary} />
+          ) : (
+            <Pressable onPress={handleMicPress} style={styles.micBtn} testID="voice-search-btn">
+              {isRecording ? (
+                <RNAnimated.View style={{ transform: [{ scale: pulseAnim }] }}>
+                  <Feather name="mic-off" size={18} color={Colors.error} />
+                </RNAnimated.View>
+              ) : (
+                <Feather name="mic" size={18} color={Colors.primary} />
+              )}
             </Pressable>
           )}
         </View>
@@ -499,6 +630,13 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 15,
     fontFamily: 'Inter_400Regular',
+  },
+  micBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   filtersScroll: {
     maxHeight: 56,
