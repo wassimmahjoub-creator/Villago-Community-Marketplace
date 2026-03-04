@@ -1,0 +1,422 @@
+BUILD: Konekt — Community Marketplace App (Complete Platform)
+
+REFERENCE DESIGNS: 
+I have HTML designs for 8 screens (Profile, Reviews, Search, AI Chat, Booking, Home, Referrals, Favorites) with these key features:
+- Mobile-first (max-width 430px)
+- Dark mode support
+- Material Design icons
+- Community verification badges
+- AI match scores
+- Cultural tags on reviews
+
+BRAND IDENTITY:
+- Name: "Konekt" (not DiasporaConnect)
+- Tagline: "Find your people. Trust your services."
+- Primary: Teal #0D9488 (trust, growth)
+- Secondary: Coral #F97316 (action, energy)
+- Accent: Purple #8B5CF6 (AI, premium)
+- Success: Green #22C55E
+- Background: Light #F9FAFB / Dark #111827
+- Font: Inter (clean, modern)
+
+TECH STACK:
+- Next.js 14 (App Router)
+- TypeScript
+- Tailwind CSS
+- shadcn/ui components
+- Replit Auth (built-in)
+- PostgreSQL (Neon)
+- Drizzle ORM
+- Replit Object Storage (photos/videos)
+
+DATABASE SCHEMA:
+
+Table: users
+- id: uuid, primary key
+- email: varchar(255), unique
+- name: varchar(255)
+- user_type: enum('seeker', 'vendor')
+- avatar_url: varchar(500)
+- created_at: timestamp
+- updated_at: timestamp
+
+Table: communities
+- id: uuid, primary key
+- name: varchar(100) // "Somali", "French-speaking", "LGBTQ+"
+- type: enum('nationality', 'language', 'identity', 'life_stage')
+- color: varchar(7) // hex for UI
+- icon: varchar(50) // Lucide icon name
+
+Table: user_communities
+- user_id: uuid → users.id
+- community_id: uuid → communities.id
+- is_primary: boolean
+- joined_at: timestamp
+
+Table: vendor_profiles
+- user_id: uuid → users.id, primary key
+- business_name: varchar(255)
+- title: varchar(255) // "Immigration Attorney"
+- description: text
+- services: varchar(255)[] // ["Legal", "Immigration"]
+- languages: varchar(100)[]
+- location_lat: decimal
+- location_lng: decimal
+- location_address: text
+- phone: varchar(20)
+- whatsapp: varchar(20)
+- is_active: boolean // requires subscription
+- subscription_tier: enum('basic', 'pro', 'premium')
+- subscription_expires_at: timestamp
+- video_intro_url: varchar(500)
+- verification_status: enum('unverified', 'pending', 'verified')
+- created_at: timestamp
+
+Table: reviews
+- id: uuid, primary key
+- vendor_id: uuid → vendor_profiles.user_id
+- user_id: uuid → users.id
+- rating: integer (1-5)
+- content: text
+- cultural_tags: varchar(100)[] // ["Speaks my language", "Culturally sensitive"]
+- created_at: timestamp
+
+Table: community_confirmations
+- vendor_id: uuid → vendor_profiles.user_id
+- community_id: uuid → communities.id
+- user_id: uuid → users.id
+- created_at: timestamp
+- UNIQUE(vendor_id, community_id, user_id)
+
+Table: subscriptions
+- id: uuid, primary key
+- vendor_id: uuid → vendor_profiles.user_id
+- stripe_customer_id: varchar(255)
+- stripe_subscription_id: varchar(255)
+- tier: enum('basic', 'pro', 'premium')
+- status: enum('active', 'canceled', 'past_due')
+- current_period_start: timestamp
+- current_period_end: timestamp
+
+Table: analytics_events
+- id: uuid, primary key
+- vendor_id: uuid
+- event_type: enum('impression', 'profile_view', 'contact_click', 'save', 'review')
+- user_id: uuid, nullable
+- community_id: uuid, nullable
+- created_at: timestamp
+
+SCREENS TO BUILD (in order):
+
+SCREEN 1: ONBOARDING FLOW
+Step 1 - Welcome:
+- Full-screen gradient background (teal to dark teal)
+- Konekt logo (stylized "K" with connection nodes)
+- Tagline: "Find your people. Trust your services."
+- "Get Started" button (coral, large, rounded)
+- "Already have an account? Log in" link
+
+Step 2 - Community Selection:
+- Header: "Which communities do you belong to?"
+- Subheader: "Select up to 5. This helps us match you with the right people."
+- Grid of community cards (2 columns):
+  - Icon (Lucide: Globe, Languages, Users, Heart)
+  - Name: "Somali", "French-speaking", "LGBTQ+", "Newcomer"
+  - Color-coded borders (blue=nationality, green=language, purple=identity, orange=life_stage)
+  - Selected state: filled background, checkmark
+  - "Primary" badge on one selection
+- Search bar to filter communities
+- "Continue" button (disabled until 1 selected)
+
+Step 3 - User Type:
+- Two large cards:
+  - "I'm looking for services" → seeker (icon: Search)
+  - "I offer services" → vendor (icon: Briefcase, shows "Subscription required" badge)
+- Brief explanation text under each
+
+SCREEN 2: HOME DISCOVERY (Main Feed)
+Header:
+- Konekt logo + name
+- Notification bell icon
+- Search bar: "Search services, professionals, or communities"
+
+Hero Section:
+- Headline: "Find a professional who understands your culture."
+- Subheadline with animated text rotation: "your culture" | "your language" | "your journey"
+
+Category Grid (4 columns):
+- Health (medical icon, blue)
+- Legal (gavel icon, amber)
+- Home Services (wrench icon, green)
+- Food (utensils icon, orange)
+- Finance (wallet icon, emerald)
+- Education (book icon, primary)
+- Beauty (sparkles icon, pink)
+- More (grid icon, gray)
+
+Featured Professionals (horizontal scroll):
+- Card: Photo, name, title, rating stars, community badges, "Verified" checkmark
+- "Top Rated in Your Community" section
+
+Community Events (horizontal scroll):
+- Event card: Date badge, image, title, time/location, "RSVP" button
+
+AI Assistant FAB:
+- Floating button bottom-right: "Ask Konekt AI" with sparkle icon
+- Pulsing animation to draw attention
+
+Bottom Navigation (5 tabs):
+- Explore (compass icon, active)
+- Search (search icon)
+- Saved (bookmark icon)
+- Messages (chat icon)
+- Profile (user icon)
+
+SCREEN 3: SEARCH RESULTS
+Header:
+- Back arrow
+- Search input with current query
+- Filter button
+
+Active Filters (horizontal scroll):
+- "Swahili ✕" (removable)
+- "Open Now" 
+- "Price ▼"
+- "Experience ▼"
+- "Match Score ▼"
+
+Results List:
+- Each card:
+  - Photo (left, square)
+  - Verification badge (gold checkmark)
+  - Name, title
+  - Star rating + review count
+  - Community match percentage (purple badge: "98% Match")
+  - Language tags
+  - "Open Now" or "Closed" status
+  - Brief description
+  - "View Profile" button
+  - Message icon button
+
+Empty State:
+- Illustration
+- "No results found"
+- Suggestions: "Try expanding your search radius" or "Select 'Any community'"
+
+SCREEN 4: VENDOR PROFILE
+Header:
+- Back arrow
+- "Professional Profile" title
+- Share button
+
+Profile Header:
+- Large circular photo with verification badge
+- Name, title
+- Languages spoken
+- Star rating (large) + review count
+- Community confirmation count ("✓ 42 Somali community members")
+
+Action Buttons:
+- "Book Appointment" (primary, full width)
+- "Message" (secondary, outline)
+- "Call Office" (tertiary, text only)
+
+About Section:
+- "About & Cultural Expertise" header
+- Bio text
+- Cultural expertise tags (pills)
+
+Reviews Section:
+- "Community Reviews" header + "Write a review" link
+- Review cards:
+  - User photo, name, date
+  - Star rating
+  - Review text
+  - Cultural tags (colored pills: "Culturally Sensitive", "Language Mastery")
+
+Community Recommendations:
+- Horizontal scroll of similar professionals
+
+Upcoming Events:
+- If vendor hosts events, show date cards
+
+SCREEN 5: WRITE REVIEW
+Header:
+- Close button
+- "Write a Review" title
+- "Post" button (primary)
+
+Professional Preview:
+- Small photo, name, title, verification badge
+
+Rating Section:
+- "How was your experience?"
+- 5 large star icons (tap to rate)
+- "Tap a star to rate" helper text
+
+Detailed Feedback:
+- Text area: "Tell the community about the service, cultural understanding, and overall professionalism..."
+
+Cultural Tags:
+- "Community Highlights" header
+- Toggle pills: "Speaks my language", "Understands background", "Highly professional", "Great for families", "Fast response"
+- Selected state: filled with checkmark
+
+Photo Upload:
+- "Add Photos" button with camera icon
+- "Show the community the office or work done"
+
+Private Feedback Toggle:
+- "Private Feedback" label
+- "Share thoughts only with the Konekt team"
+- Toggle switch
+
+SCREEN 6: AI ASSISTANT CHAT
+Header:
+- Back arrow
+- "Konekt AI Assistant" title
+- "Online" status indicator
+
+Chat Area:
+- AI welcome: "Hi! I'm Konekt AI. What are you looking for today?"
+- User message bubbles (right, primary color)
+- AI message bubbles (left, gray background)
+- AI avatar: Robot icon in primary circle
+
+Example Interaction:
+- User: "I need an Arabic speaking immigration lawyer in Montreal"
+- AI: "I found 3 Immigration Lawyers in Montreal who speak Arabic..."
+- AI shows 2-3 vendor cards inline (photo, name, rating, specialty)
+- Quick reply chips: "Show more like this", "Check availability", "What are their fees?"
+
+Input Area:
+- Text input with placeholder "Type a message..."
+- Microphone icon (voice input)
+- Send button (primary, circular)
+- Quick action chips above input
+
+SCREEN 7: APPOINTMENT BOOKING
+Header:
+- Back arrow
+- "Book Appointment" title
+
+Professional Preview:
+- Small photo, name, title, verification badge
+
+Calendar Section:
+- Month selector (October 2023)
+- Horizontal scroll of dates
+- Selected date: primary background, white text
+- Available dates: white background
+- Unavailable: grayed out
+
+Time Slots:
+- "Morning Slots" (sun icon)
+- "Afternoon Slots" (sun icon filled)
+- "Evening Slots" (moon icon)
+- Grid of time buttons
+- Selected: primary border and background
+- Unavailable: strikethrough, gray
+
+Booking Summary (sticky bottom):
+- Selected date and time
+- Consultation fee
+- "Confirm Booking" button (primary, full width)
+
+SCREEN 8: VENDOR DASHBOARD (Growth Center)
+Header:
+- "Konekt Growth Center" title
+- Settings icon
+
+ROI Card (prominent):
+- "This Month's ROI"
+- Large number: "$2,741"
+- "Net profit from 27x return on your $99 subscription"
+- [Upgrade to Premium] button
+
+Visibility Score:
+- Circular progress: 72/100
+- "+5 vs last month"
+- "View Details" link
+
+Quick Wins (actionable cards):
+- "Add video intro → +15% conversion" [Add Now]
+- "Run review campaign → +8 reviews" [$9]
+- "Target 'French-speaking' → 20 new leads" [Update]
+
+Analytics Tabs:
+- Overview, Analytics, Boost, Profile
+
+Charts (Analytics tab):
+- Line chart: Last 30 days profile views
+- Pie chart: Community breakdown
+- Bar chart: Conversion rate
+
+Boost Center:
+- "Konekt Search Boost" $19 (48h top placement)
+- "Community Spotlight" $29/week
+- "Newcomer Priority" $39/week
+- "Review Accelerator" $9
+
+Competitor Watch:
+- "You're #2 in Somali Lawyers"
+- "Gap to #1: 12 reviews, 1 video"
+- [Analyze Competitors] button
+
+SCREEN 9: REFERRAL REWARDS
+Header:
+- Back arrow
+- "Referral Rewards" title
+
+Hero Card:
+- Gradient background (primary to dark)
+- "Grow our Community" badge
+- "Invite a friend, you both get $10 credit"
+
+Referral Code Section:
+- "Your Unique Referral Code"
+- Large code: "KONEKT2024"
+- Copy button
+
+Share Buttons:
+- "Invite Friends" (primary, full width)
+- "WhatsApp" (green)
+- "Email" (gray)
+
+Rewards Dashboard:
+- Current balance: "$40.00"
+- Progress bar: "4 referrals, 1 more for $50 bonus"
+- "Successful Referrals" list with names, dates, amounts
+
+SCREEN 10: SAVED FAVORITES
+Header:
+- Back arrow
+- "Saved Favorites" title
+- More options
+
+Search Bar:
+- "Search your saved professionals..."
+
+Collections Grid (2 columns):
+- Collection cards with background image
+- Gradient overlay
+- Title, count, tag (e.g., "3 Languages", "Verified Only")
+
+Recent Saves (horizontal scroll):
+- Professional cards (photo, name, specialty, languages, heart icon to unsave)
+
+ANIMATIONS & INTERACTIONS:
+- Page transitions: fade-in 300ms
+- Button press: scale 0.98
+- Card hover: translateY(-2px), shadow increase
+- Loading: skeleton screens (pulse)
+- Toast notifications: slide in from bottom
+- AI typing: dots animation
+
+SECURITY & PERFORMANCE:
+- All API routes authenticated
+- Rate limiting: 100 req/min
+- Images optimized, lazy loaded
+- Database indexes on search fields
+
+Begin implementation. Start with onboarding, then home, then search, then profiles, then dashboard. Build mobile-first, test on 375px width.
