@@ -9,8 +9,10 @@ import {
   Platform,
   ActivityIndicator,
   KeyboardAvoidingView,
+  Animated as RNAnimated,
 } from 'react-native';
 import { fetch } from 'expo/fetch';
+import { Audio } from 'expo-av';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
@@ -65,8 +67,148 @@ export default function ChatScreen() {
   const [isStreaming, setIsStreaming] = useState(false);
   const [showTyping, setShowTyping] = useState(false);
   const [conversationId, setConversationId] = useState<number | null>(null);
+  const [isRecording, setIsRecording] = useState(false);
+  const [isTranscribing, setIsTranscribing] = useState(false);
+  const recordingRef = useRef<Audio.Recording | null>(null);
+  const pulseAnim = useRef(new RNAnimated.Value(1)).current;
   const inputRef = useRef<TextInput>(null);
   const webTopInset = Platform.OS === 'web' ? 67 : 0;
+
+  const startPulse = () => {
+    RNAnimated.loop(
+      RNAnimated.sequence([
+        RNAnimated.timing(pulseAnim, { toValue: 1.3, duration: 600, useNativeDriver: true }),
+        RNAnimated.timing(pulseAnim, { toValue: 1, duration: 600, useNativeDriver: true }),
+      ])
+    ).start();
+  };
+
+  const stopPulse = () => {
+    pulseAnim.stopAnimation();
+    pulseAnim.setValue(1);
+  };
+
+  const webMediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const webChunksRef = useRef<Blob[]>([]);
+
+  const handleMicPress = async () => {
+    if (isStreaming || isTranscribing) return;
+
+    if (isRecording) {
+      await stopRecording();
+      return;
+    }
+
+    if (Platform.OS === 'web') {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        startWebRecording(stream);
+      } catch {
+        return;
+      }
+      return;
+    }
+
+    try {
+      const { status } = await Audio.requestPermissionsAsync();
+      if (status !== 'granted') return;
+      await startNativeRecording();
+    } catch (err) {
+      console.error('Mic permission error:', err);
+    }
+  };
+
+  const startWebRecording = (stream: MediaStream) => {
+    webChunksRef.current = [];
+    const mediaRecorder = new MediaRecorder(stream, { mimeType: 'audio/webm' });
+    mediaRecorder.ondataavailable = (e) => {
+      if (e.data.size > 0) webChunksRef.current.push(e.data);
+    };
+    mediaRecorder.start();
+    webMediaRecorderRef.current = mediaRecorder;
+    setIsRecording(true);
+    startPulse();
+  };
+
+  const startNativeRecording = async () => {
+    try {
+      await Audio.setAudioModeAsync({
+        allowsRecordingIOS: true,
+        playsInSilentModeIOS: true,
+      });
+
+      const { recording } = await Audio.Recording.createAsync(
+        Audio.RecordingOptionsPresets.HIGH_QUALITY
+      );
+      recordingRef.current = recording;
+      setIsRecording(true);
+      startPulse();
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    } catch (err) {
+      console.error('Recording start error:', err);
+    }
+  };
+
+  const stopRecording = async () => {
+    stopPulse();
+    setIsRecording(false);
+    setIsTranscribing(true);
+    if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+
+    try {
+      const baseUrl = getApiUrl();
+      const token = await getAuthToken();
+      const formData = new FormData();
+
+      if (Platform.OS === 'web') {
+        const recorder = webMediaRecorderRef.current;
+        if (!recorder) { setIsTranscribing(false); return; }
+
+        const blob = await new Promise<Blob>((resolve) => {
+          recorder.onstop = () => {
+            resolve(new Blob(webChunksRef.current, { type: 'audio/webm' }));
+          };
+          recorder.stop();
+          recorder.stream.getTracks().forEach(t => t.stop());
+        });
+
+        webMediaRecorderRef.current = null;
+        formData.append('audio', blob, 'recording.webm');
+      } else {
+        if (!recordingRef.current) { setIsTranscribing(false); return; }
+        await recordingRef.current.stopAndUnloadAsync();
+        const uri = recordingRef.current.getURI();
+        recordingRef.current = null;
+
+        if (!uri) { setIsTranscribing(false); return; }
+        await Audio.setAudioModeAsync({ allowsRecordingIOS: false });
+
+        const { File: ExpoFile } = await import('expo-file-system');
+        const file = new ExpoFile(uri);
+        formData.append('audio', file as any);
+      }
+
+      const uploadFetch = Platform.OS === 'web' ? globalThis.fetch : (await import('expo/fetch')).fetch;
+      const res = await uploadFetch(`${baseUrl}api/ai/transcribe`, {
+        method: 'POST',
+        headers: {
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
+        },
+        body: formData,
+      });
+
+      if (!res.ok) throw new Error(`Transcription failed: ${res.status}`);
+
+      const data = await res.json();
+      if (data.text && data.text.trim()) {
+        handleSend(data.text.trim());
+      }
+    } catch (err) {
+      console.error('Transcription error:', err);
+    } finally {
+      setIsTranscribing(false);
+    }
+  };
 
   const handleSend = async (text: string) => {
     const trimmed = text.trim();
@@ -444,30 +586,53 @@ export default function ChatScreen() {
         backgroundColor: theme.surface,
         borderTopColor: theme.border,
       }]}>
-        <View style={[styles.inputContainer, { backgroundColor: theme.surfaceSecondary, borderColor: theme.border }]}>
-          <TextInput
-            ref={inputRef}
-            style={[styles.input, { color: theme.text }]}
-            placeholder="Ask Konekt AI anything..."
-            placeholderTextColor={theme.textTertiary}
-            value={input}
-            onChangeText={setInput}
-            multiline
-            maxLength={500}
-            blurOnSubmit={false}
-            editable={!isStreaming}
-          />
-        </View>
-        <Pressable
-          style={[styles.sendButton, (!input.trim() || isStreaming) && { opacity: 0.5 }]}
-          onPress={() => {
-            handleSend(input);
-            inputRef.current?.focus();
-          }}
-          disabled={!input.trim() || isStreaming}
-        >
-          <Feather name="send" size={18} color="#FFFFFF" />
-        </Pressable>
+        {isRecording ? (
+          <View style={styles.recordingBar}>
+            <RNAnimated.View style={[styles.recordingDot, { transform: [{ scale: pulseAnim }] }]} />
+            <Text style={[styles.recordingText, { color: Colors.error }]}>Recording...</Text>
+            <Pressable style={styles.recordingStopBtn} onPress={stopRecording}>
+              <Feather name="square" size={18} color="#FFFFFF" />
+            </Pressable>
+          </View>
+        ) : (
+          <>
+            <Pressable
+              style={[styles.micButton, { backgroundColor: isTranscribing ? Colors.primary + '20' : theme.surfaceSecondary }]}
+              onPress={handleMicPress}
+              disabled={isStreaming || isTranscribing}
+            >
+              {isTranscribing ? (
+                <ActivityIndicator size="small" color={Colors.primary} />
+              ) : (
+                <Feather name="mic" size={20} color={Colors.primary} />
+              )}
+            </Pressable>
+            <View style={[styles.inputContainer, { backgroundColor: theme.surfaceSecondary, borderColor: theme.border }]}>
+              <TextInput
+                ref={inputRef}
+                style={[styles.input, { color: theme.text }]}
+                placeholder={isTranscribing ? "Transcribing..." : "Ask Konekt AI anything..."}
+                placeholderTextColor={theme.textTertiary}
+                value={input}
+                onChangeText={setInput}
+                multiline
+                maxLength={500}
+                blurOnSubmit={false}
+                editable={!isStreaming && !isTranscribing}
+              />
+            </View>
+            <Pressable
+              style={[styles.sendButton, (!input.trim() || isStreaming || isTranscribing) && { opacity: 0.5 }]}
+              onPress={() => {
+                handleSend(input);
+                inputRef.current?.focus();
+              }}
+              disabled={!input.trim() || isStreaming || isTranscribing}
+            >
+              <Feather name="send" size={18} color="#FFFFFF" />
+            </Pressable>
+          </>
+        )}
       </View>
     </KeyboardAvoidingView>
   );
@@ -742,5 +907,39 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 2,
+  },
+  micButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 2,
+  },
+  recordingBar: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 4,
+  },
+  recordingDot: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: Colors.error,
+  },
+  recordingText: {
+    flex: 1,
+    fontSize: 15,
+    fontFamily: 'Inter_600SemiBold',
+  },
+  recordingStopBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: Colors.error,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

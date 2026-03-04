@@ -56,6 +56,7 @@ Konekt is a mobile-first community marketplace app that connects diaspora commun
 - GET `/api/vendor/analytics` - Vendor analytics data (views, community traffic)
 - POST `/api/ai/chat` - AI chat with streaming (SSE), function calling for vendor search
 - POST `/api/ai/feedback` - Thumbs up/down feedback on AI messages
+- POST `/api/ai/transcribe` - Voice-to-text transcription via OpenAI Whisper (multipart audio upload)
 
 ## App Structure
 
@@ -112,7 +113,7 @@ Konekt is a mobile-first community marketplace app that connects diaspora commun
 - Promotion boosts: Search Boost ($19), Community Spotlight ($29/wk), Newcomer Priority ($39/wk), Review Accelerator ($9)
 - Profile view tracking and analytics (30-day views by day, community traffic breakdown)
 - Appointment booking with date/time selection
-- AI chat assistant powered by GPT-4o with real vendor search via function calling, streaming responses, conversation persistence, and thumbs up/down feedback
+- AI chat assistant powered by GPT-4o with real vendor search via function calling, streaming responses, conversation persistence, thumbs up/down feedback, and voice input (mic → Whisper transcription)
 - Saved favorites with toast feedback
 - Referral rewards system
 - Profile page with real user data, communities, logout

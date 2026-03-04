@@ -4,7 +4,7 @@ import express from "express";
 import path from "path";
 import { storage, seedCommunities } from "./storage";
 import { hashPassword, verifyPassword, generateToken, verifyToken, authMiddleware, type AuthRequest } from "./auth";
-import { upload } from "./upload";
+import { upload, audioUpload } from "./upload";
 import { insertUserSchema, loginSchema } from "@shared/schema";
 import { createCheckoutSession, createPromotionCheckout, createCustomerPortalSession, constructWebhookEvent, handleWebhookEvent, TIER_PRICES, PROMOTION_PRICES } from "./stripe";
 import { streamAIChat } from "./ai-chat";
@@ -580,6 +580,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (err) {
       console.error("Feedback error:", err);
       return res.status(500).json({ message: "Failed to save feedback" });
+    }
+  });
+
+  app.post("/api/ai/transcribe", authMiddleware, audioUpload.single("audio"), async (req: AuthRequest, res) => {
+    const filePath = req.file?.path;
+    try {
+      if (!req.file || !filePath) {
+        return res.status(400).json({ message: "No audio file provided" });
+      }
+
+      const OpenAI = (await import("openai")).default;
+      const fs = await import("fs");
+
+      const openai = new OpenAI({
+        apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
+        baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
+      });
+
+      const transcription = await openai.audio.transcriptions.create({
+        file: fs.createReadStream(filePath),
+        model: "whisper-1",
+      });
+
+      return res.json({ text: transcription.text });
+    } catch (err) {
+      console.error("Transcription error:", err);
+      return res.status(500).json({ message: "Failed to transcribe audio" });
+    } finally {
+      if (filePath) {
+        try { (await import("fs")).unlinkSync(filePath); } catch {}
+      }
     }
   });
 

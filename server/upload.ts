@@ -41,3 +41,28 @@ export const upload = multer({
     }
   },
 });
+
+export const audioUpload = multer({
+  storage,
+  limits: {
+    fileSize: 10 * 1024 * 1024,
+  },
+  fileFilter: (_req, file, cb) => {
+    const allowedTypes = [
+      "audio/mp4",
+      "audio/m4a",
+      "audio/x-m4a",
+      "audio/mpeg",
+      "audio/mp3",
+      "audio/wav",
+      "audio/webm",
+      "audio/ogg",
+      "audio/x-caf",
+    ];
+    if (allowedTypes.includes(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(new Error("Invalid audio file type."));
+    }
+  },
+});
