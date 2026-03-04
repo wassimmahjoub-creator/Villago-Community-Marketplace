@@ -83,8 +83,10 @@ Konekt is a mobile-first community marketplace app that connects diaspora commun
 - User type selection (seeker/vendor)
 - Vendor setup with photo/video upload, services/languages chips, location
 - Home discovery with animated hero, category grid, featured vendors
-- Search with filters, match scoring, and staggered list animations
-- Vendor profiles with reviews and cultural tags
+- Search with API-backed filtering, infinite scroll, community/service dropdowns, sort options, has-video & newcomer-friendly toggles, responsive multi-column layout
+- Community confirmations: users confirm vendors serve their community (confirmation counts displayed on cards)
+- Vendor profiles with real API data, community confirmation voting, WhatsApp contact
+- Subscription tiers (basic/pro/premium) affecting search ranking
 - Appointment booking with date/time selection
 - AI chat assistant with vendor recommendations
 - Saved favorites with toast feedback

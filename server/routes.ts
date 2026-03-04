@@ -3,7 +3,7 @@ import { createServer, type Server } from "node:http";
 import express from "express";
 import path from "path";
 import { storage, seedCommunities } from "./storage";
-import { hashPassword, verifyPassword, generateToken, authMiddleware, type AuthRequest } from "./auth";
+import { hashPassword, verifyPassword, generateToken, verifyToken, authMiddleware, type AuthRequest } from "./auth";
 import { upload } from "./upload";
 import { insertUserSchema, loginSchema } from "@shared/schema";
 
@@ -243,6 +243,82 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (err) {
       console.error("Get vendor profile error:", err);
       return res.status(500).json({ message: "Failed to fetch vendor profile" });
+    }
+  });
+
+  app.get("/api/search", async (req, res) => {
+    try {
+      const {
+        q, communities: comms, service, lat, lng, radius,
+        sort, hasVideo, newcomerFriendly, page, limit,
+      } = req.query;
+
+      let requesterId: string | undefined;
+      const authHeader = req.headers.authorization;
+      if (authHeader?.startsWith("Bearer ")) {
+        const payload = verifyToken(authHeader.slice(7));
+        if (payload) requesterId = payload.userId;
+      }
+
+      const communityIds = comms ? (comms as string).split(",").filter(Boolean) : undefined;
+
+      const result = await storage.searchVendors({
+        q: q as string,
+        communityIds,
+        service: service as string,
+        lat: lat ? parseFloat(lat as string) : undefined,
+        lng: lng ? parseFloat(lng as string) : undefined,
+        radius: radius ? parseFloat(radius as string) : undefined,
+        sort: sort as string,
+        hasVideo: hasVideo === "true",
+        newcomerFriendly: newcomerFriendly === "true",
+        page: page ? parseInt(page as string) : 1,
+        limit: limit ? parseInt(limit as string) : 20,
+        requesterId,
+      });
+
+      return res.json(result);
+    } catch (err) {
+      console.error("Search error:", err);
+      return res.status(500).json({ message: "Search failed" });
+    }
+  });
+
+  app.post("/api/confirm-community", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const { vendorId, communityId } = req.body;
+      if (!vendorId || !communityId) {
+        return res.status(400).json({ message: "vendorId and communityId are required" });
+      }
+
+      const result = await storage.confirmCommunity(vendorId, communityId, req.userId!);
+      return res.json(result);
+    } catch (err: any) {
+      if (err.message?.includes("must belong")) {
+        return res.status(403).json({ message: err.message });
+      }
+      console.error("Confirm community error:", err);
+      return res.status(500).json({ message: "Failed to confirm community" });
+    }
+  });
+
+  app.get("/api/vendors/:id", async (req, res) => {
+    try {
+      let requesterId: string | undefined;
+      const authHeader = req.headers.authorization;
+      if (authHeader?.startsWith("Bearer ")) {
+        const payload = verifyToken(authHeader.slice(7));
+        if (payload) requesterId = payload.userId;
+      }
+
+      const vendor = await storage.getVendorWithDetails(req.params.id, requesterId);
+      if (!vendor) {
+        return res.status(404).json({ message: "Vendor not found" });
+      }
+      return res.json({ vendor });
+    } catch (err) {
+      console.error("Get vendor error:", err);
+      return res.status(500).json({ message: "Failed to fetch vendor" });
     }
   });
 

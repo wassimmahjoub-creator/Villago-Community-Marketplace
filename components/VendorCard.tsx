@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, Pressable, Platform } from 'react-native';
+import { View, Text, StyleSheet, Pressable, Platform, Linking } from 'react-native';
 import { Image } from 'expo-image';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
@@ -284,5 +284,304 @@ const styles = StyleSheet.create({
     gap: 4,
     flexWrap: 'wrap',
     justifyContent: 'center',
+  },
+});
+
+interface SearchVendor {
+  userId: string;
+  businessName: string | null;
+  services: string[] | null;
+  languages: string[] | null;
+  locationAddress: string | null;
+  phone: string | null;
+  whatsapp: string | null;
+  photoUrl: string | null;
+  videoUrl: string | null;
+  subscriptionTier: string | null;
+  newcomerFriendly: boolean | null;
+  rating: number | null;
+  reviewCount: number | null;
+  userName: string;
+  userAvatar: string | null;
+  distance: number;
+  communities: Array<{ id: string; name: string; color: string }>;
+  confirmations: Array<{ communityId: string; communityName: string; count: number }>;
+}
+
+interface VendorSearchCardProps {
+  vendor: SearchVendor;
+  onPress: () => void;
+  showDistance?: boolean;
+}
+
+export function VendorSearchCard({ vendor, onPress, showDistance }: VendorSearchCardProps) {
+  const { toggleSavedVendor, isVendorSaved } = useApp();
+  const theme = useTheme();
+  const { showToast } = useToast();
+  const saved = isVendorSaved(vendor.userId);
+  const rating = vendor.rating || 0;
+  const reviewCount = vendor.reviewCount || 0;
+
+  const handleSave = () => {
+    if (Platform.OS !== 'web') Haptics.selectionAsync();
+    toggleSavedVendor(vendor.userId);
+    const name = vendor.businessName || vendor.userName;
+    if (!saved) {
+      showToast(`${name} saved to favorites`, 'success');
+    } else {
+      showToast(`${name} removed from favorites`, 'info');
+    }
+  };
+
+  const handleContact = () => {
+    if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    if (vendor.whatsapp) {
+      const cleanNumber = vendor.whatsapp.replace(/[^0-9]/g, '');
+      Linking.openURL(`https://wa.me/${cleanNumber}`);
+    } else if (vendor.phone) {
+      Linking.openURL(`tel:${vendor.phone}`);
+    }
+  };
+
+  return (
+    <Pressable
+      style={({ pressed }) => [
+        searchStyles.card,
+        { backgroundColor: theme.surface, borderColor: theme.border },
+        pressed && { transform: [{ scale: 0.99 }] },
+      ]}
+      onPress={onPress}
+      testID={`vendor-card-${vendor.userId}`}
+    >
+      <View style={searchStyles.cardTop}>
+        <Image
+          source={{ uri: vendor.photoUrl || vendor.userAvatar || 'https://ui-avatars.com/api/?name=' + encodeURIComponent(vendor.userName) }}
+          style={searchStyles.avatar}
+        />
+        {!!vendor.videoUrl && (
+          <View style={searchStyles.videoIndicator}>
+            <Feather name="video" size={10} color="#FFF" />
+          </View>
+        )}
+        <View style={searchStyles.cardInfo}>
+          <Text style={[searchStyles.businessName, { color: theme.text }]} numberOfLines={1}>
+            {vendor.businessName || vendor.userName}
+          </Text>
+          <Text style={[searchStyles.serviceType, { color: theme.textSecondary }]} numberOfLines={1}>
+            {vendor.services?.join(', ') || 'Professional'}
+          </Text>
+          <View style={searchStyles.ratingRow}>
+            <View style={searchStyles.stars}>
+              {[1, 2, 3, 4, 5].map(i => (
+                <Feather
+                  key={i}
+                  name="star"
+                  size={13}
+                  color={i <= Math.floor(rating) ? '#F59E0B' : '#D1D5DB'}
+                />
+              ))}
+            </View>
+            <Text style={[searchStyles.ratingText, { color: theme.textSecondary }]}>
+              {rating.toFixed(1)} ({reviewCount})
+            </Text>
+          </View>
+        </View>
+        <Pressable onPress={handleSave} hitSlop={8} style={searchStyles.saveBtn}>
+          <Feather name="heart" size={20} color={saved ? '#EF4444' : theme.textTertiary} />
+        </Pressable>
+      </View>
+
+      {vendor.confirmations.length > 0 && (
+        <View style={searchStyles.confirmationsRow}>
+          {vendor.confirmations.map(conf => (
+            <View key={conf.communityId} style={[searchStyles.confirmBadge, { backgroundColor: Colors.success + '15' }]}>
+              <Feather name="check-circle" size={12} color={Colors.success} />
+              <Text style={[searchStyles.confirmText, { color: Colors.success }]}>
+                {conf.count} {conf.communityName}
+              </Text>
+            </View>
+          ))}
+        </View>
+      )}
+
+      {vendor.communities.length > 0 && vendor.confirmations.length === 0 && (
+        <View style={searchStyles.communitiesRow}>
+          {vendor.communities.slice(0, 3).map(comm => (
+            <View key={comm.id} style={[searchStyles.communityTag, { backgroundColor: comm.color + '15' }]}>
+              <Text style={[searchStyles.communityTagText, { color: comm.color }]}>{comm.name}</Text>
+            </View>
+          ))}
+        </View>
+      )}
+
+      <View style={searchStyles.cardBottom}>
+        <View style={searchStyles.metaInfo}>
+          {showDistance && vendor.distance > 0 && (
+            <View style={searchStyles.distanceRow}>
+              <Feather name="map-pin" size={12} color={theme.textTertiary} />
+              <Text style={[searchStyles.distanceText, { color: theme.textSecondary }]}>
+                {vendor.distance < 1 ? `${Math.round(vendor.distance * 1000)}m` : `${vendor.distance.toFixed(1)} km`} away
+              </Text>
+            </View>
+          )}
+          {vendor.languages && vendor.languages.length > 0 && (
+            <View style={searchStyles.languagesRow}>
+              {vendor.languages.slice(0, 2).map(lang => (
+                <View key={lang} style={[searchStyles.langTag, { backgroundColor: Colors.primary + '12' }]}>
+                  <Text style={[searchStyles.langTagText, { color: Colors.primary }]}>{lang}</Text>
+                </View>
+              ))}
+            </View>
+          )}
+        </View>
+        {(vendor.whatsapp || vendor.phone) && (
+          <Pressable
+            style={searchStyles.contactBtn}
+            onPress={handleContact}
+          >
+            <Feather name={vendor.whatsapp ? 'message-circle' : 'phone'} size={14} color="#FFF" />
+            <Text style={searchStyles.contactBtnText}>Contact</Text>
+          </Pressable>
+        )}
+      </View>
+    </Pressable>
+  );
+}
+
+const searchStyles = StyleSheet.create({
+  card: {
+    borderRadius: 16,
+    padding: 16,
+    borderWidth: 1,
+    marginBottom: 12,
+  },
+  cardTop: {
+    flexDirection: 'row',
+    marginBottom: 10,
+  },
+  avatar: {
+    width: 56,
+    height: 56,
+    borderRadius: 14,
+    marginRight: 12,
+  },
+  videoIndicator: {
+    position: 'absolute',
+    left: 42,
+    top: 42,
+    backgroundColor: Colors.primary,
+    borderRadius: 8,
+    width: 18,
+    height: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cardInfo: {
+    flex: 1,
+    justifyContent: 'center',
+  },
+  businessName: {
+    fontSize: 16,
+    fontFamily: 'Inter_600SemiBold',
+    marginBottom: 2,
+  },
+  serviceType: {
+    fontSize: 13,
+    fontFamily: 'Inter_400Regular',
+    marginBottom: 4,
+  },
+  ratingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  stars: {
+    flexDirection: 'row',
+    gap: 1,
+  },
+  ratingText: {
+    fontSize: 12,
+    fontFamily: 'Inter_400Regular',
+  },
+  saveBtn: {
+    paddingLeft: 8,
+  },
+  confirmationsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginBottom: 10,
+  },
+  confirmBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  confirmText: {
+    fontSize: 12,
+    fontFamily: 'Inter_500Medium',
+  },
+  communitiesRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginBottom: 10,
+  },
+  communityTag: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  communityTagText: {
+    fontSize: 11,
+    fontFamily: 'Inter_500Medium',
+  },
+  cardBottom: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  metaInfo: {
+    flex: 1,
+    gap: 4,
+  },
+  distanceRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  distanceText: {
+    fontSize: 12,
+    fontFamily: 'Inter_400Regular',
+  },
+  languagesRow: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  langTag: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  langTagText: {
+    fontSize: 11,
+    fontFamily: 'Inter_500Medium',
+  },
+  contactBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: Colors.primary,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 10,
+  },
+  contactBtnText: {
+    fontSize: 13,
+    fontFamily: 'Inter_600SemiBold',
+    color: '#FFF',
   },
 });

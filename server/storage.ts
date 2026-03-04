@@ -1,13 +1,15 @@
-import { eq, and } from "drizzle-orm";
+import { eq, and, sql, ilike, or, count, inArray, desc, asc } from "drizzle-orm";
 import { db } from "./db";
 import {
   users,
   communities,
   userCommunities,
   vendorProfiles,
+  communityConfirmations,
   type User,
   type Community,
   type VendorProfile,
+  type CommunityConfirmation,
 } from "@shared/schema";
 import { hashPassword } from "./auth";
 
@@ -107,6 +109,322 @@ export class DatabaseStorage implements IStorage {
       .where(eq(vendorProfiles.userId, userId))
       .returning();
     return profile;
+  }
+
+  async searchVendors(params: {
+    q?: string;
+    communityIds?: string[];
+    service?: string;
+    lat?: number;
+    lng?: number;
+    radius?: number;
+    sort?: string;
+    hasVideo?: boolean;
+    newcomerFriendly?: boolean;
+    page?: number;
+    limit?: number;
+    requesterId?: string;
+  }) {
+    const {
+      q, communityIds, service, lat, lng,
+      radius = 50, sort = "best_match",
+      hasVideo, newcomerFriendly,
+      page = 1, limit = 20, requesterId
+    } = params;
+
+    const offset = (page - 1) * limit;
+
+    let distanceExpr = sql`0`;
+    if (lat != null && lng != null) {
+      distanceExpr = sql`(6371 * acos(
+        cos(radians(${lat})) * cos(radians(${vendorProfiles.locationLat}))
+        * cos(radians(${vendorProfiles.locationLng}) - radians(${lng}))
+        + sin(radians(${lat})) * sin(radians(${vendorProfiles.locationLat}))
+      ))`;
+    }
+
+    const conditions = [eq(vendorProfiles.isActive, true)];
+
+    if (q && q.trim()) {
+      const searchTerm = `%${q.trim()}%`;
+      conditions.push(
+        or(
+          ilike(vendorProfiles.businessName, searchTerm),
+          sql`EXISTS (SELECT 1 FROM unnest(${vendorProfiles.services}) AS s WHERE s ILIKE ${searchTerm})`,
+          ilike(users.name, searchTerm),
+        )!
+      );
+    }
+
+    if (service && service.trim()) {
+      const svcTerm = `%${service.trim()}%`;
+      conditions.push(
+        sql`EXISTS (SELECT 1 FROM unnest(${vendorProfiles.services}) AS s WHERE s ILIKE ${svcTerm})`
+      );
+    }
+
+    if (hasVideo) {
+      conditions.push(sql`${vendorProfiles.videoUrl} IS NOT NULL AND ${vendorProfiles.videoUrl} != ''`);
+    }
+
+    if (newcomerFriendly) {
+      conditions.push(eq(vendorProfiles.newcomerFriendly, true));
+    }
+
+    if (lat != null && lng != null) {
+      conditions.push(sql`${vendorProfiles.locationLat} IS NOT NULL`);
+      conditions.push(sql`${distanceExpr} <= ${radius}`);
+    }
+
+    if (communityIds && communityIds.length > 0) {
+      conditions.push(
+        sql`EXISTS (
+          SELECT 1 FROM ${userCommunities}
+          WHERE ${userCommunities.userId} = ${vendorProfiles.userId}
+          AND ${userCommunities.communityId} IN (${sql.join(communityIds.map(id => sql`${id}`), sql`, `)})
+        )`
+      );
+    }
+
+    const countResult = await db
+      .select({ total: sql<number>`count(*)` })
+      .from(vendorProfiles)
+      .innerJoin(users, eq(vendorProfiles.userId, users.id))
+      .where(and(...conditions));
+
+    const total = Number(countResult[0]?.total || 0);
+
+    let orderBy;
+    switch (sort) {
+      case "highest_rated":
+        orderBy = desc(vendorProfiles.rating);
+        break;
+      case "closest":
+        orderBy = lat != null && lng != null
+          ? asc(sql`${distanceExpr}`)
+          : desc(vendorProfiles.rating);
+        break;
+      case "most_reviewed":
+        orderBy = desc(vendorProfiles.reviewCount);
+        break;
+      case "best_match":
+      default: {
+        const tierScore = sql`CASE ${vendorProfiles.subscriptionTier}
+          WHEN 'premium' THEN 30 WHEN 'pro' THEN 20 ELSE 10 END`;
+        const ratingScore = sql`COALESCE(${vendorProfiles.rating}, 0) * 5`;
+        const videoScore = sql`CASE WHEN ${vendorProfiles.videoUrl} IS NOT NULL AND ${vendorProfiles.videoUrl} != '' THEN 5 ELSE 0 END`;
+        const distScore = lat != null && lng != null
+          ? sql`GREATEST(0, 20 - ${distanceExpr})`
+          : sql`0`;
+
+        orderBy = desc(sql`${tierScore} + ${ratingScore} + ${videoScore} + ${distScore}`);
+        break;
+      }
+    }
+
+    const rows = await db
+      .select({
+        userId: vendorProfiles.userId,
+        businessName: vendorProfiles.businessName,
+        services: vendorProfiles.services,
+        languages: vendorProfiles.languages,
+        locationAddress: vendorProfiles.locationAddress,
+        locationLat: vendorProfiles.locationLat,
+        locationLng: vendorProfiles.locationLng,
+        phone: vendorProfiles.phone,
+        whatsapp: vendorProfiles.whatsapp,
+        photoUrl: vendorProfiles.photoUrl,
+        videoUrl: vendorProfiles.videoUrl,
+        subscriptionTier: vendorProfiles.subscriptionTier,
+        newcomerFriendly: vendorProfiles.newcomerFriendly,
+        rating: vendorProfiles.rating,
+        reviewCount: vendorProfiles.reviewCount,
+        userName: users.name,
+        userAvatar: users.avatarUrl,
+        distance: lat != null && lng != null
+          ? sql<number>`${distanceExpr}`.as("distance")
+          : sql<number>`0`.as("distance"),
+      })
+      .from(vendorProfiles)
+      .innerJoin(users, eq(vendorProfiles.userId, users.id))
+      .where(and(...conditions))
+      .orderBy(orderBy)
+      .limit(limit)
+      .offset(offset);
+
+    const vendorIds = rows.map(r => r.userId);
+    let confirmationsByVendor: Record<string, Array<{ communityId: string; communityName: string; count: number }>> = {};
+    let vendorCommunities: Record<string, Array<{ id: string; name: string; color: string }>> = {};
+
+    if (vendorIds.length > 0) {
+      const confirmations = await db
+        .select({
+          vendorId: communityConfirmations.vendorId,
+          communityId: communityConfirmations.communityId,
+          communityName: communities.name,
+          confirmCount: sql<number>`count(*)`,
+        })
+        .from(communityConfirmations)
+        .innerJoin(communities, eq(communityConfirmations.communityId, communities.id))
+        .where(inArray(communityConfirmations.vendorId, vendorIds))
+        .groupBy(communityConfirmations.vendorId, communityConfirmations.communityId, communities.name);
+
+      for (const c of confirmations) {
+        if (!confirmationsByVendor[c.vendorId]) confirmationsByVendor[c.vendorId] = [];
+        confirmationsByVendor[c.vendorId].push({
+          communityId: c.communityId,
+          communityName: c.communityName,
+          count: Number(c.confirmCount),
+        });
+      }
+
+      const vcRows = await db
+        .select({
+          userId: userCommunities.userId,
+          communityId: communities.id,
+          communityName: communities.name,
+          communityColor: communities.color,
+        })
+        .from(userCommunities)
+        .innerJoin(communities, eq(userCommunities.communityId, communities.id))
+        .where(inArray(userCommunities.userId, vendorIds));
+
+      for (const vc of vcRows) {
+        if (!vendorCommunities[vc.userId]) vendorCommunities[vc.userId] = [];
+        vendorCommunities[vc.userId].push({
+          id: vc.communityId,
+          name: vc.communityName,
+          color: vc.communityColor,
+        });
+      }
+    }
+
+    const vendors = rows.map(r => ({
+      ...r,
+      communities: vendorCommunities[r.userId] || [],
+      confirmations: confirmationsByVendor[r.userId] || [],
+    }));
+
+    return { vendors, total, page, hasMore: offset + limit < total };
+  }
+
+  async confirmCommunity(vendorId: string, communityId: string, userId: string): Promise<{ count: number }> {
+    const userInCommunity = await db
+      .select()
+      .from(userCommunities)
+      .where(and(
+        eq(userCommunities.userId, userId),
+        eq(userCommunities.communityId, communityId),
+      ));
+
+    if (userInCommunity.length === 0) {
+      throw new Error("You must belong to this community to confirm");
+    }
+
+    await db
+      .insert(communityConfirmations)
+      .values({ vendorId, communityId, confirmedByUserId: userId })
+      .onConflictDoNothing();
+
+    const [result] = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(communityConfirmations)
+      .where(and(
+        eq(communityConfirmations.vendorId, vendorId),
+        eq(communityConfirmations.communityId, communityId),
+      ));
+
+    return { count: Number(result.count) };
+  }
+
+  async getConfirmationCounts(vendorId: string) {
+    const rows = await db
+      .select({
+        communityId: communityConfirmations.communityId,
+        communityName: communities.name,
+        communityColor: communities.color,
+        count: sql<number>`count(*)`,
+      })
+      .from(communityConfirmations)
+      .innerJoin(communities, eq(communityConfirmations.communityId, communities.id))
+      .where(eq(communityConfirmations.vendorId, vendorId))
+      .groupBy(communityConfirmations.communityId, communities.name, communities.color);
+
+    return rows.map(r => ({ ...r, count: Number(r.count) }));
+  }
+
+  async hasUserConfirmed(vendorId: string, communityId: string, userId: string): Promise<boolean> {
+    const [result] = await db
+      .select()
+      .from(communityConfirmations)
+      .where(and(
+        eq(communityConfirmations.vendorId, vendorId),
+        eq(communityConfirmations.communityId, communityId),
+        eq(communityConfirmations.confirmedByUserId, userId),
+      ));
+    return !!result;
+  }
+
+  async getVendorWithDetails(vendorId: string, requesterId?: string) {
+    const [row] = await db
+      .select({
+        userId: vendorProfiles.userId,
+        businessName: vendorProfiles.businessName,
+        services: vendorProfiles.services,
+        languages: vendorProfiles.languages,
+        locationAddress: vendorProfiles.locationAddress,
+        locationLat: vendorProfiles.locationLat,
+        locationLng: vendorProfiles.locationLng,
+        phone: vendorProfiles.phone,
+        whatsapp: vendorProfiles.whatsapp,
+        photoUrl: vendorProfiles.photoUrl,
+        videoUrl: vendorProfiles.videoUrl,
+        subscriptionTier: vendorProfiles.subscriptionTier,
+        newcomerFriendly: vendorProfiles.newcomerFriendly,
+        rating: vendorProfiles.rating,
+        reviewCount: vendorProfiles.reviewCount,
+        userName: users.name,
+        userAvatar: users.avatarUrl,
+      })
+      .from(vendorProfiles)
+      .innerJoin(users, eq(vendorProfiles.userId, users.id))
+      .where(eq(vendorProfiles.userId, vendorId));
+
+    if (!row) return null;
+
+    const vendorComms = await db
+      .select({
+        id: communities.id,
+        name: communities.name,
+        color: communities.color,
+        type: communities.type,
+      })
+      .from(userCommunities)
+      .innerJoin(communities, eq(userCommunities.communityId, communities.id))
+      .where(eq(userCommunities.userId, vendorId));
+
+    const confirmations = await this.getConfirmationCounts(vendorId);
+
+    let userConfirmations: Record<string, boolean> = {};
+    if (requesterId) {
+      const userConfs = await db
+        .select({ communityId: communityConfirmations.communityId })
+        .from(communityConfirmations)
+        .where(and(
+          eq(communityConfirmations.vendorId, vendorId),
+          eq(communityConfirmations.confirmedByUserId, requesterId),
+        ));
+      for (const uc of userConfs) {
+        userConfirmations[uc.communityId] = true;
+      }
+    }
+
+    return {
+      ...row,
+      communities: vendorComms,
+      confirmations,
+      userConfirmations,
+    };
   }
 }
 

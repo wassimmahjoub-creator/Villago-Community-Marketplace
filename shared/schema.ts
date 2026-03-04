@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, boolean, timestamp, real, primaryKey } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, boolean, timestamp, real, primaryKey, serial, integer, unique } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -45,8 +45,22 @@ export const vendorProfiles = pgTable("vendor_profiles", {
   photoUrl: text("photo_url"),
   videoUrl: text("video_url"),
   isActive: boolean("is_active").default(false),
+  subscriptionTier: text("subscription_tier").$type<"basic" | "pro" | "premium">().default("basic"),
+  newcomerFriendly: boolean("newcomer_friendly").default(false),
+  rating: real("rating").default(0),
+  reviewCount: integer("review_count").default(0),
   createdAt: timestamp("created_at").defaultNow(),
 });
+
+export const communityConfirmations = pgTable("community_confirmations", {
+  id: serial("id").primaryKey(),
+  vendorId: varchar("vendor_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  communityId: varchar("community_id").notNull().references(() => communities.id, { onDelete: "cascade" }),
+  confirmedByUserId: varchar("confirmed_by_user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  unique().on(table.vendorId, table.communityId, table.confirmedByUserId),
+]);
 
 export const insertUserSchema = z.object({
   email: z.string().email(),
@@ -69,3 +83,4 @@ export type User = typeof users.$inferSelect;
 export type Community = typeof communities.$inferSelect;
 export type UserCommunity = typeof userCommunities.$inferSelect;
 export type VendorProfile = typeof vendorProfiles.$inferSelect;
+export type CommunityConfirmation = typeof communityConfirmations.$inferSelect;
