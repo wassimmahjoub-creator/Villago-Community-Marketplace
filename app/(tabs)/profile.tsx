@@ -1,0 +1,258 @@
+import React from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  Pressable,
+  Platform,
+} from 'react-native';
+import { Feather } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { router } from 'expo-router';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useTheme } from '@/lib/theme';
+import { useApp } from '@/lib/store';
+import { COMMUNITIES } from '@/lib/data';
+import Colors from '@/constants/colors';
+
+export default function ProfileScreen() {
+  const insets = useSafeAreaInsets();
+  const theme = useTheme();
+  const { selectedCommunities, userType, primaryCommunity, savedVendors } = useApp();
+  const webTopInset = Platform.OS === 'web' ? 67 : 0;
+
+  const userCommunities = COMMUNITIES.filter(c => selectedCommunities.includes(c.id));
+  const primary = COMMUNITIES.find(c => c.id === primaryCommunity);
+
+  const menuItems = [
+    { icon: 'user' as const, label: 'Edit Profile', route: null },
+    { icon: 'shield' as const, label: 'Verification', route: null },
+    { icon: 'gift' as const, label: 'Referral Rewards', route: '/referrals' },
+    { icon: 'settings' as const, label: 'Settings', route: null },
+    { icon: 'help-circle' as const, label: 'Help & Support', route: null },
+  ];
+
+  const handleLogout = async () => {
+    await AsyncStorage.removeItem('@konekt_app_state');
+    router.replace('/onboarding');
+  };
+
+  return (
+    <View style={[styles.container, { backgroundColor: theme.background }]}>
+      <ScrollView
+        contentContainerStyle={{ paddingBottom: 100 }}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={[styles.profileHeader, { paddingTop: insets.top + webTopInset + 20 }]}>
+          <View style={[styles.avatarContainer, { backgroundColor: Colors.primary + '15' }]}>
+            <Feather name="user" size={36} color={Colors.primary} />
+          </View>
+          <Text style={[styles.userName, { color: theme.text }]}>Konekt User</Text>
+          <View style={styles.typeBadge}>
+            <Feather name={userType === 'vendor' ? 'briefcase' : 'search'} size={12} color={Colors.primary} />
+            <Text style={styles.typeText}>
+              {userType === 'vendor' ? 'Service Provider' : 'Service Seeker'}
+            </Text>
+          </View>
+        </View>
+
+        <View style={[styles.statsRow, { borderColor: theme.border }]}>
+          <View style={styles.statItem}>
+            <Text style={[styles.statNumber, { color: theme.text }]}>{savedVendors.length}</Text>
+            <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Saved</Text>
+          </View>
+          <View style={[styles.statDivider, { backgroundColor: theme.border }]} />
+          <View style={styles.statItem}>
+            <Text style={[styles.statNumber, { color: theme.text }]}>{userCommunities.length}</Text>
+            <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Communities</Text>
+          </View>
+          <View style={[styles.statDivider, { backgroundColor: theme.border }]} />
+          <View style={styles.statItem}>
+            <Text style={[styles.statNumber, { color: theme.text }]}>0</Text>
+            <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Reviews</Text>
+          </View>
+        </View>
+
+        <View style={styles.section}>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>My Communities</Text>
+          <View style={styles.communityTags}>
+            {userCommunities.map(c => (
+              <View key={c.id} style={[styles.communityTag, { backgroundColor: c.color + '15', borderColor: c.color + '30' }]}>
+                <Feather name={c.icon as any} size={14} color={c.color} />
+                <Text style={[styles.communityTagText, { color: c.color }]}>{c.name}</Text>
+                {c.id === primaryCommunity && (
+                  <View style={[styles.primaryDot, { backgroundColor: c.color }]} />
+                )}
+              </View>
+            ))}
+          </View>
+        </View>
+
+        <View style={[styles.menuSection, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          {menuItems.map((item, index) => (
+            <Pressable
+              key={item.label}
+              style={({ pressed }) => [
+                styles.menuItem,
+                index < menuItems.length - 1 && { borderBottomWidth: 1, borderBottomColor: theme.borderLight },
+                pressed && { backgroundColor: theme.surfaceSecondary },
+              ]}
+              onPress={() => item.route ? router.push(item.route as any) : null}
+            >
+              <View style={[styles.menuIconBg, { backgroundColor: theme.surfaceSecondary }]}>
+                <Feather name={item.icon} size={18} color={theme.textSecondary} />
+              </View>
+              <Text style={[styles.menuLabel, { color: theme.text }]}>{item.label}</Text>
+              <Feather name="chevron-right" size={18} color={theme.textTertiary} />
+            </Pressable>
+          ))}
+        </View>
+
+        <Pressable
+          style={[styles.logoutButton, { borderColor: '#EF444430' }]}
+          onPress={handleLogout}
+        >
+          <Feather name="log-out" size={18} color="#EF4444" />
+          <Text style={styles.logoutText}>Sign Out</Text>
+        </Pressable>
+      </ScrollView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  profileHeader: {
+    alignItems: 'center',
+    paddingBottom: 20,
+    paddingHorizontal: 20,
+  },
+  avatarContainer: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 12,
+  },
+  userName: {
+    fontSize: 22,
+    fontFamily: 'Inter_700Bold',
+    marginBottom: 6,
+  },
+  typeBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: Colors.primary + '12',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
+  },
+  typeText: {
+    fontSize: 13,
+    fontFamily: 'Inter_500Medium',
+    color: Colors.primary,
+  },
+  statsRow: {
+    flexDirection: 'row',
+    marginHorizontal: 20,
+    paddingVertical: 16,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    marginBottom: 20,
+  },
+  statItem: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  statNumber: {
+    fontSize: 20,
+    fontFamily: 'Inter_700Bold',
+    marginBottom: 2,
+  },
+  statLabel: {
+    fontSize: 12,
+    fontFamily: 'Inter_400Regular',
+  },
+  statDivider: {
+    width: 1,
+    height: '100%',
+  },
+  section: {
+    paddingHorizontal: 20,
+    marginBottom: 24,
+  },
+  sectionTitle: {
+    fontSize: 16,
+    fontFamily: 'Inter_600SemiBold',
+    marginBottom: 12,
+  },
+  communityTags: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  communityTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  communityTagText: {
+    fontSize: 13,
+    fontFamily: 'Inter_500Medium',
+  },
+  primaryDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  menuSection: {
+    marginHorizontal: 20,
+    borderRadius: 16,
+    borderWidth: 1,
+    overflow: 'hidden',
+    marginBottom: 24,
+  },
+  menuItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    gap: 12,
+  },
+  menuIconBg: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  menuLabel: {
+    flex: 1,
+    fontSize: 15,
+    fontFamily: 'Inter_500Medium',
+  },
+  logoutButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginHorizontal: 20,
+    paddingVertical: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  logoutText: {
+    fontSize: 15,
+    fontFamily: 'Inter_500Medium',
+    color: '#EF4444',
+  },
+});

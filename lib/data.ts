@@ -1,0 +1,267 @@
+export interface Community {
+  id: string;
+  name: string;
+  type: 'nationality' | 'language' | 'identity' | 'life_stage';
+  color: string;
+  icon: string;
+}
+
+export interface VendorProfile {
+  id: string;
+  name: string;
+  title: string;
+  businessName: string;
+  avatar: string;
+  rating: number;
+  reviewCount: number;
+  description: string;
+  services: string[];
+  languages: string[];
+  location: string;
+  phone: string;
+  isVerified: boolean;
+  matchScore: number;
+  communityConfirmations: number;
+  communities: string[];
+  culturalExpertise: string[];
+  isOpenNow: boolean;
+  consultationFee: number;
+}
+
+export interface Review {
+  id: string;
+  vendorId: string;
+  userName: string;
+  userAvatar: string;
+  rating: number;
+  content: string;
+  culturalTags: string[];
+  createdAt: string;
+}
+
+export interface ServiceCategory {
+  id: string;
+  name: string;
+  icon: string;
+  iconFamily: string;
+  color: string;
+}
+
+export const COMMUNITIES: Community[] = [
+  { id: '1', name: 'Somali', type: 'nationality', color: '#3B82F6', icon: 'globe' },
+  { id: '2', name: 'Ethiopian', type: 'nationality', color: '#3B82F6', icon: 'globe' },
+  { id: '3', name: 'Nigerian', type: 'nationality', color: '#3B82F6', icon: 'globe' },
+  { id: '4', name: 'Haitian', type: 'nationality', color: '#3B82F6', icon: 'globe' },
+  { id: '5', name: 'French-speaking', type: 'language', color: '#22C55E', icon: 'message-circle' },
+  { id: '6', name: 'Arabic-speaking', type: 'language', color: '#22C55E', icon: 'message-circle' },
+  { id: '7', name: 'Swahili', type: 'language', color: '#22C55E', icon: 'message-circle' },
+  { id: '8', name: 'Spanish-speaking', type: 'language', color: '#22C55E', icon: 'message-circle' },
+  { id: '9', name: 'LGBTQ+', type: 'identity', color: '#8B5CF6', icon: 'heart' },
+  { id: '10', name: 'Muslim', type: 'identity', color: '#8B5CF6', icon: 'heart' },
+  { id: '11', name: 'Newcomer', type: 'life_stage', color: '#F97316', icon: 'star' },
+  { id: '12', name: 'Student', type: 'life_stage', color: '#F97316', icon: 'book-open' },
+  { id: '13', name: 'Parent', type: 'life_stage', color: '#F97316', icon: 'users' },
+  { id: '14', name: 'Refugee', type: 'life_stage', color: '#F97316', icon: 'shield' },
+];
+
+export const SERVICE_CATEGORIES: ServiceCategory[] = [
+  { id: '1', name: 'Health', icon: 'heart', iconFamily: 'Feather', color: '#3B82F6' },
+  { id: '2', name: 'Legal', icon: 'briefcase', iconFamily: 'Feather', color: '#F59E0B' },
+  { id: '3', name: 'Home', icon: 'tool', iconFamily: 'Feather', color: '#22C55E' },
+  { id: '4', name: 'Food', icon: 'coffee', iconFamily: 'Feather', color: '#F97316' },
+  { id: '5', name: 'Finance', icon: 'dollar-sign', iconFamily: 'Feather', color: '#10B981' },
+  { id: '6', name: 'Education', icon: 'book', iconFamily: 'Feather', color: '#0D9488' },
+  { id: '7', name: 'Beauty', icon: 'scissors', iconFamily: 'Feather', color: '#EC4899' },
+  { id: '8', name: 'More', icon: 'grid', iconFamily: 'Feather', color: '#6B7280' },
+];
+
+export const VENDORS: VendorProfile[] = [
+  {
+    id: '1',
+    name: 'Amina Hassan',
+    title: 'Immigration Attorney',
+    businessName: 'Hassan Legal Services',
+    avatar: 'https://i.pravatar.cc/150?img=1',
+    rating: 4.9,
+    reviewCount: 127,
+    description: 'Specializing in immigration law with 12 years of experience serving the East African diaspora community. I understand the unique challenges newcomers face and provide culturally sensitive legal guidance.',
+    services: ['Immigration', 'Legal', 'Consultation'],
+    languages: ['English', 'Somali', 'Arabic'],
+    location: 'Toronto, ON',
+    phone: '+1 (416) 555-0142',
+    isVerified: true,
+    matchScore: 98,
+    communityConfirmations: 42,
+    communities: ['Somali', 'Arabic-speaking'],
+    culturalExpertise: ['East African Immigration', 'Family Reunification', 'Refugee Claims'],
+    isOpenNow: true,
+    consultationFee: 75,
+  },
+  {
+    id: '2',
+    name: 'Jean-Pierre Dubois',
+    title: 'Family Physician',
+    businessName: 'Dubois Family Clinic',
+    avatar: 'https://i.pravatar.cc/150?img=3',
+    rating: 4.8,
+    reviewCount: 89,
+    description: 'French-speaking family physician dedicated to providing culturally sensitive healthcare. Experienced with newcomer health screenings and mental health support.',
+    services: ['Health', 'Mental Health', 'Family Medicine'],
+    languages: ['English', 'French', 'Creole'],
+    location: 'Montreal, QC',
+    phone: '+1 (514) 555-0198',
+    isVerified: true,
+    matchScore: 92,
+    communityConfirmations: 35,
+    communities: ['French-speaking', 'Haitian'],
+    culturalExpertise: ['Newcomer Health', 'Mental Health', 'Family Care'],
+    isOpenNow: true,
+    consultationFee: 0,
+  },
+  {
+    id: '3',
+    name: 'Fatima Al-Rashid',
+    title: 'Financial Advisor',
+    businessName: 'Al-Rashid Financial',
+    avatar: 'https://i.pravatar.cc/150?img=5',
+    rating: 4.7,
+    reviewCount: 64,
+    description: 'Halal-compliant financial planning and investment advice. Helping newcomers build wealth while respecting cultural and religious values.',
+    services: ['Finance', 'Investment', 'Tax Planning'],
+    languages: ['English', 'Arabic', 'Urdu'],
+    location: 'Ottawa, ON',
+    phone: '+1 (613) 555-0176',
+    isVerified: true,
+    matchScore: 88,
+    communityConfirmations: 28,
+    communities: ['Arabic-speaking', 'Muslim'],
+    culturalExpertise: ['Halal Finance', 'Newcomer Banking', 'Tax Planning'],
+    isOpenNow: false,
+    consultationFee: 50,
+  },
+  {
+    id: '4',
+    name: 'Kwame Asante',
+    title: 'Real Estate Agent',
+    businessName: 'Asante Realty',
+    avatar: 'https://i.pravatar.cc/150?img=7',
+    rating: 4.6,
+    reviewCount: 51,
+    description: 'Helping African diaspora families find their dream homes. Understanding the unique needs of newcomer families in the Canadian housing market.',
+    services: ['Home', 'Real Estate', 'Consulting'],
+    languages: ['English', 'Twi', 'French'],
+    location: 'Calgary, AB',
+    phone: '+1 (403) 555-0134',
+    isVerified: false,
+    matchScore: 85,
+    communityConfirmations: 19,
+    communities: ['Nigerian'],
+    culturalExpertise: ['Newcomer Housing', 'Family Homes', 'Investment Properties'],
+    isOpenNow: true,
+    consultationFee: 0,
+  },
+  {
+    id: '5',
+    name: 'Maria Santos',
+    title: 'Career Counselor',
+    businessName: 'New Horizons Career Services',
+    avatar: 'https://i.pravatar.cc/150?img=9',
+    rating: 4.9,
+    reviewCount: 103,
+    description: 'Specializing in career transitions for newcomers. Credential recognition, resume building, and interview preparation with cultural context.',
+    services: ['Education', 'Career', 'Mentoring'],
+    languages: ['English', 'Spanish', 'Portuguese'],
+    location: 'Vancouver, BC',
+    phone: '+1 (604) 555-0167',
+    isVerified: true,
+    matchScore: 94,
+    communityConfirmations: 38,
+    communities: ['Spanish-speaking', 'Newcomer'],
+    culturalExpertise: ['Credential Recognition', 'Career Transition', 'Mentoring'],
+    isOpenNow: true,
+    consultationFee: 40,
+  },
+  {
+    id: '6',
+    name: 'Yusuf Ahmed',
+    title: 'Tax Accountant',
+    businessName: 'Ahmed Accounting',
+    avatar: 'https://i.pravatar.cc/150?img=11',
+    rating: 4.5,
+    reviewCount: 38,
+    description: 'Tax preparation and financial planning for newcomers. Understanding international tax obligations and benefits available to new Canadians.',
+    services: ['Finance', 'Tax', 'Accounting'],
+    languages: ['English', 'Somali', 'Swahili'],
+    location: 'Edmonton, AB',
+    phone: '+1 (780) 555-0123',
+    isVerified: true,
+    matchScore: 91,
+    communityConfirmations: 24,
+    communities: ['Somali', 'Swahili'],
+    culturalExpertise: ['Newcomer Tax', 'Small Business', 'Financial Literacy'],
+    isOpenNow: false,
+    consultationFee: 60,
+  },
+];
+
+export const REVIEWS: Review[] = [
+  {
+    id: '1',
+    vendorId: '1',
+    userName: 'Ibrahim M.',
+    userAvatar: 'https://i.pravatar.cc/150?img=12',
+    rating: 5,
+    content: 'Amina was incredible. She understood my immigration case perfectly and spoke to me in Somali which made everything so much easier. Highly recommend to anyone from our community.',
+    culturalTags: ['Speaks my language', 'Culturally sensitive', 'Highly professional'],
+    createdAt: '2024-02-15',
+  },
+  {
+    id: '2',
+    vendorId: '1',
+    userName: 'Halima A.',
+    userAvatar: 'https://i.pravatar.cc/150?img=16',
+    rating: 5,
+    content: 'She helped my entire family with our permanent residency applications. Her understanding of our cultural background made the whole process feel safe and comfortable.',
+    culturalTags: ['Great for families', 'Understands background', 'Fast response'],
+    createdAt: '2024-01-28',
+  },
+  {
+    id: '3',
+    vendorId: '1',
+    userName: 'Ahmed K.',
+    userAvatar: 'https://i.pravatar.cc/150?img=14',
+    rating: 4,
+    content: 'Very knowledgeable about immigration law. The office was a bit busy but she still gave me thorough attention. Would definitely go back.',
+    culturalTags: ['Highly professional', 'Speaks my language'],
+    createdAt: '2024-01-10',
+  },
+  {
+    id: '4',
+    vendorId: '2',
+    userName: 'Marie L.',
+    userAvatar: 'https://i.pravatar.cc/150?img=20',
+    rating: 5,
+    content: 'Dr. Dubois is the best family doctor I have found since arriving in Canada. He speaks French and Creole which is so important for my parents who do not speak English.',
+    culturalTags: ['Speaks my language', 'Great for families', 'Culturally sensitive'],
+    createdAt: '2024-02-20',
+  },
+  {
+    id: '5',
+    vendorId: '5',
+    userName: 'Carlos R.',
+    userAvatar: 'https://i.pravatar.cc/150?img=22',
+    rating: 5,
+    content: 'Maria helped me get my engineering credentials recognized in Canada. Without her guidance, I would still be working odd jobs. She changed my life.',
+    culturalTags: ['Understands background', 'Highly professional', 'Fast response'],
+    createdAt: '2024-03-01',
+  },
+];
+
+export const CULTURAL_TAG_COLORS: Record<string, string> = {
+  'Speaks my language': '#3B82F6',
+  'Culturally sensitive': '#8B5CF6',
+  'Highly professional': '#0D9488',
+  'Great for families': '#F97316',
+  'Fast response': '#22C55E',
+  'Understands background': '#EC4899',
+};
