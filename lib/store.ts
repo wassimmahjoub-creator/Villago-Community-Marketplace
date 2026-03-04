@@ -68,12 +68,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
       let savedState: Partial<AppState> = {};
       if (stored) {
-        savedState = JSON.parse(stored);
+        try {
+          savedState = JSON.parse(stored);
+        } catch {}
       }
 
       if (token) {
         try {
-          const res = await apiRequest('GET', '/api/auth/me');
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), 8000);
+          const res = await apiRequest('GET', '/api/auth/me', undefined, controller.signal);
+          clearTimeout(timeoutId);
           const data = await res.json();
           const user = data.user;
 
@@ -88,9 +93,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
             primaryCommunity: user.communities?.find((c: any) => c.isPrimary)?.id || null,
             savedVendors: savedState.savedVendors || [],
           });
-        } catch {
-          await setAuthToken(null);
-          setState(prev => ({ ...prev, isAuthenticated: false, currentUser: null }));
+        } catch (err: any) {
+          if (err?.name === 'AbortError') {
+            if (savedState.isOnboarded !== undefined) {
+              setState({ ...(savedState as AppState), isAuthenticated: true, currentUser: null });
+            } else {
+              setState(prev => ({ ...prev, isAuthenticated: false, currentUser: null }));
+            }
+          } else {
+            await setAuthToken(null);
+            setState(prev => ({ ...prev, isAuthenticated: false, currentUser: null }));
+          }
         }
       } else if (stored) {
         setState(savedState as AppState);
@@ -157,7 +170,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const refreshUser = useCallback(async () => {
     try {
-      const res = await apiRequest('GET', '/api/auth/me');
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 8000);
+      const res = await apiRequest('GET', '/api/auth/me', undefined, controller.signal);
+      clearTimeout(timeoutId);
       const data = await res.json();
       const user = data.user;
       setState(prev => {
