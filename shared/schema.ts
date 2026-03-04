@@ -62,6 +62,50 @@ export const communityConfirmations = pgTable("community_confirmations", {
   unique().on(table.vendorId, table.communityId, table.confirmedByUserId),
 ]);
 
+export const subscriptions = pgTable("subscriptions", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  stripeCustomerId: text("stripe_customer_id"),
+  stripeSubscriptionId: text("stripe_subscription_id"),
+  tier: text("tier").$type<"basic" | "pro" | "premium">().default("basic"),
+  status: text("status").$type<"active" | "canceled" | "past_due" | "trialing">().default("active"),
+  currentPeriodStart: timestamp("current_period_start"),
+  currentPeriodEnd: timestamp("current_period_end"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const promotionCampaigns = pgTable("promotion_campaigns", {
+  id: serial("id").primaryKey(),
+  vendorId: varchar("vendor_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  type: text("type").$type<"search_boost" | "community_spotlight" | "newcomer_priority" | "review_accelerator">().notNull(),
+  amount: integer("amount").notNull(),
+  status: text("status").$type<"active" | "completed" | "canceled">().default("active"),
+  startDate: timestamp("start_date"),
+  endDate: timestamp("end_date"),
+  stripePaymentId: text("stripe_payment_id"),
+  results: text("results"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const invoices = pgTable("invoices", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  stripeInvoiceId: text("stripe_invoice_id"),
+  amount: integer("amount").notNull(),
+  description: text("description"),
+  status: text("status").$type<"paid" | "pending" | "failed">().default("pending"),
+  paidAt: timestamp("paid_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const profileViews = pgTable("profile_views", {
+  id: serial("id").primaryKey(),
+  vendorId: varchar("vendor_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  viewerUserId: varchar("viewer_user_id"),
+  viewDate: timestamp("view_date").defaultNow(),
+  source: text("source").$type<"search" | "profile" | "community">(),
+});
+
 export const insertUserSchema = z.object({
   email: z.string().email(),
   name: z.string().min(1),
@@ -84,3 +128,7 @@ export type Community = typeof communities.$inferSelect;
 export type UserCommunity = typeof userCommunities.$inferSelect;
 export type VendorProfile = typeof vendorProfiles.$inferSelect;
 export type CommunityConfirmation = typeof communityConfirmations.$inferSelect;
+export type Subscription = typeof subscriptions.$inferSelect;
+export type PromotionCampaign = typeof promotionCampaigns.$inferSelect;
+export type Invoice = typeof invoices.$inferSelect;
+export type ProfileView = typeof profileViews.$inferSelect;

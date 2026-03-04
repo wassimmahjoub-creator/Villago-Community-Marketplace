@@ -5,6 +5,7 @@ export default function VendorLayout() {
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="[id]" />
       <Stack.Screen name="setup" />
+      <Stack.Screen name="dashboard" />
     </Stack>
   );
 }

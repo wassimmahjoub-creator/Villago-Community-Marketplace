@@ -26,7 +26,10 @@ export default function ProfileScreen() {
   const primaryCommunity = communities.find(c => c.isPrimary);
 
   const menuItems = [
-    ...(userType === 'vendor' ? [{ icon: 'briefcase' as const, label: 'Vendor Profile', route: '/vendor/setup' }] : []),
+    ...(userType === 'vendor' ? [
+      { icon: 'briefcase' as const, label: 'Vendor Profile', route: '/vendor/setup' },
+      { icon: 'bar-chart-2' as const, label: 'Vendor Dashboard', route: '/vendor/dashboard' },
+    ] : []),
     { icon: 'gift' as const, label: 'Referral Rewards', route: '/referrals' },
     { icon: 'settings' as const, label: 'Settings', route: null },
     { icon: 'help-circle' as const, label: 'Help & Support', route: null },

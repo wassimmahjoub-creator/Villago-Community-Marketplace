@@ -6,6 +6,7 @@ import { storage, seedCommunities } from "./storage";
 import { hashPassword, verifyPassword, generateToken, verifyToken, authMiddleware, type AuthRequest } from "./auth";
 import { upload } from "./upload";
 import { insertUserSchema, loginSchema } from "@shared/schema";
+import { createCheckoutSession, createPromotionCheckout, createCustomerPortalSession, constructWebhookEvent, handleWebhookEvent, TIER_PRICES, PROMOTION_PRICES } from "./stripe";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   await seedCommunities();
@@ -315,6 +316,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!vendor) {
         return res.status(404).json({ message: "Vendor not found" });
       }
+
+      storage.recordProfileView(req.params.id, requesterId || null, "profile").catch(() => {});
+
       return res.json({ vendor });
     } catch (err) {
       console.error("Get vendor error:", err);
@@ -333,6 +337,138 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (err) {
       console.error("Upload error:", err);
       return res.status(500).json({ message: "Upload failed" });
+    }
+  });
+
+  app.post("/api/stripe/checkout", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const { tier } = req.body;
+      if (!tier || !TIER_PRICES[tier]) {
+        return res.status(400).json({ message: "Invalid tier. Must be 'pro' or 'premium'" });
+      }
+
+      const user = await storage.getUser(req.userId!);
+      if (!user) return res.status(404).json({ message: "User not found" });
+      if (user.type !== "vendor") return res.status(403).json({ message: "Only vendors can subscribe" });
+
+      const url = await createCheckoutSession(req.userId!, user.email, tier);
+      return res.json({ url });
+    } catch (err) {
+      console.error("Stripe checkout error:", err);
+      return res.status(500).json({ message: "Failed to create checkout session" });
+    }
+  });
+
+  app.post("/api/stripe/promotion", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const { type } = req.body;
+      if (!type || !PROMOTION_PRICES[type]) {
+        return res.status(400).json({ message: "Invalid promotion type" });
+      }
+
+      const user = await storage.getUser(req.userId!);
+      if (!user) return res.status(404).json({ message: "User not found" });
+
+      const url = await createPromotionCheckout(req.userId!, user.email, type);
+      return res.json({ url });
+    } catch (err) {
+      console.error("Stripe promotion error:", err);
+      return res.status(500).json({ message: "Failed to create promotion checkout" });
+    }
+  });
+
+  app.post("/api/stripe/portal", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const user = await storage.getUser(req.userId!);
+      if (!user) return res.status(404).json({ message: "User not found" });
+
+      const url = await createCustomerPortalSession(req.userId!, user.email);
+      return res.json({ url });
+    } catch (err) {
+      console.error("Stripe portal error:", err);
+      return res.status(500).json({ message: "Failed to create portal session" });
+    }
+  });
+
+  app.post("/api/stripe/webhook", async (req, res) => {
+    try {
+      const signature = req.headers["stripe-signature"] as string;
+      const rawBody = (req as any).rawBody as Buffer;
+
+      if (!rawBody) {
+        return res.status(400).json({ message: "No raw body" });
+      }
+
+      const event = constructWebhookEvent(rawBody, signature);
+      await handleWebhookEvent(event);
+      return res.json({ received: true });
+    } catch (err: any) {
+      console.error("Webhook error:", err.message);
+      return res.status(400).json({ message: `Webhook error: ${err.message}` });
+    }
+  });
+
+  app.get("/api/vendor/dashboard", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const subscription = await storage.getSubscription(req.userId!);
+      const analytics = await storage.getVendorAnalytics(req.userId!);
+      const activePromotions = await storage.getActivePromotions(req.userId!);
+      const recentInvoices = await storage.getInvoices(req.userId!);
+      const profile = await storage.getVendorProfile(req.userId!);
+
+      const tier = subscription?.tier || "basic";
+      const tierCost = tier === "premium" ? 99 : tier === "pro" ? 49 : 0;
+      const estimatedRevenue = Math.round(analytics.views30d * 2.5);
+      const roi = estimatedRevenue - tierCost;
+
+      const visibilityScore = Math.min(100, Math.round(
+        (analytics.views30d * 0.3) +
+        (analytics.confirmations * 5) +
+        ((profile?.rating || 0) * 8) +
+        ((profile?.reviewCount || 0) * 2) +
+        (profile?.videoUrl ? 10 : 0) +
+        (profile?.photoUrl ? 5 : 0)
+      ));
+
+      const quickWins: Array<{ tip: string; action: string; impact: string }> = [];
+      if (!profile?.videoUrl) {
+        quickWins.push({ tip: "Add a video intro", action: "add_video", impact: "+15% more contacts" });
+      }
+      if ((profile?.reviewCount || 0) < 5) {
+        quickWins.push({ tip: "Run a review campaign", action: "review_campaign", impact: "+8 reviews this week" });
+      }
+      const userComms = await storage.getUserCommunities(req.userId!);
+      if (userComms.length < 3 && tier !== "basic") {
+        quickWins.push({ tip: "Target more communities", action: "update_communities", impact: "20 new leads available" });
+      }
+
+      return res.json({
+        subscription: {
+          tier,
+          status: subscription?.status || "active",
+          currentPeriodEnd: subscription?.currentPeriodEnd,
+        },
+        analytics,
+        activePromotions,
+        recentInvoices: recentInvoices.slice(0, 10),
+        roi,
+        visibilityScore,
+        quickWins,
+        tierCost,
+      });
+    } catch (err) {
+      console.error("Dashboard error:", err);
+      return res.status(500).json({ message: "Failed to load dashboard" });
+    }
+  });
+
+  app.get("/api/vendor/analytics", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const analytics = await storage.getVendorAnalytics(req.userId!);
+      return res.json(analytics);
+    } catch (err) {
+      console.error("Analytics error:", err);
+      return res.status(500).json({ message: "Failed to load analytics" });
     }
   });
 

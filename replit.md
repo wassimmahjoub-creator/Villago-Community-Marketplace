@@ -21,7 +21,12 @@ Konekt is a mobile-first community marketplace app that connects diaspora commun
 - `users`: id (uuid), email, name, password_hash, type (seeker/vendor), avatar_url, is_onboarded, created_at
 - `communities`: id, name, type (nationality/language/identity/life_stage), color, icon
 - `user_communities`: user_id, community_id, is_primary (composite PK)
-- `vendor_profiles`: user_id (FK/PK), business_name, services[], languages[], location fields, phone, whatsapp, photo_url, video_url, is_active, created_at
+- `vendor_profiles`: user_id (FK/PK), business_name, services[], languages[], location fields, phone, whatsapp, photo_url, video_url, is_active, subscription_tier, newcomer_friendly, rating, review_count, created_at
+- `community_confirmations`: id (serial), vendor_id, community_id, confirmed_by_user_id, created_at (unique on vendor+community+user)
+- `subscriptions`: id (serial), user_id, stripe_customer_id, stripe_subscription_id, tier, status, current_period_start/end, created_at
+- `promotion_campaigns`: id (serial), vendor_id, type, amount, status, start/end dates, stripe_payment_id, results, created_at
+- `invoices`: id (serial), user_id, stripe_invoice_id, amount, description, status, paid_at, created_at
+- `profile_views`: id (serial), vendor_id, viewer_user_id, view_date, source
 
 ## Auth Flow
 1. Unauthenticated -> `/welcome` (animated logo, sign up/login buttons)
@@ -40,6 +45,15 @@ Konekt is a mobile-first community marketplace app that connects diaspora commun
 - GET/PUT `/api/user/profile` - User profile
 - POST/PUT/GET `/api/vendor/profile` - Vendor profile CRUD
 - POST `/api/upload` - File upload (photo/video, 50MB limit)
+- GET `/api/search` - Vendor search with filters, geo, pagination
+- POST `/api/confirm-community` - Community confirmation voting
+- GET `/api/vendors/:id` - Vendor detail with confirmations
+- POST `/api/stripe/checkout` - Create Stripe subscription checkout
+- POST `/api/stripe/promotion` - Create promotion one-time payment checkout
+- POST `/api/stripe/portal` - Create Stripe billing portal session
+- POST `/api/stripe/webhook` - Stripe webhook handler
+- GET `/api/vendor/dashboard` - Vendor dashboard data (ROI, analytics, promotions, invoices)
+- GET `/api/vendor/analytics` - Vendor analytics data (views, community traffic)
 
 ## App Structure
 
@@ -52,6 +66,7 @@ Konekt is a mobile-first community marketplace app that connects diaspora commun
 - `/vendor/setup` - Vendor business profile form
 - `/(tabs)/` - Main tab navigation (Explore, Search, Saved, Messages, Profile)
 - `/vendor/[id]` - Vendor profile detail
+- `/vendor/dashboard` - Vendor dashboard (analytics, subscriptions, boosts)
 - `/booking` - Appointment booking
 - `/chat` - Konekt AI Assistant
 - `/referrals` - Referral rewards program
@@ -63,6 +78,7 @@ Konekt is a mobile-first community marketplace app that connects diaspora commun
 - `server/auth.ts` - JWT + bcrypt helpers, auth middleware
 - `server/upload.ts` - Multer config for file uploads
 - `server/routes.ts` - All API routes
+- `server/stripe.ts` - Stripe integration (checkout, webhooks, portal, promotions)
 - `lib/store.ts` - AppProvider context (auth state, user data, saved vendors)
 - `lib/query-client.ts` - API client (apiRequest, apiUpload, getAuthToken)
 - `lib/data.ts` - Mock vendor data (still used for discovery/search)
@@ -87,6 +103,10 @@ Konekt is a mobile-first community marketplace app that connects diaspora commun
 - Community confirmations: users confirm vendors serve their community (confirmation counts displayed on cards)
 - Vendor profiles with real API data, community confirmation voting, WhatsApp contact
 - Subscription tiers (basic/pro/premium) affecting search ranking
+- Vendor Dashboard with ROI, visibility score, quick wins, analytics charts, community traffic
+- Stripe integration: subscription checkout (Pro $49/mo, Premium $99/mo), promotion boosts, billing portal, webhook handler
+- Promotion boosts: Search Boost ($19), Community Spotlight ($29/wk), Newcomer Priority ($39/wk), Review Accelerator ($9)
+- Profile view tracking and analytics (30-day views by day, community traffic breakdown)
 - Appointment booking with date/time selection
 - AI chat assistant with vendor recommendations
 - Saved favorites with toast feedback

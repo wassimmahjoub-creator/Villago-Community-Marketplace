@@ -1,4 +1,4 @@
-import { eq, and, sql, ilike, or, count, inArray, desc, asc } from "drizzle-orm";
+import { eq, and, sql, ilike, or, count, inArray, desc, asc, gte } from "drizzle-orm";
 import { db } from "./db";
 import {
   users,
@@ -6,10 +6,18 @@ import {
   userCommunities,
   vendorProfiles,
   communityConfirmations,
+  subscriptions,
+  promotionCampaigns,
+  invoices,
+  profileViews,
   type User,
   type Community,
   type VendorProfile,
   type CommunityConfirmation,
+  type Subscription,
+  type PromotionCampaign,
+  type Invoice,
+  type ProfileView,
 } from "@shared/schema";
 import { hashPassword } from "./auth";
 
@@ -424,6 +432,137 @@ export class DatabaseStorage implements IStorage {
       communities: vendorComms,
       confirmations,
       userConfirmations,
+    };
+  }
+  async getSubscription(userId: string): Promise<Subscription | undefined> {
+    const [sub] = await db.select().from(subscriptions).where(eq(subscriptions.userId, userId));
+    return sub;
+  }
+
+  async getSubscriptionByStripeId(stripeSubId: string): Promise<Subscription | undefined> {
+    const [sub] = await db.select().from(subscriptions).where(eq(subscriptions.stripeSubscriptionId, stripeSubId));
+    return sub;
+  }
+
+  async getSubscriptionByCustomerId(customerId: string): Promise<Subscription | undefined> {
+    const [sub] = await db.select().from(subscriptions).where(eq(subscriptions.stripeCustomerId, customerId));
+    return sub;
+  }
+
+  async createSubscription(data: Partial<Subscription> & { userId: string }): Promise<Subscription> {
+    const [sub] = await db.insert(subscriptions).values(data as any).returning();
+    return sub;
+  }
+
+  async updateSubscription(userId: string, data: Partial<Subscription>): Promise<Subscription | undefined> {
+    const [sub] = await db.update(subscriptions).set(data as any).where(eq(subscriptions.userId, userId)).returning();
+    return sub;
+  }
+
+  async updateSubscriptionByStripeId(stripeSubId: string, data: Partial<Subscription>): Promise<Subscription | undefined> {
+    const [sub] = await db.update(subscriptions).set(data as any).where(eq(subscriptions.stripeSubscriptionId, stripeSubId)).returning();
+    return sub;
+  }
+
+  async createPromotion(data: Partial<PromotionCampaign> & { vendorId: string; type: any; amount: number }): Promise<PromotionCampaign> {
+    const [promo] = await db.insert(promotionCampaigns).values(data as any).returning();
+    return promo;
+  }
+
+  async getActivePromotions(vendorId: string): Promise<PromotionCampaign[]> {
+    return db.select().from(promotionCampaigns).where(
+      and(
+        eq(promotionCampaigns.vendorId, vendorId),
+        eq(promotionCampaigns.status, "active"),
+      )
+    );
+  }
+
+  async updatePromotion(id: number, data: Partial<PromotionCampaign>): Promise<PromotionCampaign | undefined> {
+    const [promo] = await db.update(promotionCampaigns).set(data as any).where(eq(promotionCampaigns.id, id)).returning();
+    return promo;
+  }
+
+  async createInvoice(data: Partial<Invoice> & { userId: string; amount: number }): Promise<Invoice> {
+    const [inv] = await db.insert(invoices).values(data as any).returning();
+    return inv;
+  }
+
+  async getInvoices(userId: string): Promise<Invoice[]> {
+    return db.select().from(invoices).where(eq(invoices.userId, userId)).orderBy(desc(invoices.createdAt));
+  }
+
+  async recordProfileView(vendorId: string, viewerUserId: string | null, source: string): Promise<void> {
+    await db.insert(profileViews).values({
+      vendorId,
+      viewerUserId,
+      source: source as any,
+    });
+  }
+
+  async getProfileViews(vendorId: string, days: number): Promise<number> {
+    const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+    const [result] = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(profileViews)
+      .where(and(eq(profileViews.vendorId, vendorId), gte(profileViews.viewDate, since)));
+    return Number(result?.count || 0);
+  }
+
+  async getProfileViewsByDay(vendorId: string, days: number): Promise<Array<{ date: string; count: number }>> {
+    const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+    const rows = await db
+      .select({
+        date: sql<string>`to_char(${profileViews.viewDate}, 'YYYY-MM-DD')`,
+        count: sql<number>`count(*)`,
+      })
+      .from(profileViews)
+      .where(and(eq(profileViews.vendorId, vendorId), gte(profileViews.viewDate, since)))
+      .groupBy(sql`to_char(${profileViews.viewDate}, 'YYYY-MM-DD')`)
+      .orderBy(sql`to_char(${profileViews.viewDate}, 'YYYY-MM-DD')`);
+    return rows.map(r => ({ date: r.date, count: Number(r.count) }));
+  }
+
+  async getCommunityTraffic(vendorId: string, days: number): Promise<Array<{ communityName: string; color: string; count: number }>> {
+    const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+    const rows = await db
+      .select({
+        communityName: communities.name,
+        color: communities.color,
+        count: sql<number>`count(*)`,
+      })
+      .from(profileViews)
+      .innerJoin(userCommunities, and(
+        eq(profileViews.viewerUserId, userCommunities.userId),
+        eq(userCommunities.isPrimary, true),
+      ))
+      .innerJoin(communities, eq(userCommunities.communityId, communities.id))
+      .where(and(eq(profileViews.vendorId, vendorId), gte(profileViews.viewDate, since)))
+      .groupBy(communities.name, communities.color);
+    return rows.map(r => ({ ...r, count: Number(r.count) }));
+  }
+
+  async getVendorAnalytics(vendorId: string) {
+    const views30d = await this.getProfileViews(vendorId, 30);
+    const views7d = await this.getProfileViews(vendorId, 7);
+    const viewsByDay = await this.getProfileViewsByDay(vendorId, 30);
+    const communityTraffic = await this.getCommunityTraffic(vendorId, 30);
+
+    const [confirmResult] = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(communityConfirmations)
+      .where(eq(communityConfirmations.vendorId, vendorId));
+
+    const profile = await this.getVendorProfile(vendorId);
+
+    return {
+      views30d,
+      views7d,
+      viewsByDay,
+      communityTraffic,
+      confirmations: Number(confirmResult?.count || 0),
+      rating: profile?.rating || 0,
+      reviewCount: profile?.reviewCount || 0,
     };
   }
 }
