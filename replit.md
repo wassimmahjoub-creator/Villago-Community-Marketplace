@@ -91,6 +91,14 @@ Konekt is a mobile-first community marketplace app that connects diaspora commun
 - Referral rewards system
 - Profile page with real user data, communities, logout
 - Dark mode support
-- 5-tab navigation with liquid glass support on iOS 26+
+- 5-tab navigation (classic Tabs, safe across all platforms)
 - Skeleton loading states on home screen
 - Toast notifications throughout
+
+## Development Architecture
+- **Port 5000** (webview): Express backend + dev proxy to Metro
+- **Port 8081** (console): Metro bundler (Expo dev server)
+- In development, Express on port 5000 proxies non-API requests to Metro on 8081
+- API requests (/api/*) are handled directly by Express
+- WebSocket connections for HMR are proxied through to Metro
+- In production, port 5000 serves static Expo build + API

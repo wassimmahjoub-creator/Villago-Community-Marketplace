@@ -6,6 +6,7 @@ import * as path from "path";
 
 const app = express();
 const log = console.log;
+const isDev = process.env.NODE_ENV === "development";
 
 declare module "http" {
   interface IncomingMessage {
@@ -29,7 +30,6 @@ function setupCors(app: express.Application) {
 
     const origin = req.header("origin");
 
-    // Allow localhost origins for Expo web development (any port)
     const isLocalhost =
       origin?.startsWith("http://localhost:") ||
       origin?.startsWith("http://127.0.0.1:");
@@ -67,7 +67,7 @@ function setupBodyParsing(app: express.Application) {
 function setupRequestLogging(app: express.Application) {
   app.use((req, res, next) => {
     const start = Date.now();
-    const path = req.path;
+    const reqPath = req.path;
     let capturedJsonResponse: Record<string, unknown> | undefined = undefined;
 
     const originalResJson = res.json;
@@ -77,11 +77,11 @@ function setupRequestLogging(app: express.Application) {
     };
 
     res.on("finish", () => {
-      if (!path.startsWith("/api")) return;
+      if (!reqPath.startsWith("/api")) return;
 
       const duration = Date.now() - start;
 
-      let logLine = `${req.method} ${path} ${res.statusCode} in ${duration}ms`;
+      let logLine = `${req.method} ${reqPath} ${res.statusCode} in ${duration}ms`;
       if (capturedJsonResponse) {
         logLine += ` :: ${JSON.stringify(capturedJsonResponse)}`;
       }
@@ -186,7 +186,7 @@ function configureExpoAndLanding(app: express.Application) {
       return serveExpoManifest(platform, res);
     }
 
-    if (req.path === "/") {
+    if (req.path === "/" && !isDev) {
       return serveLandingPage({
         req,
         res,
@@ -225,6 +225,46 @@ function setupErrorHandler(app: express.Application) {
   });
 }
 
+async function setupDevProxy(app: express.Application, server: any) {
+  const { createProxyMiddleware } = await import("http-proxy-middleware");
+
+  const metroProxy = createProxyMiddleware({
+    target: "http://localhost:8081",
+    changeOrigin: true,
+    ws: true,
+    logger: undefined,
+    on: {
+      error: (_err: any, _req: any, res: any) => {
+        if (res.writeHead) {
+          res.writeHead(502, { "Content-Type": "text/html" });
+          res.end("<html><body><h2>Waiting for Metro bundler to start...</h2><script>setTimeout(()=>location.reload(),3000)</script></body></html>");
+        }
+      },
+    },
+  });
+
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    if (req.path.startsWith("/api") || req.path.startsWith("/uploads")) {
+      return next();
+    }
+
+    const platform = req.header("expo-platform");
+    if (platform && (platform === "ios" || platform === "android")) {
+      return next();
+    }
+
+    return metroProxy(req, res, next);
+  });
+
+  server.on("upgrade", (req: any, socket: any, head: any) => {
+    if (req.url?.includes("/hot") || req.url?.includes("/debugger") || req.url?.includes("/__hmr")) {
+      metroProxy.upgrade?.(req, socket, head);
+    }
+  });
+
+  log("Dev proxy: proxying non-API requests to Metro on port 8081");
+}
+
 (async () => {
   setupCors(app);
   setupBodyParsing(app);
@@ -233,6 +273,10 @@ function setupErrorHandler(app: express.Application) {
   configureExpoAndLanding(app);
 
   const server = await registerRoutes(app);
+
+  if (isDev) {
+    await setupDevProxy(app, server);
+  }
 
   setupErrorHandler(app);
 
