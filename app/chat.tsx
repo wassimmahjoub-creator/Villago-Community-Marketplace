@@ -7,127 +7,314 @@ import {
   TextInput,
   Pressable,
   Platform,
+  ActivityIndicator,
   KeyboardAvoidingView,
 } from 'react-native';
+import { fetch } from 'expo/fetch';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useTheme } from '@/lib/theme';
-import { VENDORS } from '@/lib/data';
-import { VendorCard } from '@/components/VendorCard';
+import { useApp } from '@/lib/store';
+import { getApiUrl, getAuthToken, apiRequest } from '@/lib/query-client';
 import Colors from '@/constants/colors';
+
+interface VendorResult {
+  id: string;
+  name: string;
+  businessName: string | null;
+  services: string[];
+  languages: string[];
+  rating: number;
+  reviewCount: number;
+  locationAddress: string | null;
+  newcomerFriendly: boolean;
+  communityConfirmations: number;
+  photoUrl: string | null;
+}
 
 interface Message {
   id: string;
-  text: string;
-  isUser: boolean;
-  vendors?: typeof VENDORS;
+  role: 'user' | 'assistant';
+  content: string;
+  vendors?: VendorResult[];
+  feedback?: 'up' | 'down' | null;
+  dbId?: number;
 }
 
-const INITIAL_MESSAGES: Message[] = [
-  {
-    id: '1',
-    text: "Hi! I'm Konekt AI. I can help you find trusted professionals from your community. What are you looking for today?",
-    isUser: false,
-  },
-];
+let messageCounter = 0;
+function generateUniqueId(): string {
+  messageCounter++;
+  return `msg-${Date.now()}-${messageCounter}-${Math.random().toString(36).substr(2, 9)}`;
+}
 
 const QUICK_REPLIES = [
   'Find a lawyer near me',
   'Arabic-speaking doctor',
   'Tax help for newcomers',
+  'Halal restaurants nearby',
 ];
 
 export default function ChatScreen() {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
-  const [messages, setMessages] = useState<Message[]>(INITIAL_MESSAGES);
+  const { isAuthenticated } = useApp();
+  const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
-  const [isTyping, setIsTyping] = useState(false);
-  const flatListRef = useRef<FlatList>(null);
+  const [isStreaming, setIsStreaming] = useState(false);
+  const [showTyping, setShowTyping] = useState(false);
+  const [conversationId, setConversationId] = useState<number | null>(null);
+  const inputRef = useRef<TextInput>(null);
   const webTopInset = Platform.OS === 'web' ? 67 : 0;
 
-  const generateResponse = (userMessage: string): Message => {
-    const lower = userMessage.toLowerCase();
-    let matchedVendors = VENDORS.filter(v => {
-      return v.services.some(s => lower.includes(s.toLowerCase())) ||
-        v.languages.some(l => lower.includes(l.toLowerCase())) ||
-        v.title.toLowerCase().includes(lower) ||
-        lower.includes(v.name.toLowerCase().split(' ')[0].toLowerCase());
-    });
-
-    if (matchedVendors.length === 0) {
-      matchedVendors = VENDORS.slice(0, 2);
-    } else {
-      matchedVendors = matchedVendors.slice(0, 3);
-    }
-
-    const id = Date.now().toString() + Math.random().toString(36).substr(2, 9);
-
-    if (lower.includes('lawyer') || lower.includes('legal') || lower.includes('immigration')) {
-      return {
-        id,
-        text: `I found ${matchedVendors.length} professionals matching your request. Here are the top matches from your community:`,
-        isUser: false,
-        vendors: matchedVendors.length > 0 ? matchedVendors : [VENDORS[0]],
-      };
-    }
-
-    if (lower.includes('doctor') || lower.includes('health') || lower.includes('medical')) {
-      return {
-        id,
-        text: `Here are healthcare professionals who understand your cultural background:`,
-        isUser: false,
-        vendors: [VENDORS[1]],
-      };
-    }
-
-    if (lower.includes('tax') || lower.includes('finance') || lower.includes('accounting')) {
-      return {
-        id,
-        text: `I found financial professionals with experience serving newcomer communities:`,
-        isUser: false,
-        vendors: [VENDORS[2], VENDORS[5]],
-      };
-    }
-
-    return {
-      id,
-      text: `Based on your request, here are some professionals I'd recommend. They all have strong community verification and cultural understanding:`,
-      isUser: false,
-      vendors: matchedVendors,
-    };
-  };
-
-  const sendMessage = (text: string) => {
-    if (!text.trim()) return;
+  const handleSend = async (text: string) => {
+    const trimmed = text.trim();
+    if (!trimmed || isStreaming) return;
     if (Platform.OS !== 'web') Haptics.selectionAsync();
 
-    const userMsg: Message = {
-      id: Date.now().toString(),
-      text: text.trim(),
-      isUser: true,
+    setInput('');
+
+    const currentMessages = [...messages];
+
+    const userMessage: Message = {
+      id: generateUniqueId(),
+      role: 'user',
+      content: trimmed,
     };
 
-    const currentMessages = [...messages, userMsg];
-    setMessages(currentMessages);
-    setInput('');
-    setIsTyping(true);
+    setMessages(prev => [...prev, userMessage]);
+    setIsStreaming(true);
+    setShowTyping(true);
 
-    setTimeout(() => {
-      const response = generateResponse(text);
-      setMessages(prev => [...prev, response]);
-      setIsTyping(false);
-    }, 1200);
+    if (!isAuthenticated) {
+      setShowTyping(false);
+      setMessages(prev => [...prev, {
+        id: generateUniqueId(),
+        role: 'assistant',
+        content: "Please sign in to use Konekt AI. I can help you find trusted professionals from your community once you're logged in.",
+      }]);
+      setIsStreaming(false);
+      return;
+    }
+
+    let fullContent = '';
+    let assistantAdded = false;
+    let assistantId = '';
+    let foundVendors: VendorResult[] = [];
+
+    try {
+      const baseUrl = getApiUrl();
+      const token = await getAuthToken();
+
+      const chatHistory = [
+        ...currentMessages.map(m => ({ role: m.role, content: m.content })),
+        { role: 'user', content: trimmed },
+      ];
+
+      const response = await fetch(`${baseUrl}api/ai/chat`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'text/event-stream',
+          ...(token ? { 'Authorization': `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          messages: chatHistory,
+          conversationId,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+
+      const reader = response.body?.getReader();
+      if (!reader) throw new Error('No response body');
+
+      const decoder = new TextDecoder();
+      let buffer = '';
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || '';
+
+        for (const line of lines) {
+          if (!line.startsWith('data: ')) continue;
+          const data = line.slice(6);
+          if (data === '[DONE]') continue;
+
+          try {
+            const parsed = JSON.parse(data);
+
+            if (parsed.conversationId && !conversationId) {
+              setConversationId(parsed.conversationId);
+            }
+
+            if (parsed.vendors) {
+              foundVendors = parsed.vendors;
+            }
+
+            if (parsed.messageId) {
+              setMessages(prev => {
+                const updated = [...prev];
+                const lastIdx = updated.length - 1;
+                if (updated[lastIdx]?.role === 'assistant') {
+                  updated[lastIdx] = { ...updated[lastIdx], dbId: parsed.messageId };
+                }
+                return updated;
+              });
+            }
+
+            if (parsed.content) {
+              fullContent += parsed.content;
+
+              if (!assistantAdded) {
+                setShowTyping(false);
+                assistantId = generateUniqueId();
+                setMessages(prev => [...prev, {
+                  id: assistantId,
+                  role: 'assistant',
+                  content: fullContent,
+                  vendors: foundVendors.length > 0 ? foundVendors : undefined,
+                }]);
+                assistantAdded = true;
+              } else {
+                setMessages(prev => {
+                  const updated = [...prev];
+                  const lastIdx = updated.length - 1;
+                  updated[lastIdx] = {
+                    ...updated[lastIdx],
+                    content: fullContent,
+                    vendors: foundVendors.length > 0 ? foundVendors : updated[lastIdx].vendors,
+                  };
+                  return updated;
+                });
+              }
+            }
+
+            if (parsed.error) {
+              throw new Error(parsed.error);
+            }
+          } catch (e) {
+            if (e instanceof SyntaxError) continue;
+            throw e;
+          }
+        }
+      }
+
+      if (!assistantAdded && foundVendors.length > 0) {
+        setShowTyping(false);
+        setMessages(prev => [...prev, {
+          id: generateUniqueId(),
+          role: 'assistant',
+          content: `I found ${foundVendors.length} professionals matching your request:`,
+          vendors: foundVendors,
+        }]);
+      }
+    } catch (error) {
+      console.error("Chat error:", error);
+      setShowTyping(false);
+      if (!assistantAdded) {
+        setMessages(prev => [...prev, {
+          id: generateUniqueId(),
+          role: 'assistant',
+          content: "I'm having trouble connecting right now. Please try again in a moment.",
+        }]);
+      }
+    } finally {
+      setIsStreaming(false);
+      setShowTyping(false);
+    }
   };
 
+  const handleFeedback = async (messageId: string, feedback: 'up' | 'down') => {
+    if (Platform.OS !== 'web') Haptics.selectionAsync();
+
+    setMessages(prev => prev.map(m =>
+      m.id === messageId ? { ...m, feedback } : m
+    ));
+
+    try {
+      const msg = messages.find(m => m.id === messageId);
+      if (msg?.dbId) {
+        await apiRequest('POST', '/api/ai/feedback', {
+          messageId: msg.dbId,
+          feedback,
+        });
+      }
+    } catch {
+    }
+  };
+
+  const renderVendorCard = (vendor: VendorResult) => (
+    <Pressable
+      key={vendor.id}
+      style={[styles.vendorCard, { backgroundColor: theme.surface, borderColor: theme.border }]}
+      onPress={() => router.push({ pathname: '/vendor/[id]', params: { id: vendor.id } })}
+    >
+      <View style={styles.vendorCardTop}>
+        <View style={{ flex: 1 }}>
+          <View style={styles.vendorNameRow}>
+            <Text style={[styles.vendorName, { color: theme.text }]} numberOfLines={1}>
+              {vendor.businessName || vendor.name}
+            </Text>
+            {vendor.communityConfirmations > 0 && (
+              <MaterialCommunityIcons name="check-decagram" size={14} color={Colors.primary} />
+            )}
+          </View>
+          <Text style={[styles.vendorServices, { color: theme.textSecondary }]} numberOfLines={1}>
+            {vendor.services?.slice(0, 2).join(' · ') || 'Professional Services'}
+          </Text>
+        </View>
+        <View style={styles.vendorRatingBadge}>
+          <Feather name="star" size={11} color="#F59E0B" />
+          <Text style={styles.vendorRating}>{vendor.rating?.toFixed(1) || '0.0'}</Text>
+        </View>
+      </View>
+
+      <View style={styles.vendorMeta}>
+        {vendor.languages && vendor.languages.length > 0 && (
+          <View style={[styles.metaChip, { backgroundColor: Colors.primary + '12' }]}>
+            <Feather name="globe" size={10} color={Colors.primary} />
+            <Text style={[styles.metaChipText, { color: Colors.primary }]}>
+              {vendor.languages.slice(0, 2).join(', ')}
+            </Text>
+          </View>
+        )}
+        {vendor.communityConfirmations > 0 && (
+          <View style={[styles.metaChip, { backgroundColor: Colors.accent + '12' }]}>
+            <Feather name="users" size={10} color={Colors.accent} />
+            <Text style={[styles.metaChipText, { color: Colors.accent }]}>
+              {vendor.communityConfirmations} confirmed
+            </Text>
+          </View>
+        )}
+        {vendor.newcomerFriendly && (
+          <View style={[styles.metaChip, { backgroundColor: Colors.secondary + '12' }]}>
+            <Feather name="heart" size={10} color={Colors.secondary} />
+            <Text style={[styles.metaChipText, { color: Colors.secondary }]}>Newcomer friendly</Text>
+          </View>
+        )}
+      </View>
+
+      <View style={styles.vendorAction}>
+        <Text style={[styles.vendorActionText, { color: Colors.primary }]}>View Profile</Text>
+        <Feather name="chevron-right" size={14} color={Colors.primary} />
+      </View>
+    </Pressable>
+  );
+
   const renderMessage = ({ item }: { item: Message }) => {
-    if (item.isUser) {
+    if (item.role === 'user') {
       return (
         <View style={styles.userMsgRow}>
           <View style={styles.userBubble}>
-            <Text style={styles.userMsgText}>{item.text}</Text>
+            <Text style={styles.userMsgText}>{item.content}</Text>
           </View>
         </View>
       );
@@ -140,32 +327,46 @@ export default function ChatScreen() {
         </View>
         <View style={styles.aiContent}>
           <View style={[styles.aiBubble, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-            <Text style={[styles.aiMsgText, { color: theme.text }]}>{item.text}</Text>
+            <Text style={[styles.aiMsgText, { color: theme.text }]}>{item.content}</Text>
           </View>
-          {item.vendors && item.vendors.map(v => (
-            <Pressable
-              key={v.id}
-              style={[styles.inlineVendor, { backgroundColor: theme.surface, borderColor: theme.border }]}
-              onPress={() => router.push({ pathname: '/vendor/[id]', params: { id: v.id } })}
-            >
-              <View style={styles.inlineVendorTop}>
-                <Text style={[styles.inlineVendorName, { color: theme.text }]}>{v.name}</Text>
-                {v.isVerified && <MaterialCommunityIcons name="check-decagram" size={14} color={Colors.primary} />}
-              </View>
-              <Text style={[styles.inlineVendorTitle, { color: theme.textSecondary }]}>{v.title}</Text>
-              <View style={styles.inlineVendorMeta}>
-                <Feather name="star" size={12} color="#F59E0B" />
-                <Text style={[styles.inlineVendorRating, { color: theme.text }]}>{v.rating}</Text>
-                <View style={[styles.inlineMatchBadge, { backgroundColor: Colors.accent + '15' }]}>
-                  <Text style={styles.inlineMatchText}>{v.matchScore}% match</Text>
-                </View>
-              </View>
-            </Pressable>
-          ))}
+
+          {item.vendors && item.vendors.length > 0 && (
+            <View style={styles.vendorList}>
+              {item.vendors.map(renderVendorCard)}
+            </View>
+          )}
+
+          {item.role === 'assistant' && item.content.length > 0 && (
+            <View style={styles.feedbackRow}>
+              <Text style={[styles.feedbackLabel, { color: theme.textTertiary }]}>Helpful?</Text>
+              <Pressable
+                onPress={() => handleFeedback(item.id, 'up')}
+                style={[styles.feedbackBtn, item.feedback === 'up' && { backgroundColor: Colors.primary + '15' }]}
+              >
+                <Feather
+                  name="thumbs-up"
+                  size={14}
+                  color={item.feedback === 'up' ? Colors.primary : theme.textTertiary}
+                />
+              </Pressable>
+              <Pressable
+                onPress={() => handleFeedback(item.id, 'down')}
+                style={[styles.feedbackBtn, item.feedback === 'down' && { backgroundColor: '#EF444415' }]}
+              >
+                <Feather
+                  name="thumbs-down"
+                  size={14}
+                  color={item.feedback === 'down' ? '#EF4444' : theme.textTertiary}
+                />
+              </Pressable>
+            </View>
+          )}
         </View>
       </View>
     );
   };
+
+  const reversedMessages = [...messages].reverse();
 
   return (
     <KeyboardAvoidingView
@@ -187,45 +388,55 @@ export default function ChatScreen() {
         <View style={{ width: 40 }} />
       </View>
 
-      <FlatList
-        ref={flatListRef}
-        data={messages}
-        renderItem={renderMessage}
-        keyExtractor={item => item.id}
-        contentContainerStyle={styles.messagesList}
-        showsVerticalScrollIndicator={false}
-        scrollEnabled={messages.length > 0}
-        onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: true })}
-        ListFooterComponent={
-          isTyping ? (
-            <View style={styles.aiMsgRow}>
-              <View style={[styles.aiAvatar, { backgroundColor: Colors.accent + '15' }]}>
-                <MaterialCommunityIcons name="robot-outline" size={18} color={Colors.accent} />
-              </View>
-              <View style={[styles.typingBubble, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-                <View style={styles.typingDots}>
-                  <View style={[styles.dot, { backgroundColor: theme.textTertiary }]} />
-                  <View style={[styles.dot, { backgroundColor: theme.textTertiary, opacity: 0.6 }]} />
-                  <View style={[styles.dot, { backgroundColor: theme.textTertiary, opacity: 0.3 }]} />
+      {messages.length === 0 && !showTyping ? (
+        <View style={styles.emptyState}>
+          <View style={[styles.emptyIcon, { backgroundColor: Colors.accent + '12' }]}>
+            <MaterialCommunityIcons name="robot-outline" size={40} color={Colors.accent} />
+          </View>
+          <Text style={[styles.emptyTitle, { color: theme.text }]}>
+            How can I help you today?
+          </Text>
+          <Text style={[styles.emptySubtitle, { color: theme.textSecondary }]}>
+            I can help you find trusted professionals from your community. Just describe what you need.
+          </Text>
+          <View style={styles.quickReplies}>
+            {QUICK_REPLIES.map(reply => (
+              <Pressable
+                key={reply}
+                style={[styles.quickReply, { borderColor: Colors.primary + '40', backgroundColor: theme.surface }]}
+                onPress={() => handleSend(reply)}
+              >
+                <Feather name="search" size={13} color={Colors.primary} style={{ marginRight: 6 }} />
+                <Text style={[styles.quickReplyText, { color: Colors.primary }]}>{reply}</Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      ) : (
+        <FlatList
+          data={reversedMessages}
+          renderItem={renderMessage}
+          keyExtractor={item => item.id}
+          inverted={messages.length > 0}
+          contentContainerStyle={styles.messagesList}
+          showsVerticalScrollIndicator={false}
+          scrollEnabled={messages.length > 0}
+          keyboardDismissMode="interactive"
+          keyboardShouldPersistTaps="handled"
+          ListHeaderComponent={
+            showTyping ? (
+              <View style={styles.aiMsgRow}>
+                <View style={[styles.aiAvatar, { backgroundColor: Colors.accent + '15' }]}>
+                  <MaterialCommunityIcons name="robot-outline" size={18} color={Colors.accent} />
+                </View>
+                <View style={[styles.typingBubble, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+                  <ActivityIndicator size="small" color={Colors.accent} />
+                  <Text style={[styles.typingText, { color: theme.textSecondary }]}>Thinking...</Text>
                 </View>
               </View>
-            </View>
-          ) : null
-        }
-      />
-
-      {messages.length <= 1 && !isTyping && (
-        <View style={styles.quickReplies}>
-          {QUICK_REPLIES.map(reply => (
-            <Pressable
-              key={reply}
-              style={[styles.quickReply, { borderColor: Colors.primary + '40' }]}
-              onPress={() => sendMessage(reply)}
-            >
-              <Text style={[styles.quickReplyText, { color: Colors.primary }]}>{reply}</Text>
-            </Pressable>
-          ))}
-        </View>
+            ) : null
+          }
+        />
       )}
 
       <View style={[styles.inputBar, {
@@ -235,19 +446,25 @@ export default function ChatScreen() {
       }]}>
         <View style={[styles.inputContainer, { backgroundColor: theme.surfaceSecondary, borderColor: theme.border }]}>
           <TextInput
+            ref={inputRef}
             style={[styles.input, { color: theme.text }]}
-            placeholder="Type a message..."
+            placeholder="Ask Konekt AI anything..."
             placeholderTextColor={theme.textTertiary}
             value={input}
             onChangeText={setInput}
             multiline
             maxLength={500}
+            blurOnSubmit={false}
+            editable={!isStreaming}
           />
         </View>
         <Pressable
-          style={[styles.sendButton, !input.trim() && { opacity: 0.5 }]}
-          onPress={() => sendMessage(input)}
-          disabled={!input.trim()}
+          style={[styles.sendButton, (!input.trim() || isStreaming) && { opacity: 0.5 }]}
+          onPress={() => {
+            handleSend(input);
+            inputRef.current?.focus();
+          }}
+          disabled={!input.trim() || isStreaming}
         >
           <Feather name="send" size={18} color="#FFFFFF" />
         </Pressable>
@@ -294,6 +511,51 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontFamily: 'Inter_400Regular',
   },
+  emptyState: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 32,
+  },
+  emptyIcon: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 16,
+  },
+  emptyTitle: {
+    fontSize: 20,
+    fontFamily: 'Inter_700Bold',
+    marginBottom: 8,
+    textAlign: 'center',
+  },
+  emptySubtitle: {
+    fontSize: 14,
+    fontFamily: 'Inter_400Regular',
+    textAlign: 'center',
+    lineHeight: 20,
+    marginBottom: 24,
+  },
+  quickReplies: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    justifyContent: 'center',
+  },
+  quickReply: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 20,
+    borderWidth: 1,
+  },
+  quickReplyText: {
+    fontSize: 13,
+    fontFamily: 'Inter_500Medium',
+  },
   messagesList: {
     padding: 16,
     paddingBottom: 8,
@@ -309,7 +571,7 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: 4,
     paddingHorizontal: 16,
     paddingVertical: 10,
-    maxWidth: '75%',
+    maxWidth: '75%' as any,
   },
   userMsgText: {
     fontSize: 14,
@@ -341,86 +603,115 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderWidth: 1,
-    maxWidth: '90%',
+    maxWidth: '90%' as any,
   },
   aiMsgText: {
     fontSize: 14,
     fontFamily: 'Inter_400Regular',
     lineHeight: 20,
   },
-  inlineVendor: {
+  vendorList: {
+    gap: 8,
+    maxWidth: '90%' as any,
+  },
+  vendorCard: {
     borderRadius: 12,
     padding: 12,
     borderWidth: 1,
-    maxWidth: '90%',
   },
-  inlineVendorTop: {
+  vendorCardTop: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    marginBottom: 8,
+  },
+  vendorNameRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    marginBottom: 2,
   },
-  inlineVendorName: {
+  vendorName: {
     fontSize: 14,
     fontFamily: 'Inter_600SemiBold',
   },
-  inlineVendorTitle: {
+  vendorServices: {
     fontSize: 12,
     fontFamily: 'Inter_400Regular',
-    marginBottom: 6,
+    marginTop: 2,
   },
-  inlineVendorMeta: {
+  vendorRatingBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-  },
-  inlineVendorRating: {
-    fontSize: 12,
-    fontFamily: 'Inter_500Medium',
-    marginRight: 6,
-  },
-  inlineMatchBadge: {
-    paddingHorizontal: 8,
+    gap: 3,
+    backgroundColor: '#FEF3C7',
+    paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 6,
   },
-  inlineMatchText: {
-    fontSize: 11,
+  vendorRating: {
+    fontSize: 12,
     fontFamily: 'Inter_600SemiBold',
-    color: Colors.accent,
+    color: '#92400E',
+  },
+  vendorMeta: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginBottom: 8,
+  },
+  metaChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+  },
+  metaChipText: {
+    fontSize: 11,
+    fontFamily: 'Inter_500Medium',
+  },
+  vendorAction: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 2,
+  },
+  vendorActionText: {
+    fontSize: 12,
+    fontFamily: 'Inter_600SemiBold',
+  },
+  feedbackRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    maxWidth: '90%' as any,
+  },
+  feedbackLabel: {
+    fontSize: 11,
+    fontFamily: 'Inter_400Regular',
+    marginRight: 2,
+  },
+  feedbackBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   typingBubble: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
     borderRadius: 18,
     borderTopLeftRadius: 4,
     paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingVertical: 10,
     borderWidth: 1,
   },
-  typingDots: {
-    flexDirection: 'row',
-    gap: 4,
-  },
-  dot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  quickReplies: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    paddingHorizontal: 16,
-    paddingBottom: 8,
-  },
-  quickReply: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 20,
-    borderWidth: 1,
-  },
-  quickReplyText: {
+  typingText: {
     fontSize: 13,
-    fontFamily: 'Inter_500Medium',
+    fontFamily: 'Inter_400Regular',
   },
   inputBar: {
     flexDirection: 'row',

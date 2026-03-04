@@ -106,6 +106,23 @@ export const profileViews = pgTable("profile_views", {
   source: text("source").$type<"search" | "profile" | "community">(),
 });
 
+export const conversations = pgTable("conversations", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").references(() => users.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+});
+
+export const messages = pgTable("messages", {
+  id: serial("id").primaryKey(),
+  conversationId: integer("conversation_id").notNull().references(() => conversations.id, { onDelete: "cascade" }),
+  role: text("role").notNull(),
+  content: text("content").notNull(),
+  vendorResults: text("vendor_results"),
+  feedback: text("feedback").$type<"up" | "down">(),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+});
+
 export const insertUserSchema = z.object({
   email: z.string().email(),
   name: z.string().min(1),
@@ -132,3 +149,5 @@ export type Subscription = typeof subscriptions.$inferSelect;
 export type PromotionCampaign = typeof promotionCampaigns.$inferSelect;
 export type Invoice = typeof invoices.$inferSelect;
 export type ProfileView = typeof profileViews.$inferSelect;
+export type Conversation = typeof conversations.$inferSelect;
+export type ChatMessage = typeof messages.$inferSelect;

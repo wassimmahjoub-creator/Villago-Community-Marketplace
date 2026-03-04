@@ -54,6 +54,8 @@ Konekt is a mobile-first community marketplace app that connects diaspora commun
 - POST `/api/stripe/webhook` - Stripe webhook handler
 - GET `/api/vendor/dashboard` - Vendor dashboard data (ROI, analytics, promotions, invoices)
 - GET `/api/vendor/analytics` - Vendor analytics data (views, community traffic)
+- POST `/api/ai/chat` - AI chat with streaming (SSE), function calling for vendor search
+- POST `/api/ai/feedback` - Thumbs up/down feedback on AI messages
 
 ## App Structure
 
@@ -68,7 +70,7 @@ Konekt is a mobile-first community marketplace app that connects diaspora commun
 - `/vendor/[id]` - Vendor profile detail
 - `/vendor/dashboard` - Vendor dashboard (analytics, subscriptions, boosts)
 - `/booking` - Appointment booking
-- `/chat` - Konekt AI Assistant
+- `/chat` - Konekt AI Assistant (real AI with streaming, vendor search, feedback)
 - `/referrals` - Referral rewards program
 
 ### Key Files
@@ -79,6 +81,7 @@ Konekt is a mobile-first community marketplace app that connects diaspora commun
 - `server/upload.ts` - Multer config for file uploads
 - `server/routes.ts` - All API routes
 - `server/stripe.ts` - Stripe integration (checkout, webhooks, portal, promotions)
+- `server/ai-chat.ts` - OpenAI GPT-4o chat with function calling for vendor search
 - `lib/store.ts` - AppProvider context (auth state, user data, saved vendors)
 - `lib/query-client.ts` - API client (apiRequest, apiUpload, getAuthToken)
 - `lib/data.ts` - Mock vendor data (still used for discovery/search)
@@ -108,7 +111,7 @@ Konekt is a mobile-first community marketplace app that connects diaspora commun
 - Promotion boosts: Search Boost ($19), Community Spotlight ($29/wk), Newcomer Priority ($39/wk), Review Accelerator ($9)
 - Profile view tracking and analytics (30-day views by day, community traffic breakdown)
 - Appointment booking with date/time selection
-- AI chat assistant with vendor recommendations
+- AI chat assistant powered by GPT-4o with real vendor search via function calling, streaming responses, conversation persistence, and thumbs up/down feedback
 - Saved favorites with toast feedback
 - Referral rewards system
 - Profile page with real user data, communities, logout

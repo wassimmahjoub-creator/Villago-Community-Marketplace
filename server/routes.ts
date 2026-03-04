@@ -7,6 +7,10 @@ import { hashPassword, verifyPassword, generateToken, verifyToken, authMiddlewar
 import { upload } from "./upload";
 import { insertUserSchema, loginSchema } from "@shared/schema";
 import { createCheckoutSession, createPromotionCheckout, createCustomerPortalSession, constructWebhookEvent, handleWebhookEvent, TIER_PRICES, PROMOTION_PRICES } from "./stripe";
+import { streamAIChat } from "./ai-chat";
+import { db } from "./db";
+import { conversations, messages } from "@shared/schema";
+import { eq, desc } from "drizzle-orm";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   await seedCommunities();
@@ -469,6 +473,113 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (err) {
       console.error("Analytics error:", err);
       return res.status(500).json({ message: "Failed to load analytics" });
+    }
+  });
+
+  app.post("/api/ai/chat", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const { messages: chatMessages, conversationId } = req.body;
+
+      if (!chatMessages || !Array.isArray(chatMessages) || chatMessages.length === 0) {
+        return res.status(400).json({ message: "messages array is required" });
+      }
+
+      const userComms = await storage.getUserCommunities(req.userId!);
+      const communityNames = userComms.map(c => c.name);
+
+      let convId = conversationId;
+      if (!convId) {
+        const firstMsg = chatMessages[chatMessages.length - 1]?.content || "New Chat";
+        const title = firstMsg.length > 50 ? firstMsg.substring(0, 50) + "..." : firstMsg;
+        const [conv] = await db.insert(conversations).values({
+          userId: req.userId!,
+          title,
+        }).returning();
+        convId = conv.id;
+      }
+
+      const lastUserMsg = chatMessages[chatMessages.length - 1];
+      if (lastUserMsg?.role === "user") {
+        await db.insert(messages).values({
+          conversationId: convId,
+          role: "user",
+          content: lastUserMsg.content,
+        });
+      }
+
+      res.setHeader("Content-Type", "text/event-stream");
+      res.setHeader("Cache-Control", "no-cache, no-transform");
+      res.setHeader("X-Accel-Buffering", "no");
+      res.flushHeaders();
+
+      res.write(`data: ${JSON.stringify({ conversationId: convId })}\n\n`);
+
+      await streamAIChat(chatMessages, communityNames, {
+        onContent: (text) => {
+          res.write(`data: ${JSON.stringify({ content: text })}\n\n`);
+        },
+        onVendors: (vendors) => {
+          res.write(`data: ${JSON.stringify({ vendors })}\n\n`);
+        },
+        onDone: async (fullContent, vendors) => {
+          if (fullContent) {
+            const [saved] = await db.insert(messages).values({
+              conversationId: convId,
+              role: "assistant",
+              content: fullContent,
+              vendorResults: vendors.length > 0 ? JSON.stringify(vendors) : null,
+            }).returning();
+            if (saved) {
+              res.write(`data: ${JSON.stringify({ messageId: saved.id })}\n\n`);
+            }
+          }
+          res.write(`data: [DONE]\n\n`);
+          res.end();
+        },
+        onError: (error) => {
+          res.write(`data: ${JSON.stringify({ error: error.message })}\n\n`);
+          res.write(`data: [DONE]\n\n`);
+          res.end();
+        },
+      });
+    } catch (err) {
+      console.error("AI chat error:", err);
+      if (!res.headersSent) {
+        return res.status(500).json({ message: "AI chat failed" });
+      }
+      res.end();
+    }
+  });
+
+  app.post("/api/ai/feedback", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const { messageId, feedback } = req.body;
+      if (!messageId || !["up", "down"].includes(feedback)) {
+        return res.status(400).json({ message: "messageId and feedback (up/down) required" });
+      }
+
+      const [msg] = await db.select({ convId: messages.conversationId })
+        .from(messages)
+        .where(eq(messages.id, messageId));
+
+      if (!msg) return res.status(404).json({ message: "Message not found" });
+
+      const [conv] = await db.select({ userId: conversations.userId })
+        .from(conversations)
+        .where(eq(conversations.id, msg.convId));
+
+      if (!conv || conv.userId !== req.userId) {
+        return res.status(403).json({ message: "Not authorized" });
+      }
+
+      await db.update(messages)
+        .set({ feedback })
+        .where(eq(messages.id, messageId));
+
+      return res.json({ success: true });
+    } catch (err) {
+      console.error("Feedback error:", err);
+      return res.status(500).json({ message: "Failed to save feedback" });
     }
   });
 
