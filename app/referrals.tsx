@@ -13,11 +13,13 @@ import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { useTheme } from '@/lib/theme';
+import { useToast } from '@/components/Toast';
 import Colors from '@/constants/colors';
 
 export default function ReferralsScreen() {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
+  const { showToast } = useToast();
   const webTopInset = Platform.OS === 'web' ? 67 : 0;
 
   const referrals = [
@@ -61,6 +63,7 @@ export default function ReferralsScreen() {
               style={styles.copyBtn}
               onPress={() => {
                 if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                showToast('Referral code copied!', 'success');
               }}
             >
               <Feather name="copy" size={18} color={Colors.primary} />

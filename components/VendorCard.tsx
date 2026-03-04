@@ -7,6 +7,7 @@ import Colors from '@/constants/colors';
 import { VendorProfile } from '@/lib/data';
 import { useApp } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
+import { useToast } from '@/components/Toast';
 
 interface VendorCardProps {
   vendor: VendorProfile;
@@ -17,11 +18,17 @@ interface VendorCardProps {
 export function VendorCard({ vendor, onPress, variant = 'full' }: VendorCardProps) {
   const { toggleSavedVendor, isVendorSaved } = useApp();
   const theme = useTheme();
+  const { showToast } = useToast();
   const saved = isVendorSaved(vendor.id);
 
   const handleSave = () => {
     if (Platform.OS !== 'web') Haptics.selectionAsync();
     toggleSavedVendor(vendor.id);
+    if (!saved) {
+      showToast(`${vendor.name} saved to favorites`, 'success');
+    } else {
+      showToast(`${vendor.name} removed from favorites`, 'info');
+    }
   };
 
   if (variant === 'compact') {

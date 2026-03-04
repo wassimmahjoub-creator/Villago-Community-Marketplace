@@ -14,8 +14,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useTheme } from '@/lib/theme';
-import { VENDORS, VendorProfile } from '@/lib/data';
+import { VENDORS } from '@/lib/data';
 import { VendorCard } from '@/components/VendorCard';
+import { AnimatedListItem } from '@/components/AnimatedList';
 import Colors from '@/constants/colors';
 
 const FILTER_OPTIONS = ['Open Now', 'Verified', 'Top Rated', 'Nearby'];
@@ -138,13 +139,15 @@ export default function SearchScreen() {
           contentContainerStyle={styles.resultsList}
           showsVerticalScrollIndicator={false}
           scrollEnabled={filteredVendors.length > 0}
-          renderItem={({ item }) => (
-            <VendorCard
-              vendor={item}
-              onPress={() => router.push({ pathname: '/vendor/[id]', params: { id: item.id } })}
-            />
-          )}
           keyExtractor={item => item.id}
+          renderItem={({ item, index }) => (
+            <AnimatedListItem index={index}>
+              <VendorCard
+                vendor={item}
+                onPress={() => router.push({ pathname: '/vendor/[id]', params: { id: item.id } })}
+              />
+            </AnimatedListItem>
+          )}
         />
       ) : (
         <View style={styles.emptyState}>

@@ -34,14 +34,21 @@ Konekt is a mobile-first community marketplace app that connects diaspora commun
 - `components/VendorCard.tsx` - Reusable vendor display card
 - `components/CategoryGrid.tsx` - Service category grid
 
+### Polish Components
+- `components/Skeleton.tsx` - Pulse shimmer loading skeletons (VendorCardSkeleton, CompactCardSkeleton)
+- `components/AnimatedList.tsx` - Staggered fade-in list animations (AnimatedListItem)
+- `components/Toast.tsx` - Slide-in toast notification system (ToastProvider, useToast)
+
 ### Features
 - Onboarding with community selection
 - Home discovery with animated hero, category grid, featured vendors
-- Search with filters and match scoring
+- Search with filters, match scoring, and staggered list animations
 - Vendor profiles with reviews and cultural tags
-- Appointment booking with date/time selection
+- Appointment booking with date/time selection and confirmation toast
 - AI chat assistant with vendor recommendations
-- Saved favorites
-- Referral rewards system
+- Saved favorites with toast feedback
+- Referral rewards system with copy-to-clipboard toast
 - Dark mode support
 - 5-tab navigation with liquid glass support on iOS 26+
+- Skeleton loading states on home screen
+- Toast notifications for save, booking, and referral actions

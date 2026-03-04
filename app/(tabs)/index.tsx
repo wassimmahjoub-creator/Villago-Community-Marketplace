@@ -8,7 +8,6 @@ import {
   Platform,
   FlatList,
   Animated as RNAnimated,
-  TextInput,
 } from 'react-native';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -19,6 +18,8 @@ import { useTheme } from '@/lib/theme';
 import { VENDORS } from '@/lib/data';
 import { CategoryGrid } from '@/components/CategoryGrid';
 import { VendorCard } from '@/components/VendorCard';
+import { VendorCardSkeleton, CompactCardSkeleton } from '@/components/Skeleton';
+import { AnimatedListItem } from '@/components/AnimatedList';
 import Colors from '@/constants/colors';
 
 const HERO_WORDS = ['your culture', 'your language', 'your journey'];
@@ -27,9 +28,15 @@ export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
   const [wordIndex, setWordIndex] = useState(0);
+  const [isLoading, setIsLoading] = useState(true);
   const wordFade = useRef(new RNAnimated.Value(1)).current;
 
   const webTopInset = Platform.OS === 'web' ? 67 : 0;
+
+  useEffect(() => {
+    const timer = setTimeout(() => setIsLoading(false), 1200);
+    return () => clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -42,7 +49,7 @@ export default function HomeScreen() {
   }, []);
 
   const featuredVendors = VENDORS.filter(v => v.isVerified).slice(0, 4);
-  const topRated = VENDORS.sort((a, b) => b.rating - a.rating).slice(0, 3);
+  const topRated = [...VENDORS].sort((a, b) => b.rating - a.rating).slice(0, 3);
 
   const handleCategoryPress = (name: string) => {
     router.push({ pathname: '/(tabs)/search', params: { category: name } });
@@ -100,33 +107,47 @@ export default function HomeScreen() {
             <Text style={styles.seeAll}>See all</Text>
           </Pressable>
         </View>
-        <FlatList
-          data={featuredVendors}
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.horizontalList}
-          scrollEnabled={featuredVendors.length > 0}
-          renderItem={({ item }) => (
-            <VendorCard
-              vendor={item}
-              variant="compact"
-              onPress={() => router.push({ pathname: '/vendor/[id]', params: { id: item.id } })}
-            />
-          )}
-          keyExtractor={item => item.id}
-        />
+
+        {isLoading ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.horizontalList}>
+            {[1, 2, 3].map(i => <CompactCardSkeleton key={i} />)}
+          </ScrollView>
+        ) : (
+          <FlatList
+            data={featuredVendors}
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.horizontalList}
+            scrollEnabled={featuredVendors.length > 0}
+            renderItem={({ item }) => (
+              <VendorCard
+                vendor={item}
+                variant="compact"
+                onPress={() => router.push({ pathname: '/vendor/[id]', params: { id: item.id } })}
+              />
+            )}
+            keyExtractor={item => item.id}
+          />
+        )}
 
         <View style={styles.sectionHeader}>
           <Text style={[styles.sectionTitle, { color: theme.text }]}>Top Rated in Your Community</Text>
         </View>
         <View style={styles.topRatedList}>
-          {topRated.map(vendor => (
-            <VendorCard
-              key={vendor.id}
-              vendor={vendor}
-              onPress={() => router.push({ pathname: '/vendor/[id]', params: { id: vendor.id } })}
-            />
-          ))}
+          {isLoading ? (
+            <>
+              {[1, 2, 3].map(i => <VendorCardSkeleton key={i} />)}
+            </>
+          ) : (
+            topRated.map((vendor, index) => (
+              <AnimatedListItem key={vendor.id} index={index}>
+                <VendorCard
+                  vendor={vendor}
+                  onPress={() => router.push({ pathname: '/vendor/[id]', params: { id: vendor.id } })}
+                />
+              </AnimatedListItem>
+            ))
+          )}
         </View>
       </ScrollView>
 

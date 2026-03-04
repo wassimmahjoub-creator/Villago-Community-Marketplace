@@ -14,6 +14,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useTheme } from '@/lib/theme';
 import { VENDORS } from '@/lib/data';
+import { useToast } from '@/components/Toast';
 import Colors from '@/constants/colors';
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -42,6 +43,7 @@ export default function BookingScreen() {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
   const vendor = VENDORS.find(v => v.id === id);
+  const { showToast } = useToast();
   const dates = generateDates();
   const [selectedDate, setSelectedDate] = useState<number | null>(null);
   const [selectedTime, setSelectedTime] = useState<string | null>(null);
@@ -249,6 +251,7 @@ export default function BookingScreen() {
             style={({ pressed }) => [styles.confirmButton, pressed && { opacity: 0.9, transform: [{ scale: 0.98 }] }]}
             onPress={() => {
               if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+              showToast(`Appointment booked with ${vendor.name}`, 'success');
               router.back();
             }}
           >
