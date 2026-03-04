@@ -1,0 +1,53 @@
+BUILD: Konekt AI — Smart Chatbot for Finding Vendors
+
+WHAT WE'RE MAKING:
+A chatbot that helps users find the right vendor by talking naturally.
+
+THE CHAT INTERFACE:
+- Floating button bottom-right: "💬 Ask Konekt"
+- Opens chat window: "Hi! I'm Konekt AI. What are you looking for today?"
+- User types in their own words
+
+EXAMPLE CONVERSATIONS:
+
+User: "I need a divorce lawyer who speaks Arabic"
+Konekt AI: "I found 3 family law attorneys near you. 2 mention 'Islamic law' in their reviews. 1 is confirmed by 12 Arabic-speaking community members. Would you prefer a male or female attorney?"
+
+User: "My landlord is kicking me out, I don't understand the letter"
+Konekt AI: "That sounds like a tenant rights issue. You can upload the letter and I'll explain it, or I can connect you with housing lawyers who speak your language. Which community are you part of?"
+
+User: "Good halal food near me"
+Konekt AI: "I found 8 halal restaurants within 5km. 3 are confirmed by your Somali community. The highest rated is..."
+
+AI CAPABILITIES:
+1. Natural language search (understands "good" = highly rated, "near me" = use location)
+2. Follow-up questions to narrow down (male/female, specific dialect, price range)
+3. Document upload: User uploads PDF/image, AI explains it and suggests relevant vendors
+4. Cultural context: Explains what reviews mean ("understood my situation" = culturally sensitive)
+
+SMART FEATURES:
+- Remembers user's communities and preferences
+- Suggests vendors proactively: "Tax season is coming. Need an accountant?"
+- Learns from feedback: Thumbs up/down on recommendations
+
+TECHNICAL:
+- OpenAI GPT-4o for understanding and responses
+- Function calling: AI can trigger search API, get vendor details, save preferences
+- Streaming: Words appear one-by-one (feels fast)
+- Cost control: Limit to 500 tokens per response, cache common queries
+
+REQUIREMENTS:
+- Responses in under 3 seconds
+- Falls back to regular search if AI is down
+- Shows "Konekt AI" label so users know it's AI
+- Can opt out in settings
+
+TEST CHECKLIST:
+□ I can ask "I need a lawyer" and get relevant results
+□ AI asks follow-up questions to narrow down
+□ I can upload a document and get explanation
+□ Responses feel helpful, not robotic
+□ If AI fails, regular search still works
+□ Costs are tracked (don't exceed $5/user/month)
+
+Begin. Build chat UI first, then AI integration, then document upload.
