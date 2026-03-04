@@ -1,0 +1,63 @@
+BUILD: Konekt Design System — Colors, Buttons, and Smooth Animations
+
+WHAT WE'RE MAKING:
+The visual foundation for Konekt — a marketplace app that connects people with trusted professionals from their communities.
+
+THE LOOK:
+- Main color: Teal (trust, calm) #0D9488
+- Accent color: Orange (action, energy) #F97316
+- Purple for special highlights: #8B5CF6
+- Clean, modern, friendly
+
+WHAT TO BUILD:
+
+1. COLOR SYSTEM
+Create a file called tailwind.config.ts with these exact colors:
+- Primary teal: #0D9488
+- Secondary orange: #F97316
+- Accent purple: #8B5CF6
+- Success green: #22C55E
+- Error red: #EF4444
+- Neutral grays from light (#F9FAFB) to dark (#111827)
+
+2. ANIMATION SYSTEM
+Create smooth transitions for:
+- Pages fading in (300 milliseconds)
+- Buttons pressing down slightly when clicked
+- Cards lifting up when you hover over them
+- Lists appearing one-by-one (staggered)
+
+3. CORE COMPONENTS
+Build these reusable pieces:
+- KonektButton: teal background, white text, rounded corners, press animation
+- KonektCard: white background, subtle shadow, lifts on hover
+- KonektInput: clean text field with teal border when typing
+- KonektBadge: colored pill showing community tags (Somali, French, etc.)
+- KonektAvatar: circular profile picture with fallback initials
+
+4. LAYOUT PIECES
+- Top navigation bar with Konekt logo
+- Mobile bottom menu (5 icons: Search, Communities, Saved, Messages, Profile)
+- Sidebar for desktop (collapsible)
+
+5. LOADING & EMPTY STATES
+- Skeleton screens (gray placeholders while content loads)
+- Empty state illustrations with helpful text
+- Toast notifications (small messages that slide in from corner)
+
+REQUIREMENTS:
+- Everything must work on mobile phones first
+- Touch targets minimum 44 pixels (easy to tap)
+- Animations feel smooth, not jarring
+- Text is readable (16 pixels minimum)
+- High contrast for accessibility
+
+TEST CHECKLIST:
+□ I can see all colors applied correctly
+□ Buttons press down when clicked
+□ Cards lift on hover (desktop)
+□ Mobile menu stays at bottom
+□ Loading skeletons pulse gently
+□ Everything loads in under 2 seconds
+
+Begin. Build the configuration files first, then the components, then show me a demo page with all elements.
