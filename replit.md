@@ -69,6 +69,7 @@ Konekt is a mobile-first community marketplace app that connects diaspora commun
 - `/(tabs)/` - Main tab navigation (Explore, Search, Saved, Messages, Profile)
 - `/vendor/[id]` - Vendor profile detail
 - `/vendor/dashboard` - Vendor dashboard (analytics, subscriptions, boosts)
+- `/vendor/pricing` - Subscription plans & pricing (Basic/Pro/Premium, monthly/yearly toggle)
 - `/booking` - Appointment booking
 - `/chat` - Konekt AI Assistant (real AI with streaming, vendor search, feedback)
 - `/referrals` - Referral rewards program

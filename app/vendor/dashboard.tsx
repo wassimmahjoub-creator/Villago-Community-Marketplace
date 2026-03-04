@@ -276,6 +276,13 @@ export default function DashboardScreen() {
                   <Feather name="credit-card" size={16} color={Colors.primary} />
                   <Text style={[styles.manageBtnText, { color: Colors.primary }]}>Manage Billing</Text>
                 </Pressable>
+                <Pressable
+                  style={[styles.manageBtn, { borderColor: theme.border }]}
+                  onPress={() => router.push('/vendor/pricing')}
+                >
+                  <Feather name="layers" size={16} color={Colors.primary} />
+                  <Text style={[styles.manageBtnText, { color: Colors.primary }]}>Compare All Plans</Text>
+                </Pressable>
               </View>
             </View>
 

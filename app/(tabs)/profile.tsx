@@ -29,6 +29,7 @@ export default function ProfileScreen() {
     ...(userType === 'vendor' ? [
       { icon: 'briefcase' as const, label: 'Vendor Profile', route: '/vendor/setup' },
       { icon: 'bar-chart-2' as const, label: 'Vendor Dashboard', route: '/vendor/dashboard' },
+      { icon: 'credit-card' as const, label: 'Plans & Pricing', route: '/vendor/pricing' },
     ] : []),
     { icon: 'gift' as const, label: 'Referral Rewards', route: '/referrals' },
     { icon: 'settings' as const, label: 'Settings', route: null },

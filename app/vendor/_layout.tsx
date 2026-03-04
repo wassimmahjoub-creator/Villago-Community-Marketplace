@@ -6,6 +6,7 @@ export default function VendorLayout() {
       <Stack.Screen name="[id]" />
       <Stack.Screen name="setup" />
       <Stack.Screen name="dashboard" />
+      <Stack.Screen name="pricing" />
     </Stack>
   );
 }
