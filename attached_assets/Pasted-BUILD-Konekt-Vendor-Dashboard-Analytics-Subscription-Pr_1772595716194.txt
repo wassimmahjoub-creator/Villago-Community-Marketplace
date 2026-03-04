@@ -1,0 +1,59 @@
+BUILD: Konekt Vendor Dashboard — Analytics, Subscription & Promotions
+
+WHAT WE'RE MAKING:
+Where vendors manage their Konekt presence and pay for features.
+
+DASHBOARD OVERVIEW PAGE:
+Big number at top: "This month's ROI: $X"
+Calculation: Estimated revenue from Konekt leads minus subscription cost
+
+VISIBILITY SCORE:
+- 0-100 score based on: profile views, contacts, reviews, community confirmations
+- Progress bar showing current score
+- "+5 vs last month" trend
+
+QUICK WINS (Actionable tips):
+- "Add a video intro → +15% more contacts" [Add Video button]
+- "Run review campaign → +8 reviews this week" [$9 button]
+- "Target 'French-speaking' community → 20 new leads available" [Update Communities button]
+
+ANALYTICS TAB:
+- Line chart: Last 30 days of profile views
+- Pie chart: Which communities drive your traffic
+- Bar chart: Your conversion rate vs. average
+
+BOOST CENTER (Self-serve ads):
+- Konekt Search Boost ($19): Top of search for 48 hours
+- Konekt Community Spotlight ($29/week): Featured in community carousel
+- Konekt Newcomer Priority ($39/week): First result for new users
+- Konekt Review Accelerator ($9): Send 50 SMS review requests
+
+SUBSCRIPTION TIERS:
+- Basic ($0): Listed, 1 community tag, no analytics, no promotion
+- Pro ($49/month): 3 communities, video, analytics, self-serve boosts
+- Premium ($99/month): Unlimited communities, competitor intel, managed campaigns, priority placement
+
+STRIPE INTEGRATION:
+- Checkout: Vendor clicks "Upgrade to Pro" → goes to Stripe payment page → returns to Konekt
+- Webhooks: When payment succeeds, activate features immediately
+- Customer Portal: Vendor can manage card, view invoices, cancel anytime
+
+DATABASE:
+- subscriptions: stripe_customer_id, stripe_subscription_id, tier, status, period dates
+- promotion_campaigns: what they bought, when, how much it cost, results
+- invoices: payment history
+
+REQUIREMENTS:
+- Real-time: Payment completes → features unlock instantly
+- Safe: Webhook verification so hackers can't fake payments
+- Clear: Vendor always knows what they're paying for and what they get
+
+TEST CHECKLIST:
+□ I can upgrade from Basic to Pro with test credit card
+□ Dashboard shows my $49 subscription and calculates ROI
+□ I can buy a $19 Search Boost and see it active
+□ Analytics show real data from my profile
+□ I can cancel subscription and keep access until period ends
+□ Stripe Customer Portal opens when I click "Manage Billing"
+
+Begin. Set up Stripe test mode first, then subscription logic, then dashboard UI.
