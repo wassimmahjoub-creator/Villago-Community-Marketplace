@@ -1,0 +1,68 @@
+BUILD: Konekt Search System — Find Vendors by Community
+
+WHAT WE'RE MAKING:
+The main feature of Konekt. Users search. They find vendors who match their communities.
+
+THE SEARCH PAGE:
+
+HEADER:
+- Konekt logo
+- Search bar: "Search services, professionals, or communities..."
+- Filter pills: Communities (dropdown), Service type (dropdown), Near me (button)
+
+RESULTS LIST:
+Each vendor card shows:
+- Photo or video thumbnail
+- Business name
+- Service type (Lawyer, Doctor, Restaurant, etc.)
+- Community badges with confirmation count:
+  - "✓ 12 Somali" (green = confirmed by community)
+  - "✓ 8 French-speaking"
+- Star rating (1-5 stars)
+- Distance: "2.3 km away"
+- "Contact" button (goes to WhatsApp or message)
+
+FILTERS:
+- Communities: Pick any combination (OR logic — shows vendors matching ANY selected)
+- Service: Legal, Healthcare, Food, Housing, Education, Beauty, Other
+- Sort by: Best Match, Highest Rated, Closest, Most Reviewed
+- Toggle: "Has video intro", "Newcomer-friendly"
+
+RANKING (Who appears first):
+1. Subscription tier: Premium > Pro > Basic
+2. Community match: Confirmed by your community > Just claims it > No match
+3. Rating: Higher stars first
+4. Distance: Closer first (if you shared location)
+5. Video: Has video > No video
+
+EMPTY STATES:
+- "No Somali dentists found near you. Try: expanding search to 50km, selecting 'Any community', or searching for 'Healthcare' broadly."
+
+CONFIRMING COMMUNITIES:
+When viewing a vendor, users can click:
+- "Yes, they serve my community" → Increases confirmation count
+- Only users from that community can confirm
+
+DATABASE:
+- vendor_search_index: pre-calculated search data (refreshes every 15 minutes)
+- community_confirmations: who confirmed which vendor for which community
+
+API ENDPOINTS:
+- GET /search?q=lawyer&communities=somali,french&lat=43.6&lng=-79.3&radius=10
+- POST /confirm-community {vendor_id, community_id}
+
+REQUIREMENTS:
+- Search results in under 1 second
+- Infinite scroll (load 20 at a time, load more as you scroll)
+- Mobile: cards are full width, easy to tap
+- Desktop: 2-3 columns of cards
+
+TEST CHECKLIST:
+□ I search "lawyer" and see results instantly
+□ I filter by "Somali" and only see Somali-confirmed lawyers
+□ I can confirm a vendor serves my community
+□ Results sort by Best Match correctly
+□ On mobile, I can scroll smoothly through 100+ results
+□ Empty state gives helpful next steps
+
+Begin. Build the search index first, then the API, then the results page.
