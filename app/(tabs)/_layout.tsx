@@ -1,7 +1,7 @@
 import { Tabs } from "expo-router";
 import { BlurView } from "expo-blur";
 import { Platform, StyleSheet, useColorScheme, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import React from "react";
 import Colors from "@/constants/colors";
 
@@ -17,6 +17,10 @@ export default function TabLayout() {
         headerShown: false,
         tabBarActiveTintColor: isDark ? Colors.dark.tint : Colors.light.tint,
         tabBarInactiveTintColor: isDark ? Colors.dark.tabIconDefault : Colors.light.tabIconDefault,
+        tabBarLabelStyle: {
+          fontSize: 11,
+          fontFamily: "Inter_500Medium",
+        },
         tabBarStyle: {
           position: "absolute" as const,
           backgroundColor: isIOS ? "transparent" : isDark ? "#111827" : "#FFFFFF",
@@ -40,18 +44,18 @@ export default function TabLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: "Explore",
+          title: "Home",
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? "compass" : "compass-outline"} size={24} color={color} />
+            <Ionicons name={focused ? "home" : "home-outline"} size={26} color={color} />
           ),
         }}
       />
       <Tabs.Screen
         name="search"
         options={{
-          title: "Search",
+          title: "Discover",
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? "search" : "search-outline"} size={24} color={color} />
+            <MaterialCommunityIcons name={focused ? "compass" : "compass-outline"} size={26} color={color} />
           ),
         }}
       />
@@ -60,16 +64,16 @@ export default function TabLayout() {
         options={{
           title: "Saved",
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? "bookmark" : "bookmark-outline"} size={24} color={color} />
+            <Ionicons name={focused ? "heart" : "heart-outline"} size={26} color={color} />
           ),
         }}
       />
       <Tabs.Screen
         name="messages"
         options={{
-          title: "Messages",
+          title: "Chat",
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? "chatbubble" : "chatbubble-outline"} size={24} color={color} />
+            <MaterialCommunityIcons name={focused ? "chat-processing" : "chat-processing-outline"} size={26} color={color} />
           ),
         }}
       />
@@ -78,7 +82,7 @@ export default function TabLayout() {
         options={{
           title: "Profile",
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? "person" : "person-outline"} size={24} color={color} />
+            <Ionicons name={focused ? "person-circle" : "person-circle-outline"} size={26} color={color} />
           ),
         }}
       />
