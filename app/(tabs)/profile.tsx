@@ -10,32 +10,32 @@ import {
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useTheme } from '@/lib/theme';
 import { useApp } from '@/lib/store';
-import { COMMUNITIES } from '@/lib/data';
+import { useToast } from '@/components/Toast';
 import Colors from '@/constants/colors';
 
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
-  const { selectedCommunities, userType, primaryCommunity, savedVendors } = useApp();
+  const { currentUser, userType, savedVendors, logout, isAuthenticated } = useApp();
+  const { showToast } = useToast();
   const webTopInset = Platform.OS === 'web' ? 67 : 0;
 
-  const userCommunities = COMMUNITIES.filter(c => selectedCommunities.includes(c.id));
-  const primary = COMMUNITIES.find(c => c.id === primaryCommunity);
+  const communities = currentUser?.communities || [];
+  const primaryCommunity = communities.find(c => c.isPrimary);
 
   const menuItems = [
-    { icon: 'user' as const, label: 'Edit Profile', route: null },
-    { icon: 'shield' as const, label: 'Verification', route: null },
+    ...(userType === 'vendor' ? [{ icon: 'briefcase' as const, label: 'Vendor Profile', route: '/vendor/setup' }] : []),
     { icon: 'gift' as const, label: 'Referral Rewards', route: '/referrals' },
     { icon: 'settings' as const, label: 'Settings', route: null },
     { icon: 'help-circle' as const, label: 'Help & Support', route: null },
   ];
 
   const handleLogout = async () => {
-    await AsyncStorage.removeItem('@konekt_app_state');
-    router.replace('/onboarding');
+    await logout();
+    showToast('Signed out', 'info');
+    router.replace('/welcome');
   };
 
   return (
@@ -48,7 +48,14 @@ export default function ProfileScreen() {
           <View style={[styles.avatarContainer, { backgroundColor: Colors.primary + '15' }]}>
             <Feather name="user" size={36} color={Colors.primary} />
           </View>
-          <Text style={[styles.userName, { color: theme.text }]}>Konekt User</Text>
+          <Text style={[styles.userName, { color: theme.text }]}>
+            {currentUser?.name || 'Konekt User'}
+          </Text>
+          {currentUser?.email && (
+            <Text style={[styles.userEmail, { color: theme.textSecondary }]}>
+              {currentUser.email}
+            </Text>
+          )}
           <View style={styles.typeBadge}>
             <Feather name={userType === 'vendor' ? 'briefcase' : 'search'} size={12} color={Colors.primary} />
             <Text style={styles.typeText}>
@@ -64,7 +71,7 @@ export default function ProfileScreen() {
           </View>
           <View style={[styles.statDivider, { backgroundColor: theme.border }]} />
           <View style={styles.statItem}>
-            <Text style={[styles.statNumber, { color: theme.text }]}>{userCommunities.length}</Text>
+            <Text style={[styles.statNumber, { color: theme.text }]}>{communities.length}</Text>
             <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Communities</Text>
           </View>
           <View style={[styles.statDivider, { backgroundColor: theme.border }]} />
@@ -74,20 +81,22 @@ export default function ProfileScreen() {
           </View>
         </View>
 
-        <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>My Communities</Text>
-          <View style={styles.communityTags}>
-            {userCommunities.map(c => (
-              <View key={c.id} style={[styles.communityTag, { backgroundColor: c.color + '15', borderColor: c.color + '30' }]}>
-                <Feather name={c.icon as any} size={14} color={c.color} />
-                <Text style={[styles.communityTagText, { color: c.color }]}>{c.name}</Text>
-                {c.id === primaryCommunity && (
-                  <View style={[styles.primaryDot, { backgroundColor: c.color }]} />
-                )}
-              </View>
-            ))}
+        {communities.length > 0 && (
+          <View style={styles.section}>
+            <Text style={[styles.sectionTitle, { color: theme.text }]}>My Communities</Text>
+            <View style={styles.communityTags}>
+              {communities.map(c => (
+                <View key={c.id} style={[styles.communityTag, { backgroundColor: c.color + '15', borderColor: c.color + '30' }]}>
+                  <Feather name={c.icon as any} size={14} color={c.color} />
+                  <Text style={[styles.communityTagText, { color: c.color }]}>{c.name}</Text>
+                  {c.isPrimary && (
+                    <View style={[styles.primaryDot, { backgroundColor: c.color }]} />
+                  )}
+                </View>
+              ))}
+            </View>
           </View>
-        </View>
+        )}
 
         <View style={[styles.menuSection, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           {menuItems.map((item, index) => (
@@ -109,22 +118,22 @@ export default function ProfileScreen() {
           ))}
         </View>
 
-        <Pressable
-          style={[styles.logoutButton, { borderColor: '#EF444430' }]}
-          onPress={handleLogout}
-        >
-          <Feather name="log-out" size={18} color="#EF4444" />
-          <Text style={styles.logoutText}>Sign Out</Text>
-        </Pressable>
+        {isAuthenticated && (
+          <Pressable
+            style={[styles.logoutButton, { borderColor: '#EF444430' }]}
+            onPress={handleLogout}
+          >
+            <Feather name="log-out" size={18} color="#EF4444" />
+            <Text style={styles.logoutText}>Sign Out</Text>
+          </Pressable>
+        )}
       </ScrollView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
+  container: { flex: 1 },
   profileHeader: {
     alignItems: 'center',
     paddingBottom: 20,
@@ -141,7 +150,12 @@ const styles = StyleSheet.create({
   userName: {
     fontSize: 22,
     fontFamily: 'Inter_700Bold',
-    marginBottom: 6,
+    marginBottom: 4,
+  },
+  userEmail: {
+    fontSize: 14,
+    fontFamily: 'Inter_400Regular',
+    marginBottom: 8,
   },
   typeBadge: {
     flexDirection: 'row',
@@ -165,37 +179,13 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     marginBottom: 20,
   },
-  statItem: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  statNumber: {
-    fontSize: 20,
-    fontFamily: 'Inter_700Bold',
-    marginBottom: 2,
-  },
-  statLabel: {
-    fontSize: 12,
-    fontFamily: 'Inter_400Regular',
-  },
-  statDivider: {
-    width: 1,
-    height: '100%',
-  },
-  section: {
-    paddingHorizontal: 20,
-    marginBottom: 24,
-  },
-  sectionTitle: {
-    fontSize: 16,
-    fontFamily: 'Inter_600SemiBold',
-    marginBottom: 12,
-  },
-  communityTags: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
+  statItem: { flex: 1, alignItems: 'center' },
+  statNumber: { fontSize: 20, fontFamily: 'Inter_700Bold', marginBottom: 2 },
+  statLabel: { fontSize: 12, fontFamily: 'Inter_400Regular' },
+  statDivider: { width: 1, height: '100%' },
+  section: { paddingHorizontal: 20, marginBottom: 24 },
+  sectionTitle: { fontSize: 16, fontFamily: 'Inter_600SemiBold', marginBottom: 12 },
+  communityTags: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   communityTag: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -205,15 +195,8 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     borderWidth: 1,
   },
-  communityTagText: {
-    fontSize: 13,
-    fontFamily: 'Inter_500Medium',
-  },
-  primaryDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-  },
+  communityTagText: { fontSize: 13, fontFamily: 'Inter_500Medium' },
+  primaryDot: { width: 6, height: 6, borderRadius: 3 },
   menuSection: {
     marginHorizontal: 20,
     borderRadius: 16,
@@ -235,11 +218,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  menuLabel: {
-    flex: 1,
-    fontSize: 15,
-    fontFamily: 'Inter_500Medium',
-  },
+  menuLabel: { flex: 1, fontSize: 15, fontFamily: 'Inter_500Medium' },
   logoutButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -250,9 +229,5 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
   },
-  logoutText: {
-    fontSize: 15,
-    fontFamily: 'Inter_500Medium',
-    color: '#EF4444',
-  },
+  logoutText: { fontSize: 15, fontFamily: 'Inter_500Medium', color: '#EF4444' },
 });

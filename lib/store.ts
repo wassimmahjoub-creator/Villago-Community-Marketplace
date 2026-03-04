@@ -2,6 +2,18 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useContext, useState, useMemo, useEffect, useCallback, ReactNode } from 'react';
 import React from 'react';
 import { VENDORS, VendorProfile } from '@/lib/data';
+import { getAuthToken, setAuthToken, apiRequest } from '@/lib/query-client';
+
+interface UserData {
+  id: string;
+  email: string;
+  name: string;
+  type: 'seeker' | 'vendor' | null;
+  avatarUrl: string | null;
+  isOnboarded: boolean;
+  communities?: Array<{ id: string; name: string; type: string; color: string; icon: string; isPrimary: boolean }>;
+  vendorProfile?: any;
+}
 
 interface AppState {
   isOnboarded: boolean;
@@ -10,6 +22,8 @@ interface AppState {
   primaryCommunity: string | null;
   savedVendors: string[];
   userName: string;
+  isAuthenticated: boolean;
+  currentUser: UserData | null;
 }
 
 interface AppContextValue extends AppState {
@@ -18,6 +32,10 @@ interface AppContextValue extends AppState {
   isVendorSaved: (vendorId: string) => boolean;
   getSavedVendors: () => VendorProfile[];
   isLoading: boolean;
+  login: (token: string, user: UserData) => Promise<void>;
+  logout: () => Promise<void>;
+  updateCurrentUser: (user: Partial<UserData>) => void;
+  refreshUser: () => Promise<void>;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -32,6 +50,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     primaryCommunity: null,
     savedVendors: [],
     userName: '',
+    isAuthenticated: false,
+    currentUser: null,
   });
   const [isLoading, setIsLoading] = useState(true);
 
@@ -41,9 +61,39 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const loadState = async () => {
     try {
-      const stored = await AsyncStorage.getItem(STORAGE_KEY);
+      const [stored, token] = await Promise.all([
+        AsyncStorage.getItem(STORAGE_KEY),
+        getAuthToken(),
+      ]);
+
+      let savedState: Partial<AppState> = {};
       if (stored) {
-        setState(JSON.parse(stored));
+        savedState = JSON.parse(stored);
+      }
+
+      if (token) {
+        try {
+          const res = await apiRequest('GET', '/api/auth/me');
+          const data = await res.json();
+          const user = data.user;
+
+          setState({
+            ...savedState as AppState,
+            isAuthenticated: true,
+            currentUser: user,
+            isOnboarded: user.isOnboarded ?? false,
+            userType: user.type || null,
+            userName: user.name || '',
+            selectedCommunities: user.communities?.map((c: any) => c.id) || [],
+            primaryCommunity: user.communities?.find((c: any) => c.isPrimary)?.id || null,
+            savedVendors: savedState.savedVendors || [],
+          });
+        } catch {
+          await setAuthToken(null);
+          setState(prev => ({ ...prev, isAuthenticated: false, currentUser: null }));
+        }
+      } else if (stored) {
+        setState(savedState as AppState);
       }
     } catch (e) {
       console.error('Failed to load state:', e);
@@ -59,6 +109,74 @@ export function AppProvider({ children }: { children: ReactNode }) {
       console.error('Failed to save state:', e);
     }
   };
+
+  const login = useCallback(async (token: string, user: UserData) => {
+    await setAuthToken(token);
+    const newState: AppState = {
+      ...state,
+      isAuthenticated: true,
+      currentUser: user,
+      isOnboarded: user.isOnboarded ?? false,
+      userType: user.type || null,
+      userName: user.name || '',
+    };
+    setState(newState);
+    saveState(newState);
+  }, [state]);
+
+  const logout = useCallback(async () => {
+    await setAuthToken(null);
+    const newState: AppState = {
+      isOnboarded: false,
+      userType: null,
+      selectedCommunities: [],
+      primaryCommunity: null,
+      savedVendors: [],
+      userName: '',
+      isAuthenticated: false,
+      currentUser: null,
+    };
+    setState(newState);
+    saveState(newState);
+  }, []);
+
+  const updateCurrentUser = useCallback((updates: Partial<UserData>) => {
+    setState(prev => {
+      const newUser = prev.currentUser ? { ...prev.currentUser, ...updates } : null;
+      const newState = {
+        ...prev,
+        currentUser: newUser,
+        isOnboarded: newUser?.isOnboarded ?? prev.isOnboarded,
+        userType: newUser?.type || prev.userType,
+        userName: newUser?.name || prev.userName,
+      };
+      saveState(newState);
+      return newState;
+    });
+  }, []);
+
+  const refreshUser = useCallback(async () => {
+    try {
+      const res = await apiRequest('GET', '/api/auth/me');
+      const data = await res.json();
+      const user = data.user;
+      setState(prev => {
+        const newState = {
+          ...prev,
+          currentUser: user,
+          isOnboarded: user.isOnboarded ?? false,
+          userType: user.type || null,
+          userName: user.name || '',
+          selectedCommunities: user.communities?.map((c: any) => c.id) || [],
+          primaryCommunity: user.communities?.find((c: any) => c.isPrimary)?.id || null,
+        };
+        saveState(newState);
+        return newState;
+      });
+    } catch (e) {
+      console.error('Failed to refresh user:', e);
+    }
+  }, []);
 
   const setOnboarded = useCallback((communities: string[], primary: string | null, userType: 'seeker' | 'vendor') => {
     const newState: AppState = {
@@ -98,7 +216,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     isVendorSaved,
     getSavedVendors,
     isLoading,
-  }), [state, setOnboarded, toggleSavedVendor, isVendorSaved, getSavedVendors, isLoading]);
+    login,
+    logout,
+    updateCurrentUser,
+    refreshUser,
+  }), [state, setOnboarded, toggleSavedVendor, isVendorSaved, getSavedVendors, isLoading, login, logout, updateCurrentUser, refreshUser]);
 
   return React.createElement(AppContext.Provider, { value }, children);
 }

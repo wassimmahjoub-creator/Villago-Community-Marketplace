@@ -5,17 +5,19 @@ import { useApp } from '@/lib/store';
 import Colors from '@/constants/colors';
 
 export default function IndexRedirect() {
-  const { isOnboarded, isLoading } = useApp();
+  const { isAuthenticated, isOnboarded, isLoading } = useApp();
 
   useEffect(() => {
     if (!isLoading) {
-      if (isOnboarded) {
-        router.replace('/(tabs)');
-      } else {
+      if (!isAuthenticated) {
+        router.replace('/welcome');
+      } else if (!isOnboarded) {
         router.replace('/onboarding');
+      } else {
+        router.replace('/(tabs)');
       }
     }
-  }, [isLoading, isOnboarded]);
+  }, [isLoading, isAuthenticated, isOnboarded]);
 
   return (
     <View style={styles.container}>

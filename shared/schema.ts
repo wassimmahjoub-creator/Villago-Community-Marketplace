@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, boolean, timestamp, real, primaryKey } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -7,14 +7,65 @@ export const users = pgTable("users", {
   id: varchar("id")
     .primaryKey()
     .default(sql`gen_random_uuid()`),
-  username: text("username").notNull().unique(),
-  password: text("password").notNull(),
+  email: text("email").notNull().unique(),
+  name: text("name").notNull(),
+  passwordHash: text("password_hash").notNull(),
+  type: text("type").$type<"seeker" | "vendor">().default("seeker"),
+  avatarUrl: text("avatar_url"),
+  isOnboarded: boolean("is_onboarded").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
 });
 
-export const insertUserSchema = createInsertSchema(users).pick({
-  username: true,
-  password: true,
+export const communities = pgTable("communities", {
+  id: varchar("id").primaryKey(),
+  name: text("name").notNull(),
+  type: text("type").$type<"nationality" | "language" | "identity" | "life_stage">().notNull(),
+  color: text("color").notNull(),
+  icon: text("icon").notNull(),
+});
+
+export const userCommunities = pgTable("user_communities", {
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  communityId: varchar("community_id").notNull().references(() => communities.id, { onDelete: "cascade" }),
+  isPrimary: boolean("is_primary").default(false),
+}, (table) => [
+  primaryKey({ columns: [table.userId, table.communityId] }),
+]);
+
+export const vendorProfiles = pgTable("vendor_profiles", {
+  userId: varchar("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  businessName: text("business_name"),
+  services: text("services").array(),
+  languages: text("languages").array(),
+  locationAddress: text("location_address"),
+  locationLat: real("location_lat"),
+  locationLng: real("location_lng"),
+  phone: text("phone"),
+  whatsapp: text("whatsapp"),
+  photoUrl: text("photo_url"),
+  videoUrl: text("video_url"),
+  isActive: boolean("is_active").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertUserSchema = z.object({
+  email: z.string().email(),
+  name: z.string().min(1),
+  password: z.string().min(6),
+});
+
+export const loginSchema = z.object({
+  email: z.string().email(),
+  password: z.string(),
+});
+
+export const insertVendorProfileSchema = createInsertSchema(vendorProfiles).omit({
+  userId: true,
+  createdAt: true,
 });
 
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
+export type Community = typeof communities.$inferSelect;
+export type UserCommunity = typeof userCommunities.$inferSelect;
+export type VendorProfile = typeof vendorProfiles.$inferSelect;
