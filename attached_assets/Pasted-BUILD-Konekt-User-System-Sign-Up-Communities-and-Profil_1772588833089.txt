@@ -1,0 +1,71 @@
+BUILD: Konekt User System — Sign Up, Communities, and Profiles
+
+WHAT WE'RE MAKING:
+The account system for Konekt. Users join for free. Vendors pay later.
+
+USER TYPES:
+- "Seeker": Looking for services (free forever)
+- "Vendor": Offering services (pays subscription later)
+
+THE FLOW:
+
+STEP 1: SIGN UP
+- Welcome screen with Konekt logo and tagline: "Find your people. Trust your services."
+- Sign up with email (use Replit Auth — built-in, no password needed)
+- Ask: "What's your name?"
+
+STEP 2: PICK YOUR COMMUNITIES
+Show a grid of cards. Each card has:
+- Icon (flag, language symbol, or identity symbol)
+- Name: "Somali", "French-speaking", "LGBTQ+", "Newcomer", etc.
+- Color coding by type:
+  - Blue = Country of origin
+  - Green = Language
+  - Purple = Identity (LGBTQ+, etc.)
+  - Orange = Life stage (Newcomer, Established, Elder)
+
+User can pick 1 to 5 communities.
+One must be "Primary" (main identity).
+
+STEP 3: WHAT ARE YOU HERE FOR?
+Two big buttons:
+- "I'm looking for services" → Becomes a Seeker
+- "I offer services" → Becomes a Vendor (shows "You'll need a subscription later" teaser)
+
+FOR VENDORS — EXTRA FIELDS:
+- Business name
+- What services do you offer? (pick from list: Legal, Healthcare, Food, Housing, Education, Other)
+- What languages do you speak?
+- Where are you located? (address + map pin)
+- Phone and WhatsApp number
+- Upload a photo or short video introduction
+
+DATABASE TABLES NEEDED:
+- users: id, email, name, type (seeker/vendor), created date
+- communities: id, name, type, color, icon
+- user_communities: which user picked which community, which is primary
+- vendor_profiles: all the business details (inactive until they pay)
+
+PAGES TO BUILD:
+1. /welcome — Logo, tagline, sign up button
+2. /onboarding/communities — Pick communities grid
+3. /onboarding/type — Choose seeker or vendor
+4. /profile — View and edit your info
+5. /vendor/setup — Extra form for vendors
+
+REQUIREMENTS:
+- Use the design system from before (teal buttons, smooth animations)
+- Mobile-first: works perfectly on phone
+- If user picks "Vendor", create their profile but mark "inactive" (can't be found in search yet)
+- Everything saves to database immediately
+
+TEST CHECKLIST:
+□ I can sign up with my email
+□ I see the community grid and can pick multiple
+□ I can mark one as "Primary"
+□ I can switch between Seeker and Vendor
+□ As Vendor, I can fill all business details
+□ All my info appears on my profile page
+□ If I close and reopen, I'm still logged in
+
+Begin. Build the database first, then the pages, then test the full flow.
