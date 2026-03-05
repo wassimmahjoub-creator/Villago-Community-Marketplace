@@ -50,6 +50,7 @@ function MultiSelectDropdown({
   isOpen,
   onToggleOpen,
   placeholder,
+  searchPlaceholder,
 }: {
   label: string;
   options: string[];
@@ -58,7 +59,13 @@ function MultiSelectDropdown({
   isOpen: boolean;
   onToggleOpen: () => void;
   placeholder: string;
+  searchPlaceholder?: string;
 }) {
+  const [search, setSearch] = useState('');
+  const filtered = search.trim()
+    ? options.filter(o => o.toLowerCase().includes(search.trim().toLowerCase()))
+    : options;
+
   return (
     <View style={styles.inputGroup}>
       <Text style={styles.label}>{label}</Text>
@@ -103,34 +110,57 @@ function MultiSelectDropdown({
 
       {isOpen && (
         <View style={styles.dropdownList}>
-          {options.map(item => {
-            const isChecked = selected.includes(item);
-            return (
-              <Pressable
-                key={item}
-                style={({ pressed }) => [
-                  styles.dropdownItem,
-                  pressed && { backgroundColor: '#F3F4F6' },
-                ]}
-                onPress={() => onToggle(item)}
-              >
-                <View style={[
-                  styles.checkbox,
-                  isChecked && styles.checkboxChecked,
-                ]}>
-                  {isChecked && (
-                    <Feather name="check" size={13} color="#FFFFFF" />
-                  )}
-                </View>
-                <Text style={[
-                  styles.dropdownItemText,
-                  isChecked && styles.dropdownItemTextChecked,
-                ]}>
-                  {item}
-                </Text>
+          <View style={styles.dropdownSearch}>
+            <Feather name="search" size={15} color="#9CA3AF" />
+            <TextInput
+              style={styles.dropdownSearchInput}
+              placeholder={searchPlaceholder || 'Search...'}
+              placeholderTextColor="#9CA3AF"
+              value={search}
+              onChangeText={setSearch}
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+            {search.length > 0 && (
+              <Pressable onPress={() => setSearch('')} hitSlop={6}>
+                <Feather name="x" size={14} color="#9CA3AF" />
               </Pressable>
-            );
-          })}
+            )}
+          </View>
+          {filtered.length === 0 ? (
+            <View style={styles.dropdownEmpty}>
+              <Text style={styles.dropdownEmptyText}>No results for "{search}"</Text>
+            </View>
+          ) : (
+            filtered.map(item => {
+              const isChecked = selected.includes(item);
+              return (
+                <Pressable
+                  key={item}
+                  style={({ pressed }) => [
+                    styles.dropdownItem,
+                    pressed && { backgroundColor: '#F3F4F6' },
+                  ]}
+                  onPress={() => onToggle(item)}
+                >
+                  <View style={[
+                    styles.checkbox,
+                    isChecked && styles.checkboxChecked,
+                  ]}>
+                    {isChecked && (
+                      <Feather name="check" size={13} color="#FFFFFF" />
+                    )}
+                  </View>
+                  <Text style={[
+                    styles.dropdownItemText,
+                    isChecked && styles.dropdownItemTextChecked,
+                  ]}>
+                    {item}
+                  </Text>
+                </Pressable>
+              );
+            })
+          )}
         </View>
       )}
     </View>
@@ -337,6 +367,7 @@ export default function VendorSetupScreen() {
               if (!servicesOpen) setLanguagesOpen(false);
             }}
             placeholder="Tap to select services..."
+            searchPlaceholder="Type to filter services..."
           />
         </View>
 
@@ -353,6 +384,7 @@ export default function VendorSetupScreen() {
               if (!languagesOpen) setServicesOpen(false);
             }}
             placeholder="Tap to select languages..."
+            searchPlaceholder="Type to find a language..."
           />
         </View>
 
@@ -585,6 +617,32 @@ const styles = StyleSheet.create({
     borderBottomRightRadius: 12,
     maxHeight: 240,
     overflow: 'scroll' as any,
+  },
+  dropdownSearch: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    gap: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+    backgroundColor: '#F9FAFB',
+  },
+  dropdownSearchInput: {
+    flex: 1,
+    fontSize: 14,
+    fontFamily: 'Inter_400Regular',
+    color: '#111827',
+    paddingVertical: 0,
+  },
+  dropdownEmpty: {
+    paddingVertical: 20,
+    alignItems: 'center',
+  },
+  dropdownEmptyText: {
+    fontSize: 13,
+    fontFamily: 'Inter_400Regular',
+    color: '#9CA3AF',
   },
   dropdownItem: {
     flexDirection: 'row',
