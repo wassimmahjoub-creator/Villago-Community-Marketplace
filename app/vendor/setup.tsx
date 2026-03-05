@@ -28,10 +28,18 @@ const SERVICE_OPTIONS = [
 ];
 
 const LANGUAGE_OPTIONS = [
-  'English', 'French', 'Arabic', 'Somali', 'Spanish', 'Swahili',
-  'Haitian Creole', 'Amharic', 'Portuguese', 'Tigrinya',
-  'Oromo', 'Yoruba', 'Igbo', 'Wolof', 'Mandarin',
-  'Vietnamese', 'Hindi', 'Urdu', 'Other',
+  'English', 'French', 'Spanish', 'Arabic', 'Mandarin', 'Cantonese',
+  'Portuguese', 'Russian', 'German', 'Italian', 'Dutch', 'Polish',
+  'Romanian', 'Turkish', 'Greek', 'Hebrew', 'Persian', 'Pashto',
+  'Hindi', 'Urdu', 'Bengali', 'Punjabi', 'Tamil', 'Telugu', 'Gujarati',
+  'Nepali', 'Sinhala', 'Thai', 'Vietnamese', 'Korean', 'Japanese',
+  'Tagalog', 'Indonesian', 'Malay', 'Burmese', 'Khmer',
+  'Somali', 'Swahili', 'Amharic', 'Tigrinya', 'Oromo',
+  'Yoruba', 'Igbo', 'Hausa', 'Wolof', 'Lingala', 'Kinyarwanda',
+  'Haitian Creole', 'Creole', 'Dari', 'Kurdish', 'Armenian',
+  'Georgian', 'Bosnian', 'Serbian', 'Croatian', 'Albanian',
+  'Ukrainian', 'Uzbek', 'Kazakh', 'Mongolian',
+  'American Sign Language', 'Other',
 ];
 
 function MultiSelectDropdown({
@@ -111,7 +119,7 @@ function MultiSelectDropdown({
                   isChecked && styles.checkboxChecked,
                 ]}>
                   {isChecked && (
-                    <Feather name="check" size={14} color="#FFFFFF" />
+                    <Feather name="check" size={13} color="#FFFFFF" />
                   )}
                 </View>
                 <Text style={[
@@ -549,17 +557,17 @@ const styles = StyleSheet.create({
   selectedTags: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
-    marginTop: 10,
+    gap: 6,
+    marginTop: 8,
   },
   selectedTag: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 4,
     backgroundColor: Colors.primary + '12',
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 20,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: Colors.primary + '25',
   },
@@ -582,15 +590,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 14,
-    paddingVertical: 13,
-    gap: 12,
-    borderBottomWidth: 1,
+    paddingVertical: 9,
+    gap: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: '#F3F4F6',
   },
   checkbox: {
-    width: 22,
-    height: 22,
-    borderRadius: 6,
+    width: 20,
+    height: 20,
+    borderRadius: 5,
     borderWidth: 2,
     borderColor: '#D1D5DB',
     alignItems: 'center',
@@ -601,7 +609,7 @@ const styles = StyleSheet.create({
     borderColor: Colors.primary,
   },
   dropdownItemText: {
-    fontSize: 15,
+    fontSize: 14,
     fontFamily: 'Inter_400Regular',
     color: '#374151',
   },
