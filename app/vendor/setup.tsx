@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -7,7 +7,6 @@ import {
   Pressable,
   Platform,
   ActivityIndicator,
-  Alert,
 } from 'react-native';
 import { Image } from 'expo-image';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -21,8 +20,114 @@ import { useApp } from '@/lib/store';
 import { useToast } from '@/components/Toast';
 import Colors from '@/constants/colors';
 
-const SERVICE_OPTIONS = ['Legal', 'Healthcare', 'Food', 'Housing', 'Education', 'Beauty', 'Finance', 'Other'];
-const LANGUAGE_OPTIONS = ['English', 'French', 'Arabic', 'Somali', 'Spanish', 'Swahili', 'Haitian Creole', 'Amharic', 'Portuguese', 'Other'];
+const SERVICE_OPTIONS = [
+  'Legal', 'Healthcare', 'Food', 'Housing', 'Education', 'Beauty',
+  'Finance', 'Transportation', 'Technology', 'Translation',
+  'Immigration', 'Insurance', 'Childcare', 'Cleaning',
+  'Construction', 'Real Estate', 'Accounting', 'Other',
+];
+
+const LANGUAGE_OPTIONS = [
+  'English', 'French', 'Arabic', 'Somali', 'Spanish', 'Swahili',
+  'Haitian Creole', 'Amharic', 'Portuguese', 'Tigrinya',
+  'Oromo', 'Yoruba', 'Igbo', 'Wolof', 'Mandarin',
+  'Vietnamese', 'Hindi', 'Urdu', 'Other',
+];
+
+function MultiSelectDropdown({
+  label,
+  options,
+  selected,
+  onToggle,
+  isOpen,
+  onToggleOpen,
+  placeholder,
+}: {
+  label: string;
+  options: string[];
+  selected: string[];
+  onToggle: (item: string) => void;
+  isOpen: boolean;
+  onToggleOpen: () => void;
+  placeholder: string;
+}) {
+  return (
+    <View style={styles.inputGroup}>
+      <Text style={styles.label}>{label}</Text>
+      <Pressable
+        style={[
+          styles.dropdownTrigger,
+          isOpen && styles.dropdownTriggerOpen,
+        ]}
+        onPress={onToggleOpen}
+      >
+        <View style={styles.dropdownTriggerContent}>
+          {selected.length === 0 ? (
+            <Text style={styles.dropdownPlaceholder}>{placeholder}</Text>
+          ) : (
+            <Text style={styles.dropdownSelectedText} numberOfLines={1}>
+              {selected.length} selected
+            </Text>
+          )}
+        </View>
+        <Feather
+          name={isOpen ? 'chevron-up' : 'chevron-down'}
+          size={20}
+          color="#9CA3AF"
+        />
+      </Pressable>
+
+      {selected.length > 0 && !isOpen && (
+        <View style={styles.selectedTags}>
+          {selected.map(item => (
+            <View key={item} style={styles.selectedTag}>
+              <Text style={styles.selectedTagText}>{item}</Text>
+              <Pressable
+                onPress={() => onToggle(item)}
+                hitSlop={6}
+              >
+                <Feather name="x" size={14} color={Colors.primary} />
+              </Pressable>
+            </View>
+          ))}
+        </View>
+      )}
+
+      {isOpen && (
+        <View style={styles.dropdownList}>
+          {options.map(item => {
+            const isChecked = selected.includes(item);
+            return (
+              <Pressable
+                key={item}
+                style={({ pressed }) => [
+                  styles.dropdownItem,
+                  pressed && { backgroundColor: '#F3F4F6' },
+                ]}
+                onPress={() => onToggle(item)}
+              >
+                <View style={[
+                  styles.checkbox,
+                  isChecked && styles.checkboxChecked,
+                ]}>
+                  {isChecked && (
+                    <Feather name="check" size={14} color="#FFFFFF" />
+                  )}
+                </View>
+                <Text style={[
+                  styles.dropdownItemText,
+                  isChecked && styles.dropdownItemTextChecked,
+                ]}>
+                  {item}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      )}
+    </View>
+  );
+}
 
 export default function VendorSetupScreen() {
   const insets = useSafeAreaInsets();
@@ -43,6 +148,8 @@ export default function VendorSetupScreen() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
   const [isUploadingVideo, setIsUploadingVideo] = useState(false);
+  const [servicesOpen, setServicesOpen] = useState(false);
+  const [languagesOpen, setLanguagesOpen] = useState(false);
 
   const toggleService = (service: string) => {
     if (Platform.OS !== 'web') Haptics.selectionAsync();
@@ -211,48 +318,34 @@ export default function VendorSetupScreen() {
 
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Services You Offer</Text>
-          <View style={styles.chipGrid}>
-            {SERVICE_OPTIONS.map(service => (
-              <Pressable
-                key={service}
-                style={[
-                  styles.chip,
-                  selectedServices.includes(service) && styles.chipActive,
-                ]}
-                onPress={() => toggleService(service)}
-              >
-                <Text style={[
-                  styles.chipText,
-                  selectedServices.includes(service) && styles.chipTextActive,
-                ]}>
-                  {service}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
+          <MultiSelectDropdown
+            label="Select services"
+            options={SERVICE_OPTIONS}
+            selected={selectedServices}
+            onToggle={toggleService}
+            isOpen={servicesOpen}
+            onToggleOpen={() => {
+              setServicesOpen(!servicesOpen);
+              if (!servicesOpen) setLanguagesOpen(false);
+            }}
+            placeholder="Tap to select services..."
+          />
         </View>
 
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Languages You Speak</Text>
-          <View style={styles.chipGrid}>
-            {LANGUAGE_OPTIONS.map(lang => (
-              <Pressable
-                key={lang}
-                style={[
-                  styles.chip,
-                  selectedLanguages.includes(lang) && styles.chipActive,
-                ]}
-                onPress={() => toggleLanguage(lang)}
-              >
-                <Text style={[
-                  styles.chipText,
-                  selectedLanguages.includes(lang) && styles.chipTextActive,
-                ]}>
-                  {lang}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
+          <MultiSelectDropdown
+            label="Select languages"
+            options={LANGUAGE_OPTIONS}
+            selected={selectedLanguages}
+            onToggle={toggleLanguage}
+            isOpen={languagesOpen}
+            onToggleOpen={() => {
+              setLanguagesOpen(!languagesOpen);
+              if (!languagesOpen) setServicesOpen(false);
+            }}
+            placeholder="Tap to select languages..."
+          />
         </View>
 
         <View style={styles.section}>
@@ -425,30 +518,96 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   input: { flex: 1, fontSize: 15, fontFamily: 'Inter_400Regular', color: '#111827' },
-  chipGrid: {
+  dropdownTrigger: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: '#E5E7EB',
+    paddingHorizontal: 14,
+    height: 50,
+  },
+  dropdownTriggerOpen: {
+    borderColor: Colors.primary,
+    borderBottomLeftRadius: 0,
+    borderBottomRightRadius: 0,
+  },
+  dropdownTriggerContent: {
+    flex: 1,
+  },
+  dropdownPlaceholder: {
+    fontSize: 15,
+    fontFamily: 'Inter_400Regular',
+    color: '#9CA3AF',
+  },
+  dropdownSelectedText: {
+    fontSize: 15,
+    fontFamily: 'Inter_500Medium',
+    color: Colors.primary,
+  },
+  selectedTags: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
+    marginTop: 10,
   },
-  chip: {
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+  selectedTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: Colors.primary + '12',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
     borderRadius: 20,
-    borderWidth: 1.5,
-    borderColor: '#E5E7EB',
-    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: Colors.primary + '25',
   },
-  chipActive: {
+  selectedTagText: {
+    fontSize: 13,
+    fontFamily: 'Inter_500Medium',
+    color: Colors.primary,
+  },
+  dropdownList: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1.5,
+    borderTopWidth: 0,
+    borderColor: Colors.primary,
+    borderBottomLeftRadius: 12,
+    borderBottomRightRadius: 12,
+    maxHeight: 240,
+    overflow: 'scroll' as any,
+  },
+  dropdownItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+    gap: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F3F4F6',
+  },
+  checkbox: {
+    width: 22,
+    height: 22,
+    borderRadius: 6,
+    borderWidth: 2,
+    borderColor: '#D1D5DB',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkboxChecked: {
     backgroundColor: Colors.primary,
     borderColor: Colors.primary,
   },
-  chipText: {
-    fontSize: 14,
-    fontFamily: 'Inter_500Medium',
+  dropdownItemText: {
+    fontSize: 15,
+    fontFamily: 'Inter_400Regular',
     color: '#374151',
   },
-  chipTextActive: {
-    color: '#FFFFFF',
+  dropdownItemTextChecked: {
+    fontFamily: 'Inter_500Medium',
+    color: '#111827',
   },
   addressHint: {
     fontSize: 12,
