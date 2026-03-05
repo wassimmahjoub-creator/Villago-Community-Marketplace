@@ -270,57 +270,8 @@ export default function VendorSetupScreen() {
                 onChangeText={setAddress}
               />
             </View>
+            <Text style={styles.addressHint}>Your location will be determined from this address</Text>
           </View>
-
-          {Platform.OS !== 'web' ? (
-            <View style={styles.mapPlaceholder}>
-              <Pressable
-                style={styles.mapButton}
-                onPress={() => {
-                  showToast('Map pin: Use the address field for now', 'info');
-                }}
-              >
-                <Feather name="map" size={24} color={Colors.primary} />
-                <Text style={styles.mapButtonText}>Set location on map</Text>
-              </Pressable>
-              {locationLat !== null && locationLng !== null && (
-                <Text style={styles.coordsText}>
-                  Coordinates: {locationLat.toFixed(4)}, {locationLng.toFixed(4)}
-                </Text>
-              )}
-            </View>
-          ) : (
-            <View style={styles.mapWebFallback}>
-              <View style={styles.mapWebRow}>
-                <View style={[styles.inputGroup, { flex: 1 }]}>
-                  <Text style={styles.label}>Latitude</Text>
-                  <View style={styles.inputContainer}>
-                    <TextInput
-                      style={styles.input}
-                      placeholder="e.g., 40.7128"
-                      placeholderTextColor="#9CA3AF"
-                      keyboardType="decimal-pad"
-                      value={locationLat?.toString() || ''}
-                      onChangeText={t => setLocationLat(t ? parseFloat(t) : null)}
-                    />
-                  </View>
-                </View>
-                <View style={[styles.inputGroup, { flex: 1 }]}>
-                  <Text style={styles.label}>Longitude</Text>
-                  <View style={styles.inputContainer}>
-                    <TextInput
-                      style={styles.input}
-                      placeholder="e.g., -74.0060"
-                      placeholderTextColor="#9CA3AF"
-                      keyboardType="decimal-pad"
-                      value={locationLng?.toString() || ''}
-                      onChangeText={t => setLocationLng(t ? parseFloat(t) : null)}
-                    />
-                  </View>
-                </View>
-              </View>
-            </View>
-          )}
         </View>
 
         <View style={styles.section}>
@@ -499,35 +450,12 @@ const styles = StyleSheet.create({
   chipTextActive: {
     color: '#FFFFFF',
   },
-  mapPlaceholder: {
-    marginTop: 12,
-  },
-  mapButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    backgroundColor: Colors.primary + '10',
-    borderRadius: 12,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: Colors.primary + '30',
-    borderStyle: 'dashed',
-  },
-  mapButtonText: {
-    fontSize: 14,
-    fontFamily: 'Inter_500Medium',
-    color: Colors.primary,
-  },
-  coordsText: {
+  addressHint: {
     fontSize: 12,
     fontFamily: 'Inter_400Regular',
-    color: '#6B7280',
-    textAlign: 'center',
-    marginTop: 8,
+    color: '#9CA3AF',
+    marginTop: 4,
   },
-  mapWebFallback: { marginTop: 12 },
-  mapWebRow: { flexDirection: 'row', gap: 12 },
   mediaRow: {
     flexDirection: 'row',
     gap: 14,
