@@ -9,6 +9,7 @@ import {
   FlatList,
   Animated as RNAnimated,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
@@ -59,10 +60,12 @@ export default function HomeScreen() {
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <View style={[styles.header, { paddingTop: insets.top + webTopInset + 8, backgroundColor: theme.surface, borderBottomColor: theme.border }]}>
         <View style={styles.headerLeft}>
-          <View style={styles.logoMark}>
-            <Feather name="link" size={18} color="#FFFFFF" />
-          </View>
-          <Text style={[styles.headerTitle, { color: theme.text }]}>Lynky</Text>
+          <Image
+            source={require('@assets/lynky_facebook_like_icon_1024_1773018993269.png')}
+            style={styles.logoImage}
+            contentFit="contain"
+          />
+          <Text style={[styles.headerTitle, { color: theme.textSecondary }]}>for communities</Text>
         </View>
         <Pressable style={[styles.headerIcon, { backgroundColor: theme.surfaceSecondary }]}>
           <Feather name="bell" size={20} color={theme.textSecondary} />
@@ -189,18 +192,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
   },
-  logoMark: {
-    width: 32,
-    height: 32,
-    borderRadius: 10,
-    backgroundColor: Colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
+  logoImage: {
+    width: 34,
+    height: 34,
+    borderRadius: 8,
   },
   headerTitle: {
-    fontSize: 22,
-    fontFamily: 'Inter_700Bold',
-    letterSpacing: -0.5,
+    fontSize: 15,
+    fontFamily: 'Inter_500Medium',
+    letterSpacing: -0.2,
   },
   headerIcon: {
     width: 40,
