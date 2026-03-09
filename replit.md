@@ -21,7 +21,7 @@ Konekt is a mobile-first community marketplace app that connects diaspora commun
 - `users`: id (uuid), email, name, password_hash, type (seeker/vendor), avatar_url, is_onboarded, created_at
 - `communities`: id, name, type (nationality/language/identity/life_stage), color, icon
 - `user_communities`: user_id, community_id, is_primary (composite PK)
-- `vendor_profiles`: user_id (FK/PK), business_name, services[], languages[], location fields, phone, whatsapp, photo_url, video_url, is_active, subscription_tier, newcomer_friendly, rating, review_count, created_at
+- `vendor_profiles`: user_id (FK/PK), business_name, services[] (sub-specialties), languages[], dialects[], country_of_origin, city_of_origin, location_address, hide_full_address, location_lat/lng, phone, whatsapp, photo_url, video_url, is_active, subscription_tier, newcomer_friendly, rating, review_count, professional_order, license_number, created_at
 - `community_confirmations`: id (serial), vendor_id, community_id, confirmed_by_user_id, created_at (unique on vendor+community+user)
 - `subscriptions`: id (serial), user_id, stripe_customer_id, stripe_subscription_id, tier, status, current_period_start/end, created_at
 - `promotion_campaigns`: id (serial), vendor_id, type, amount, status, start/end dates, stripe_payment_id, results, created_at
@@ -102,7 +102,7 @@ Konekt is a mobile-first community marketplace app that connects diaspora commun
 - Email/password auth with JWT persistence
 - Onboarding with DB-backed community selection (1-5, with primary)
 - User type selection (seeker/vendor)
-- Vendor setup with photo/video upload, services/languages chips, location
+- Vendor setup: 3-step multi-step form (Cultural Identity → Business Details → Profession) with progress bar, country of origin selector, dialect input with autocomplete, accordion-based profession categories with sub-specialties, address privacy toggle, photo/video upload
 - Home discovery with animated hero, category grid, featured vendors
 - Search with API-backed filtering, infinite scroll, community/service dropdowns, sort options, has-video & newcomer-friendly toggles, responsive multi-column layout
 - Community confirmations: users confirm vendors serve their community (confirmation counts displayed on cards)

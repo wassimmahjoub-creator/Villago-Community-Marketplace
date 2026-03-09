@@ -165,10 +165,32 @@ export class DatabaseStorage implements IStorage {
     }
 
     if (service && service.trim()) {
-      const svcTerm = `%${service.trim()}%`;
-      conditions.push(
-        sql`EXISTS (SELECT 1 FROM unnest(${vendorProfiles.services}) AS s WHERE s ILIKE ${svcTerm})`
-      );
+      const categorySpecialties: Record<string, string[]> = {
+        'Legal': ['Immigration Lawyer','Immigration Consultant','Notary','Business Lawyer','Family Mediator','Criminal Defense','Civil Rights Attorney','Tax Attorney'],
+        'Healthcare': ['Family Doctor','Dentist','Psychologist/Therapist','Pharmacist','Midwife','Nurse Practitioner','Nutritionist','Physical Therapist','Psychiatrist'],
+        'Finance': ['Accountant/CPA','Financial Advisor','Mortgage Broker','Tax Planner','Bookkeeper','Insurance Agent','Investment Advisor'],
+        'Real Estate': ['Real Estate Agent','Property Manager','Home Inspector','Appraiser','Relocation Specialist'],
+        'Education': ['Academic Tutor','Career Coach','University Consultant','Language Teacher','Test Prep Instructor','Special Education'],
+        'Trades & Services': ['Electrician','Plumber','General Contractor','Renovation','Mover','Handyman','HVAC Technician','Painter','Landscaper'],
+        'Beauty & Wellness': ['Hair Stylist (Afro/Ethnic)','Barber','Esthetician','Personal Trainer','Massage Therapist','Nail Technician','Makeup Artist'],
+        'Food & Catering': ['Restaurant','Caterer','Private Chef','Ethnic Grocery','Bakery','Food Truck','Meal Prep Service'],
+        'Transportation': ['Private Driver','Medical Transport','International Moving','Courier/Delivery','Airport Shuttle'],
+        'Tech & Consulting': ['Web/Mobile Developer','Digital Marketing','Business Consultant','Translator/Interpreter','IT Support','Graphic Designer','Social Media Manager'],
+        'Immigration Services': ['Settlement Worker','Cultural Mediator','Document Translation','Credential Evaluation','Employment Counselor','Housing Navigator'],
+        'Childcare & Family': ['Daycare Provider','Nanny','After-School Care','Tutoring','Family Counselor','Elder Care'],
+      };
+      const specialties = categorySpecialties[service.trim()];
+      if (specialties && specialties.length > 0) {
+        const terms = specialties.map(s => sql`s ILIKE ${`%${s}%`}`);
+        conditions.push(
+          sql`EXISTS (SELECT 1 FROM unnest(${vendorProfiles.services}) AS s WHERE ${sql.join(terms, sql` OR `)})`
+        );
+      } else {
+        const svcTerm = `%${service.trim()}%`;
+        conditions.push(
+          sql`EXISTS (SELECT 1 FROM unnest(${vendorProfiles.services}) AS s WHERE s ILIKE ${svcTerm})`
+        );
+      }
     }
 
     if (hasVideo) {
@@ -236,7 +258,10 @@ export class DatabaseStorage implements IStorage {
         businessName: vendorProfiles.businessName,
         services: vendorProfiles.services,
         languages: vendorProfiles.languages,
+        dialects: vendorProfiles.dialects,
+        countryOfOrigin: vendorProfiles.countryOfOrigin,
         locationAddress: vendorProfiles.locationAddress,
+        hideFullAddress: vendorProfiles.hideFullAddress,
         locationLat: vendorProfiles.locationLat,
         locationLng: vendorProfiles.locationLng,
         phone: vendorProfiles.phone,
@@ -307,11 +332,19 @@ export class DatabaseStorage implements IStorage {
       }
     }
 
-    const vendors = rows.map(r => ({
-      ...r,
-      communities: vendorCommunities[r.userId] || [],
-      confirmations: confirmationsByVendor[r.userId] || [],
-    }));
+    const vendors = rows.map(r => {
+      let maskedAddress = r.locationAddress;
+      if (r.hideFullAddress && r.locationAddress) {
+        const parts = r.locationAddress.split(',').map(p => p.trim());
+        maskedAddress = parts.length > 1 ? parts.slice(-2).join(', ') : parts[parts.length - 1];
+      }
+      return {
+        ...r,
+        locationAddress: maskedAddress,
+        communities: vendorCommunities[r.userId] || [],
+        confirmations: confirmationsByVendor[r.userId] || [],
+      };
+    });
 
     return { vendors, total, page, hasMore: offset + limit < total };
   }
@@ -380,7 +413,10 @@ export class DatabaseStorage implements IStorage {
         businessName: vendorProfiles.businessName,
         services: vendorProfiles.services,
         languages: vendorProfiles.languages,
+        dialects: vendorProfiles.dialects,
+        countryOfOrigin: vendorProfiles.countryOfOrigin,
         locationAddress: vendorProfiles.locationAddress,
+        hideFullAddress: vendorProfiles.hideFullAddress,
         locationLat: vendorProfiles.locationLat,
         locationLng: vendorProfiles.locationLng,
         phone: vendorProfiles.phone,
@@ -427,8 +463,15 @@ export class DatabaseStorage implements IStorage {
       }
     }
 
+    let maskedAddress = row.locationAddress;
+    if (row.hideFullAddress && row.locationAddress) {
+      const parts = row.locationAddress.split(',').map(p => p.trim());
+      maskedAddress = parts.length > 1 ? parts.slice(-2).join(', ') : parts[parts.length - 1];
+    }
+
     return {
       ...row,
+      locationAddress: maskedAddress,
       communities: vendorComms,
       confirmations,
       userConfirmations,

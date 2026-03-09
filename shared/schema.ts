@@ -37,9 +37,13 @@ export const vendorProfiles = pgTable("vendor_profiles", {
   businessName: text("business_name"),
   services: text("services").array(),
   languages: text("languages").array(),
+  dialects: text("dialects").array(),
+  countryOfOrigin: text("country_of_origin"),
+  cityOfOrigin: text("city_of_origin"),
   locationAddress: text("location_address"),
   locationLat: real("location_lat"),
   locationLng: real("location_lng"),
+  hideFullAddress: boolean("hide_full_address").default(false),
   phone: text("phone"),
   whatsapp: text("whatsapp"),
   photoUrl: text("photo_url"),
@@ -49,6 +53,8 @@ export const vendorProfiles = pgTable("vendor_profiles", {
   newcomerFriendly: boolean("newcomer_friendly").default(false),
   rating: real("rating").default(0),
   reviewCount: integer("review_count").default(0),
+  professionalOrder: text("professional_order"),
+  licenseNumber: text("license_number"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 

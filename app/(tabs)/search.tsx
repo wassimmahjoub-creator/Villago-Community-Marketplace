@@ -26,7 +26,9 @@ import Colors from '@/constants/colors';
 import { apiRequest, getApiUrl, getAuthToken } from '@/lib/query-client';
 
 const SERVICE_TYPES = [
-  'Legal', 'Healthcare', 'Food', 'Housing', 'Education', 'Beauty', 'Other',
+  'Legal', 'Healthcare', 'Finance', 'Real Estate', 'Education',
+  'Trades & Services', 'Beauty & Wellness', 'Food & Catering',
+  'Transportation', 'Tech & Consulting', 'Immigration Services', 'Childcare & Family',
 ];
 
 const SORT_OPTIONS = [
