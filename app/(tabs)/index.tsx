@@ -194,7 +194,7 @@ const styles = StyleSheet.create({
     letterSpacing: -0.5,
   },
   headerTitle: {
-    fontSize: 11,
+    fontSize: 14,
     fontFamily: 'Inter_700Bold',
     letterSpacing: -0.1,
   },
