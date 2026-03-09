@@ -18,12 +18,39 @@ import { Feather, Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import { useTheme } from '@/lib/theme';
 import { VendorSearchCard } from '@/components/VendorCard';
 import { AnimatedListItem } from '@/components/AnimatedList';
 import Colors from '@/constants/colors';
 import { apiRequest, getApiUrl, getAuthToken } from '@/lib/query-client';
+
+const COUNTRIES = [
+  'Afghanistan','Albania','Algeria','Angola','Argentina','Armenia','Australia','Austria','Azerbaijan',
+  'Bahrain','Bangladesh','Belarus','Belgium','Benin','Bolivia','Bosnia & Herzegovina','Brazil','Bulgaria','Burkina Faso','Burundi',
+  'Cambodia','Cameroon','Canada','Central African Republic','Chad','Chile','China','Colombia','Comoros','Congo (DRC)','Congo (Republic)','Costa Rica','Croatia','Cuba','Cyprus','Czech Republic',
+  'Denmark','Djibouti','Dominican Republic',
+  'Ecuador','Egypt','El Salvador','Equatorial Guinea','Eritrea','Estonia','Eswatini','Ethiopia',
+  'Finland','France',
+  'Gabon','Gambia','Georgia','Germany','Ghana','Greece','Guatemala','Guinea','Guinea-Bissau','Guyana',
+  'Haiti','Honduras','Hungary',
+  'India','Indonesia','Iran','Iraq','Ireland','Israel','Italy','Ivory Coast',
+  'Jamaica','Japan','Jordan',
+  'Kazakhstan','Kenya','Kosovo','Kuwait','Kyrgyzstan',
+  'Laos','Latvia','Lebanon','Lesotho','Liberia','Libya','Lithuania',
+  'Madagascar','Malawi','Malaysia','Mali','Mauritania','Mauritius','Mexico','Moldova','Mongolia','Montenegro','Morocco','Mozambique','Myanmar',
+  'Namibia','Nepal','Netherlands','New Zealand','Nicaragua','Niger','Nigeria','North Korea','North Macedonia','Norway',
+  'Oman',
+  'Pakistan','Palestine','Panama','Paraguay','Peru','Philippines','Poland','Portugal',
+  'Qatar',
+  'Romania','Russia','Rwanda',
+  'Saudi Arabia','Senegal','Serbia','Sierra Leone','Singapore','Slovakia','Slovenia','Somalia','South Africa','South Korea','South Sudan','Spain','Sri Lanka','Sudan','Sweden','Switzerland','Syria',
+  'Taiwan','Tajikistan','Tanzania','Thailand','Togo','Trinidad & Tobago','Tunisia','Turkey','Turkmenistan',
+  'Uganda','Ukraine','United Arab Emirates','United Kingdom','United States','Uruguay','Uzbekistan',
+  'Venezuela','Vietnam',
+  'Yemen',
+  'Zambia','Zimbabwe',
+];
 
 const SERVICE_TYPES = [
   'Legal', 'Healthcare', 'Finance', 'Real Estate', 'Education',
@@ -70,7 +97,7 @@ export default function SearchScreen() {
 
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
-  const [selectedCommunities, setSelectedCommunities] = useState<string[]>([]);
+  const [selectedCountries, setSelectedCountries] = useState<string[]>([]);
   const [selectedService, setSelectedService] = useState<string | null>(null);
   const [sortBy, setSortBy] = useState('best_match');
   const [hasVideo, setHasVideo] = useState(false);
@@ -78,7 +105,8 @@ export default function SearchScreen() {
   const [nearMe, setNearMe] = useState(false);
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
 
-  const [showCommunityModal, setShowCommunityModal] = useState(false);
+  const [showCountryModal, setShowCountryModal] = useState(false);
+  const [countrySearch, setCountrySearch] = useState('');
   const [showServiceModal, setShowServiceModal] = useState(false);
   const [showSortModal, setShowSortModal] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
@@ -208,16 +236,15 @@ export default function SearchScreen() {
     }
   }, []);
 
-  const { data: communitiesData } = useQuery<{ communities: Array<{ id: string; name: string; type: string; color: string; icon: string }> }>({
-    queryKey: ['/api/communities'],
-  });
-
-  const allCommunities = communitiesData?.communities || [];
+  const filteredCountries = useMemo(() => {
+    if (!countrySearch.trim()) return COUNTRIES;
+    return COUNTRIES.filter(c => c.toLowerCase().includes(countrySearch.toLowerCase()));
+  }, [countrySearch]);
 
   const buildSearchUrl = useCallback((pageParam: number) => {
     const params = new URLSearchParams();
     if (debouncedQuery) params.set('q', debouncedQuery);
-    if (selectedCommunities.length > 0) params.set('communities', selectedCommunities.join(','));
+    if (selectedCountries.length > 0) params.set('countries', selectedCountries.join(','));
     if (selectedService) params.set('service', selectedService);
     if (sortBy) params.set('sort', sortBy);
     if (hasVideo) params.set('hasVideo', 'true');
@@ -229,7 +256,7 @@ export default function SearchScreen() {
     params.set('page', String(pageParam));
     params.set('limit', '20');
     return `/api/search?${params.toString()}`;
-  }, [debouncedQuery, selectedCommunities, selectedService, sortBy, hasVideo, newcomerFriendly, nearMe, userLocation]);
+  }, [debouncedQuery, selectedCountries, selectedService, sortBy, hasVideo, newcomerFriendly, nearMe, userLocation]);
 
   const {
     data,
@@ -239,7 +266,7 @@ export default function SearchScreen() {
     isLoading,
     isError,
   } = useInfiniteQuery<{ vendors: SearchVendor[]; total: number; page: number; hasMore: boolean }>({
-    queryKey: ['/api/search', debouncedQuery, selectedCommunities, selectedService, sortBy, hasVideo, newcomerFriendly, nearMe, userLocation],
+    queryKey: ['/api/search', debouncedQuery, selectedCountries, selectedService, sortBy, hasVideo, newcomerFriendly, nearMe, userLocation],
     queryFn: async ({ pageParam }) => {
       const url = buildSearchUrl(pageParam as number);
       const res = await apiRequest('GET', url);
@@ -288,26 +315,23 @@ export default function SearchScreen() {
     if (Platform.OS !== 'web') Haptics.selectionAsync();
   }, [nearMe]);
 
-  const toggleCommunity = (id: string) => {
-    setSelectedCommunities(prev =>
-      prev.includes(id) ? prev.filter(c => c !== id) : [...prev, id]
+  const toggleCountry = (country: string) => {
+    setSelectedCountries(prev =>
+      prev.includes(country) ? prev.filter(c => c !== country) : [...prev, country]
     );
   };
 
   const getEmptyMessage = () => {
     const parts: string[] = [];
     if (debouncedQuery) parts.push(`"${debouncedQuery}"`);
-    if (selectedCommunities.length > 0) {
-      const names = selectedCommunities
-        .map(id => allCommunities.find(c => c.id === id)?.name)
-        .filter(Boolean);
-      parts.push(names.join(', '));
+    if (selectedCountries.length > 0) {
+      parts.push(selectedCountries.join(', '));
     }
     if (selectedService) parts.push(selectedService.toLowerCase());
 
     const searchDesc = parts.length > 0 ? parts.join(' ') : 'your search';
 
-    return `No results found for ${searchDesc}. Try expanding your search, selecting "Any community", or searching more broadly.`;
+    return `No results found for ${searchDesc}. Try expanding your search or searching more broadly.`;
   };
 
   const renderVendor = useCallback(({ item, index }: { item: SearchVendor; index: number }) => (
@@ -369,20 +393,20 @@ export default function SearchScreen() {
           style={[
             styles.filterChip,
             { backgroundColor: theme.surface, borderColor: theme.border },
-            selectedCommunities.length > 0 && styles.filterChipActive,
+            selectedCountries.length > 0 && styles.filterChipActive,
           ]}
-          onPress={() => setShowCommunityModal(true)}
-          testID="community-filter"
+          onPress={() => setShowCountryModal(true)}
+          testID="country-filter"
         >
-          <Feather name="users" size={14} color={selectedCommunities.length > 0 ? '#FFF' : theme.text} />
+          <Feather name="globe" size={14} color={selectedCountries.length > 0 ? '#FFF' : theme.text} />
           <Text style={[
             styles.filterChipText,
             { color: theme.text },
-            selectedCommunities.length > 0 && styles.filterChipTextActive,
+            selectedCountries.length > 0 && styles.filterChipTextActive,
           ]}>
-            {selectedCommunities.length > 0 ? `Communities (${selectedCommunities.length})` : 'Communities'}
+            {selectedCountries.length > 0 ? `Country (${selectedCountries.length})` : 'Country of origin'}
           </Text>
-          <Feather name="chevron-down" size={14} color={selectedCommunities.length > 0 ? '#FFF' : theme.textTertiary} />
+          <Feather name="chevron-down" size={14} color={selectedCountries.length > 0 ? '#FFF' : theme.textTertiary} />
         </Pressable>
 
         <Pressable
@@ -511,29 +535,38 @@ export default function SearchScreen() {
         </View>
       )}
 
-      <Modal visible={showCommunityModal} transparent animationType="slide">
-        <Pressable style={styles.modalOverlay} onPress={() => setShowCommunityModal(false)}>
+      <Modal visible={showCountryModal} transparent animationType="slide">
+        <Pressable style={styles.modalOverlay} onPress={() => { setShowCountryModal(false); setCountrySearch(''); }}>
           <View style={[styles.modalContent, { backgroundColor: theme.surface }]}>
             <View style={styles.modalHandle} />
-            <Text style={[styles.modalTitle, { color: theme.text }]}>Select Communities</Text>
+            <Text style={[styles.modalTitle, { color: theme.text }]}>Country of origin</Text>
             <Text style={[styles.modalSubtitle, { color: theme.textSecondary }]}>
-              Vendors matching ANY selected community will appear
+              Filter professionals by their country of origin
             </Text>
+            <View style={[styles.countrySearchBox, { backgroundColor: theme.surfaceSecondary, borderColor: theme.border }]}>
+              <Feather name="search" size={16} color={theme.textTertiary} />
+              <TextInput
+                style={[styles.countrySearchInput, { color: theme.text }]}
+                placeholder="Search countries..."
+                placeholderTextColor={theme.textTertiary}
+                value={countrySearch}
+                onChangeText={setCountrySearch}
+              />
+            </View>
             <ScrollView style={styles.modalList}>
-              {allCommunities.map(community => (
+              {filteredCountries.map(country => (
                 <Pressable
-                  key={community.id}
+                  key={country}
                   style={[styles.modalItem, { borderColor: theme.border }]}
-                  onPress={() => toggleCommunity(community.id)}
+                  onPress={() => toggleCountry(country)}
                 >
-                  <View style={[styles.communityDot, { backgroundColor: community.color }]} />
-                  <Text style={[styles.modalItemText, { color: theme.text }]}>{community.name}</Text>
+                  <Text style={[styles.modalItemText, { color: theme.text }]}>{country}</Text>
                   <View style={[
                     styles.checkbox,
                     { borderColor: theme.border },
-                    selectedCommunities.includes(community.id) && styles.checkboxActive,
+                    selectedCountries.includes(country) && styles.checkboxActive,
                   ]}>
-                    {selectedCommunities.includes(community.id) && (
+                    {selectedCountries.includes(country) && (
                       <Feather name="check" size={14} color="#FFF" />
                     )}
                   </View>
@@ -543,13 +576,13 @@ export default function SearchScreen() {
             <View style={styles.modalActions}>
               <Pressable
                 style={[styles.modalClearBtn, { borderColor: theme.border }]}
-                onPress={() => setSelectedCommunities([])}
+                onPress={() => setSelectedCountries([])}
               >
                 <Text style={[styles.modalClearText, { color: theme.textSecondary }]}>Clear all</Text>
               </Pressable>
               <Pressable
                 style={styles.modalApplyBtn}
-                onPress={() => setShowCommunityModal(false)}
+                onPress={() => { setShowCountryModal(false); setCountrySearch(''); }
               >
                 <Text style={styles.modalApplyText}>Apply</Text>
               </Pressable>
@@ -775,10 +808,21 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontFamily: 'Inter_500Medium',
   },
-  communityDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
+  countrySearchBox: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    marginBottom: 8,
+  },
+  countrySearchInput: {
+    flex: 1,
+    fontSize: 14,
+    fontFamily: 'Inter_400Regular',
+    padding: 0,
   },
   checkbox: {
     width: 24,

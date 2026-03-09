@@ -122,6 +122,7 @@ export class DatabaseStorage implements IStorage {
   async searchVendors(params: {
     q?: string;
     communityIds?: string[];
+    countries?: string[];
     service?: string;
     lat?: number;
     lng?: number;
@@ -134,7 +135,7 @@ export class DatabaseStorage implements IStorage {
     requesterId?: string;
   }) {
     const {
-      q, communityIds, service, lat, lng,
+      q, communityIds, countries, service, lat, lng,
       radius = 50, sort = "best_match",
       hasVideo, newcomerFriendly,
       page = 1, limit = 20, requesterId
@@ -213,6 +214,12 @@ export class DatabaseStorage implements IStorage {
           WHERE ${userCommunities.userId} = ${vendorProfiles.userId}
           AND ${userCommunities.communityId} IN (${sql.join(communityIds.map(id => sql`${id}`), sql`, `)})
         )`
+      );
+    }
+
+    if (countries && countries.length > 0) {
+      conditions.push(
+        sql`${vendorProfiles.countryOfOrigin} IN (${sql.join(countries.map(c => sql`${c}`), sql`, `)})`
       );
     }
 

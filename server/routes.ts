@@ -254,7 +254,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/search", async (req, res) => {
     try {
       const {
-        q, communities: comms, service, lat, lng, radius,
+        q, communities: comms, countries: ctrs, service, lat, lng, radius,
         sort, hasVideo, newcomerFriendly, page, limit,
       } = req.query;
 
@@ -266,10 +266,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
 
       const communityIds = comms ? (comms as string).split(",").filter(Boolean) : undefined;
+      const countryList = ctrs ? (ctrs as string).split(",").filter(Boolean) : undefined;
 
       const result = await storage.searchVendors({
         q: q as string,
         communityIds,
+        countries: countryList,
         service: service as string,
         lat: lat ? parseFloat(lat as string) : undefined,
         lng: lng ? parseFloat(lng as string) : undefined,
