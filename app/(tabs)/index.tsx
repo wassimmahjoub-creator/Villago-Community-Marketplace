@@ -60,7 +60,7 @@ export default function HomeScreen() {
       <View style={[styles.header, { paddingTop: insets.top + webTopInset + 8, backgroundColor: theme.surface, borderBottomColor: theme.border }]}>
         <View style={styles.headerLeft}>
           <Text style={styles.logoText}>Lynky</Text>
-          <Text style={[styles.headerTitle, { color: theme.textSecondary }]}>for communities</Text>
+          <Text style={[styles.headerTitle, { color: theme.text }]}>for communities</Text>
         </View>
         <Pressable style={[styles.headerIcon, { backgroundColor: theme.surfaceSecondary }]}>
           <Feather name="bell" size={20} color={theme.textSecondary} />
@@ -195,7 +195,7 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: 11,
-    fontFamily: 'Inter_500Medium',
+    fontFamily: 'Inter_700Bold',
     letterSpacing: -0.1,
   },
   headerIcon: {
