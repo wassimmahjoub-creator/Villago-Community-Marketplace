@@ -464,8 +464,8 @@ export default function ChatScreen() {
 
     return (
       <View style={styles.aiMsgRow}>
-        <View style={[styles.aiAvatar, { backgroundColor: Colors.accent + '15' }]}>
-          <MaterialCommunityIcons name="robot-outline" size={18} color={Colors.accent} />
+        <View style={[styles.aiAvatar, { backgroundColor: Colors.primary + '15' }]}>
+          <MaterialCommunityIcons name="creation" size={18} color={Colors.primary} />
         </View>
         <View style={styles.aiContent}>
           <View style={[styles.aiBubble, { backgroundColor: theme.surface, borderColor: theme.border }]}>
@@ -532,8 +532,8 @@ export default function ChatScreen() {
 
       {messages.length === 0 && !showTyping ? (
         <View style={styles.emptyState}>
-          <View style={[styles.emptyIcon, { backgroundColor: Colors.accent + '12' }]}>
-            <MaterialCommunityIcons name="robot-outline" size={40} color={Colors.accent} />
+          <View style={[styles.emptyIcon, { backgroundColor: Colors.primary + '12' }]}>
+            <MaterialCommunityIcons name="creation" size={40} color={Colors.primary} />
           </View>
           <Text style={[styles.emptyTitle, { color: theme.text }]}>
             How can I help you today?
@@ -568,11 +568,11 @@ export default function ChatScreen() {
           ListHeaderComponent={
             showTyping ? (
               <View style={styles.aiMsgRow}>
-                <View style={[styles.aiAvatar, { backgroundColor: Colors.accent + '15' }]}>
-                  <MaterialCommunityIcons name="robot-outline" size={18} color={Colors.accent} />
+                <View style={[styles.aiAvatar, { backgroundColor: Colors.primary + '15' }]}>
+                  <MaterialCommunityIcons name="creation" size={18} color={Colors.primary} />
                 </View>
                 <View style={[styles.typingBubble, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-                  <ActivityIndicator size="small" color={Colors.accent} />
+                  <ActivityIndicator size="small" color={Colors.primary} />
                   <Text style={[styles.typingText, { color: theme.textSecondary }]}>Thinking...</Text>
                 </View>
               </View>
