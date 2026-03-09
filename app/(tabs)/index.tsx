@@ -188,14 +188,14 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   logoText: {
-    fontSize: 28,
+    fontSize: 30,
     fontFamily: 'Inter_700Bold',
     color: '#F08C6A',
     letterSpacing: -0.5,
   },
   headerTitle: {
-    fontSize: 14,
-    fontFamily: 'Inter_700Bold',
+    fontSize: 13,
+    fontFamily: 'Inter_600SemiBold',
     letterSpacing: -0.1,
   },
   headerIcon: {
