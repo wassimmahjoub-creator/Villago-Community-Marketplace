@@ -61,7 +61,7 @@ export default function HomeScreen() {
       <View style={[styles.header, { paddingTop: insets.top + webTopInset + 8, backgroundColor: theme.surface, borderBottomColor: theme.border }]}>
         <View style={styles.headerLeft}>
           <Image
-            source={require('@assets/lynky_facebook_like_icon_1024_1773018993269.png')}
+            source={require('@/assets/images/lynky-logo.png')}
             style={styles.logoImage}
             contentFit="contain"
           />
