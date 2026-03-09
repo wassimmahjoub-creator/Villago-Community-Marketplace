@@ -82,7 +82,7 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   chatButton: {
-    backgroundColor: Colors.accent,
+    backgroundColor: Colors.primary,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
