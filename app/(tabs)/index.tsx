@@ -61,7 +61,7 @@ export default function HomeScreen() {
       <View style={[styles.header, { paddingTop: insets.top + webTopInset + 8, backgroundColor: theme.surface, borderBottomColor: theme.border }]}>
         <View style={styles.headerLeft}>
           <Image
-            source={require('@/assets/images/lynky-logo.png')}
+            source={require('@/assets/images/lynky-wordmark.png')}
             style={styles.logoImage}
             contentFit="contain"
           />
