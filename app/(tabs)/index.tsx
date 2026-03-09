@@ -15,6 +15,7 @@ import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useTheme } from '@/lib/theme';
+import { useApp } from '@/lib/store';
 import { VENDORS } from '@/lib/data';
 import { CategoryGrid } from '@/components/CategoryGrid';
 import { VendorCard } from '@/components/VendorCard';
@@ -27,9 +28,12 @@ const HERO_WORDS = ['your culture', 'your language', 'your journey'];
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
+  const { currentUser } = useApp();
   const [wordIndex, setWordIndex] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
+  const [showCommunityPicker, setShowCommunityPicker] = useState(false);
   const wordFade = useRef(new RNAnimated.Value(1)).current;
+  const userCommunities = currentUser?.communities || [];
 
   const webTopInset = Platform.OS === 'web' ? 67 : 0;
 
@@ -60,12 +64,46 @@ export default function HomeScreen() {
       <View style={[styles.header, { paddingTop: insets.top + webTopInset + 8, backgroundColor: theme.surface, borderBottomColor: theme.border }]}>
         <View style={styles.headerLeft}>
           <Text style={styles.logoText}>Lynky</Text>
-          <Text style={[styles.headerTitle, { color: theme.text }]}>for communities</Text>
+          <Pressable
+            style={[styles.communityDropdown, { backgroundColor: theme.surfaceSecondary, borderColor: theme.border }]}
+            onPress={() => setShowCommunityPicker(!showCommunityPicker)}
+          >
+            <Feather name="users" size={13} color={Colors.primary} />
+            <Text style={[styles.communityDropdownText, { color: theme.text }]} numberOfLines={1}>
+              {userCommunities.length > 0
+                ? (userCommunities.find(c => c.isPrimary)?.name || userCommunities[0].name)
+                : 'Communities'}
+            </Text>
+            <Feather name="chevron-down" size={13} color={theme.textTertiary} />
+          </Pressable>
         </View>
         <Pressable style={[styles.headerIcon, { backgroundColor: theme.surfaceSecondary }]}>
           <Feather name="bell" size={20} color={theme.textSecondary} />
         </Pressable>
       </View>
+
+      {showCommunityPicker && userCommunities.length > 0 && (
+        <View style={[styles.communityPickerOverlay, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          {userCommunities.map(c => (
+            <Pressable
+              key={c.id}
+              style={[styles.communityPickerItem, { borderBottomColor: theme.border }]}
+              onPress={() => {
+                setShowCommunityPicker(false);
+                router.push({ pathname: '/(tabs)/search', params: { community: c.id } });
+              }}
+            >
+              <View style={[styles.communityDot, { backgroundColor: c.color }]} />
+              <Text style={[styles.communityPickerText, { color: theme.text }]}>{c.name}</Text>
+              {c.isPrimary && (
+                <View style={[styles.primaryBadge, { backgroundColor: Colors.primary + '15' }]}>
+                  <Text style={[styles.primaryBadgeText, { color: Colors.primary }]}>Primary</Text>
+                </View>
+              )}
+            </Pressable>
+          ))}
+        </View>
+      )}
 
       <ScrollView
         style={styles.scroll}
@@ -184,7 +222,7 @@ const styles = StyleSheet.create({
   },
   headerLeft: {
     flexDirection: 'row',
-    alignItems: 'baseline',
+    alignItems: 'center',
     gap: 8,
   },
   logoText: {
@@ -193,10 +231,60 @@ const styles = StyleSheet.create({
     color: '#F08C6A',
     letterSpacing: -0.5,
   },
-  headerTitle: {
-    fontSize: 13,
+  communityDropdown: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 16,
+    borderWidth: 1,
+    maxWidth: 160,
+  },
+  communityDropdownText: {
+    fontSize: 12,
     fontFamily: 'Inter_600SemiBold',
-    letterSpacing: -0.1,
+    flexShrink: 1,
+  },
+  communityPickerOverlay: {
+    marginHorizontal: 20,
+    marginTop: 4,
+    zIndex: 100,
+    borderRadius: 12,
+    borderWidth: 1,
+    overflow: 'hidden' as const,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.12,
+    shadowRadius: 12,
+    elevation: 8,
+  },
+  communityPickerItem: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+  },
+  communityDot: {
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+  },
+  communityPickerText: {
+    fontSize: 14,
+    fontFamily: 'Inter_500Medium',
+    flex: 1,
+  },
+  primaryBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 8,
+  },
+  primaryBadgeText: {
+    fontSize: 10,
+    fontFamily: 'Inter_600SemiBold',
   },
   headerIcon: {
     width: 40,
