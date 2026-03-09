@@ -9,7 +9,6 @@ import {
   FlatList,
   Animated as RNAnimated,
 } from 'react-native';
-import { Image } from 'expo-image';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
@@ -60,11 +59,7 @@ export default function HomeScreen() {
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <View style={[styles.header, { paddingTop: insets.top + webTopInset + 8, backgroundColor: theme.surface, borderBottomColor: theme.border }]}>
         <View style={styles.headerLeft}>
-          <Image
-            source={require('@/assets/images/lynky-wordmark.png')}
-            style={styles.logoImage}
-            contentFit="contain"
-          />
+          <Text style={styles.logoText}>Lynky</Text>
           <Text style={[styles.headerTitle, { color: theme.textSecondary }]}>for communities</Text>
         </View>
         <Pressable style={[styles.headerIcon, { backgroundColor: theme.surfaceSecondary }]}>
@@ -192,9 +187,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
   },
-  logoImage: {
-    width: 110,
-    height: 38,
+  logoText: {
+    fontSize: 28,
+    fontFamily: 'Inter_700Bold',
+    color: '#F08C6A',
+    letterSpacing: -0.5,
   },
   headerTitle: {
     fontSize: 11,
