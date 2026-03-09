@@ -184,8 +184,8 @@ const styles = StyleSheet.create({
   },
   headerLeft: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
+    alignItems: 'baseline',
+    gap: 8,
   },
   logoText: {
     fontSize: 28,
