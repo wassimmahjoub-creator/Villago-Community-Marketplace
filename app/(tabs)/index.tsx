@@ -193,11 +193,11 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   logoImage: {
-    width: 80,
-    height: 28,
+    width: 110,
+    height: 38,
   },
   headerTitle: {
-    fontSize: 13,
+    fontSize: 11,
     fontFamily: 'Inter_500Medium',
     letterSpacing: -0.1,
   },
