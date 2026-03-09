@@ -52,7 +52,7 @@ export default function ReferralsScreen() {
             <Text style={styles.heroBadgeText}>Grow our Community</Text>
           </View>
           <Text style={styles.heroTitle}>Invite a friend, you both get $10 credit</Text>
-          <Text style={styles.heroSubtitle}>Share Konekt with people who need trusted community professionals</Text>
+          <Text style={styles.heroSubtitle}>Share Lynky with people who need trusted community professionals</Text>
         </LinearGradient>
 
         <View style={styles.section}>

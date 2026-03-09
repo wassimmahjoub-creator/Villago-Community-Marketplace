@@ -50,7 +50,7 @@ const PLANS: Plan[] = [
     color: '#6B7280',
     buttonStyle: 'disabled',
     features: [
-      { text: 'Listed in Konekt', included: true },
+      { text: 'Listed in Lynky', included: true },
       { text: '1 community tag', included: true },
       { text: 'Basic profile', included: true },
       { text: 'Video intro', included: false },
@@ -269,7 +269,7 @@ export default function PricingScreen() {
         contentContainerStyle={{ paddingBottom: insets.bottom + (Platform.OS === 'web' ? 34 : 0) + 40 }}
       >
         <View style={styles.headerSection}>
-          <Text style={[styles.heading, { color: theme.text }]}>Choose your Konekt plan</Text>
+          <Text style={[styles.heading, { color: theme.text }]}>Choose your Lynky plan</Text>
           <Text style={[styles.subheading, { color: theme.textSecondary }]}>
             Grow your business with the right tools
           </Text>
@@ -326,7 +326,7 @@ export default function PricingScreen() {
         >
           <Feather name="message-circle" size={16} color={Colors.primary} />
           <Text style={[styles.supportLinkText, { color: Colors.primary }]}>
-            Questions? Chat with Konekt support
+            Questions? Chat with Lynky support
           </Text>
         </Pressable>
       </ScrollView>

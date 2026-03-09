@@ -53,7 +53,7 @@ export default function ProfileScreen() {
             <Feather name="user" size={36} color={Colors.primary} />
           </View>
           <Text style={[styles.userName, { color: theme.text }]}>
-            {currentUser?.name || 'Konekt User'}
+            {currentUser?.name || 'Lynky User'}
           </Text>
           {currentUser?.email && (
             <Text style={[styles.userEmail, { color: theme.textSecondary }]}>

@@ -62,7 +62,7 @@ export default function HomeScreen() {
           <View style={styles.logoMark}>
             <Feather name="link" size={18} color="#FFFFFF" />
           </View>
-          <Text style={[styles.headerTitle, { color: theme.text }]}>Konekt</Text>
+          <Text style={[styles.headerTitle, { color: theme.text }]}>Lynky</Text>
         </View>
         <Pressable style={[styles.headerIcon, { backgroundColor: theme.surfaceSecondary }]}>
           <Feather name="bell" size={20} color={theme.textSecondary} />

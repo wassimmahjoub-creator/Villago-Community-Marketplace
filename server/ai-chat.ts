@@ -7,7 +7,7 @@ const openai = new OpenAI({
   baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
 });
 
-const SYSTEM_PROMPT = `You are Konekt AI, a helpful assistant for diaspora communities finding trusted professionals and service providers.
+const SYSTEM_PROMPT = `You are Lynky AI, a helpful assistant for diaspora communities finding trusted professionals and service providers.
 
 Your role:
 - Help users find vendors (lawyers, doctors, accountants, etc.) by understanding their natural language requests
@@ -31,7 +31,7 @@ const tools: ChatCompletionTool[] = [
     type: "function",
     function: {
       name: "search_vendors",
-      description: "Search for vendors/professionals in the Konekt marketplace. Use this when the user is looking for a service provider, professional, or business.",
+      description: "Search for vendors/professionals in the Lynky marketplace. Use this when the user is looking for a service provider, professional, or business.",
       parameters: {
         type: "object",
         properties: {

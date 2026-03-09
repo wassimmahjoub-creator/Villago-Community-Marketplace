@@ -1,10 +1,10 @@
 const Colors = {
-  primary: '#0D9488',
-  primaryDark: '#0B7C72',
-  primaryLight: '#14B8A6',
-  secondary: '#F97316',
-  secondaryDark: '#EA580C',
-  secondaryLight: '#FB923C',
+  primary: '#F08C6A',
+  primaryDark: '#D9734F',
+  primaryLight: '#F5A88A',
+  secondary: '#4A90D9',
+  secondaryDark: '#3A78BD',
+  secondaryLight: '#6BA8E8',
   accent: '#8B5CF6',
   accentDark: '#7C3AED',
   accentLight: '#A78BFA',
@@ -21,9 +21,9 @@ const Colors = {
     surfaceSecondary: '#F3F4F6',
     border: '#E5E7EB',
     borderLight: '#F3F4F6',
-    tint: '#0D9488',
+    tint: '#F08C6A',
     tabIconDefault: '#9CA3AF',
-    tabIconSelected: '#0D9488',
+    tabIconSelected: '#F08C6A',
   },
 
   dark: {
@@ -35,9 +35,9 @@ const Colors = {
     surfaceSecondary: '#374151',
     border: '#374151',
     borderLight: '#1F2937',
-    tint: '#14B8A6',
+    tint: '#F5A88A',
     tabIconDefault: '#6B7280',
-    tabIconSelected: '#14B8A6',
+    tabIconSelected: '#F5A88A',
   },
 };
 

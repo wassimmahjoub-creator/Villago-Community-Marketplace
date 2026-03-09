@@ -45,7 +45,7 @@ export default function WelcomeScreen() {
   return (
     <View style={styles.container}>
       <LinearGradient
-        colors={['#F0FDFA', '#E0F2FE', '#F5F3FF']}
+        colors={['#FFF5F0', '#FEF0E7', '#F5F3FF']}
         style={StyleSheet.absoluteFill}
       />
 
@@ -60,7 +60,7 @@ export default function WelcomeScreen() {
         </RNAnimated.View>
 
         <RNAnimated.View style={[styles.textContainer, { opacity: contentFade }]}>
-          <Text style={styles.title}>Konekt</Text>
+          <Text style={styles.title}>Lynky</Text>
           <Text style={styles.subtitle}>Find your people. Trust your services.</Text>
 
           <View style={styles.heroRow}>

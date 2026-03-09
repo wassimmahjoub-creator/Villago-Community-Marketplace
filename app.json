@@ -1,26 +1,26 @@
 {
   "expo": {
-    "name": "Konekt",
-    "slug": "konekt",
+    "name": "Lynky",
+    "slug": "lynky",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "konekt",
+    "scheme": "lynky",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "splash": {
       "image": "./assets/images/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#0D9488"
+      "backgroundColor": "#F08C6A"
     },
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.konekt"
+      "bundleIdentifier": "com.lynky"
     },
     "android": {
-      "package": "com.konekt",
+      "package": "com.lynky",
       "adaptiveIcon": {
-        "backgroundColor": "#0D9488",
+        "backgroundColor": "#F08C6A",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"

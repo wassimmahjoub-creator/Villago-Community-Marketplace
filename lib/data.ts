@@ -70,7 +70,7 @@ export const SERVICE_CATEGORIES: ServiceCategory[] = [
   { id: '3', name: 'Home', icon: 'tool', iconFamily: 'Feather', color: '#22C55E' },
   { id: '4', name: 'Food', icon: 'coffee', iconFamily: 'Feather', color: '#F97316' },
   { id: '5', name: 'Finance', icon: 'dollar-sign', iconFamily: 'Feather', color: '#10B981' },
-  { id: '6', name: 'Education', icon: 'book', iconFamily: 'Feather', color: '#0D9488' },
+  { id: '6', name: 'Education', icon: 'book', iconFamily: 'Feather', color: '#F08C6A' },
   { id: '7', name: 'Beauty', icon: 'scissors', iconFamily: 'Feather', color: '#EC4899' },
   { id: '8', name: 'More', icon: 'grid', iconFamily: 'Feather', color: '#6B7280' },
 ];
@@ -260,7 +260,7 @@ export const REVIEWS: Review[] = [
 export const CULTURAL_TAG_COLORS: Record<string, string> = {
   'Speaks my language': '#3B82F6',
   'Culturally sensitive': '#8B5CF6',
-  'Highly professional': '#0D9488',
+  'Highly professional': '#F08C6A',
   'Great for families': '#F97316',
   'Fast response': '#22C55E',
   'Understands background': '#EC4899',

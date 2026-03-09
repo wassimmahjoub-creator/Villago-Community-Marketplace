@@ -1,7 +1,7 @@
-# Konekt - Community Marketplace App
+# Lynky - Community Marketplace App
 
 ## Overview
-Konekt is a mobile-first community marketplace app that connects diaspora communities with trusted professionals who understand their culture, language, and background.
+Lynky is a mobile-first community marketplace app that connects diaspora communities with trusted professionals who understand their culture, language, and background.
 
 ## Tech Stack
 - **Frontend**: Expo React Native with Expo Router (file-based routing)
@@ -12,8 +12,8 @@ Konekt is a mobile-first community marketplace app that connects diaspora commun
 - **UI**: React Native StyleSheet, expo-linear-gradient, expo-image
 
 ## Brand Colors
-- Primary: Teal #0D9488
-- Secondary: Coral #F97316
+- Primary: Coral #F08C6A
+- Secondary: Blue #4A90D9
 - Accent: Purple #8B5CF6
 - Success: Green #22C55E
 
@@ -72,7 +72,7 @@ Konekt is a mobile-first community marketplace app that connects diaspora commun
 - `/vendor/dashboard` - Vendor dashboard (analytics, subscriptions, boosts)
 - `/vendor/pricing` - Subscription plans & pricing (Basic/Pro/Premium, monthly/yearly toggle)
 - `/booking` - Appointment booking
-- `/chat` - Konekt AI Assistant (real AI with streaming, vendor search, feedback)
+- `/chat` - Lynky AI Assistant (real AI with streaming, vendor search, feedback)
 - `/referrals` - Referral rewards program
 
 ### Key Files

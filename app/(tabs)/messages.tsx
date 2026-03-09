@@ -36,7 +36,7 @@ export default function MessagesScreen() {
           onPress={() => router.push('/chat')}
         >
           <Feather name="message-square" size={16} color="#FFFFFF" />
-          <Text style={styles.chatButtonText}>Chat with Konekt AI</Text>
+          <Text style={styles.chatButtonText}>Chat with Lynky AI</Text>
         </Pressable>
       </View>
     </View>

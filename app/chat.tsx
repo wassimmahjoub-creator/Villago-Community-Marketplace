@@ -234,7 +234,7 @@ export default function ChatScreen() {
       setMessages(prev => [...prev, {
         id: generateUniqueId(),
         role: 'assistant',
-        content: "Please sign in to use Konekt AI. I can help you find trusted professionals from your community once you're logged in.",
+        content: "Please sign in to use Lynky AI. I can help you find trusted professionals from your community once you're logged in.",
       }]);
       setIsStreaming(false);
       return;
@@ -521,7 +521,7 @@ export default function ChatScreen() {
           <Feather name="arrow-left" size={24} color={theme.text} />
         </Pressable>
         <View style={styles.topBarCenter}>
-          <Text style={[styles.topBarTitle, { color: theme.text }]}>Konekt AI</Text>
+          <Text style={[styles.topBarTitle, { color: theme.text }]}>Lynky AI</Text>
           <View style={styles.onlineRow}>
             <View style={styles.onlineDot} />
             <Text style={[styles.onlineText, { color: Colors.success }]}>Online</Text>
@@ -611,7 +611,7 @@ export default function ChatScreen() {
               <TextInput
                 ref={inputRef}
                 style={[styles.input, { color: theme.text }]}
-                placeholder={isTranscribing ? "Transcribing..." : "Ask Konekt AI anything..."}
+                placeholder={isTranscribing ? "Transcribing..." : "Ask Lynky AI anything..."}
                 placeholderTextColor={theme.textTertiary}
                 value={input}
                 onChangeText={setInput}
