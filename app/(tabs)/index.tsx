@@ -165,10 +165,10 @@ export default function HomeScreen() {
         }}
       >
         <LinearGradient
-          colors={[Colors.accent, Colors.accentDark]}
+          colors={[Colors.primary, Colors.primaryDark]}
           style={styles.fabGradient}
         >
-          <MaterialCommunityIcons name="robot-outline" size={24} color="#FFFFFF" />
+          <MaterialCommunityIcons name="creation" size={26} color="#FFFFFF" />
         </LinearGradient>
       </Pressable>
     </View>
