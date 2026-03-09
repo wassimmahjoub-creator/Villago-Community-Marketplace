@@ -63,11 +63,7 @@ export default function HomeScreen() {
       <View style={[styles.header, { paddingTop: insets.top + webTopInset + 8, backgroundColor: theme.surface, borderBottomColor: theme.border }]}>
         <View style={styles.headerLeft}>
           <Text style={styles.logoText}>Lynky</Text>
-          <Text style={[styles.headerTitle, { color: theme.text }]}>
-            {userCommunities.length > 0
-              ? (userCommunities.find(c => c.isPrimary)?.name || userCommunities[0].name)
-              : 'for communities'}
-          </Text>
+          <Text style={[styles.headerTitle, { color: theme.text }]}>Your kind of pro.</Text>
         </View>
         <Pressable style={[styles.headerIcon, { backgroundColor: theme.surfaceSecondary }]}>
           <Feather name="bell" size={20} color={theme.textSecondary} />
