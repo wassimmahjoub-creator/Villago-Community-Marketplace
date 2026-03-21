@@ -1,4 +1,4 @@
-import { eq, and, sql, ilike, or, count, inArray, desc, asc, gte, lt } from "drizzle-orm";
+import { eq, and, sql, ilike, or, count, inArray, desc, asc, gte, lt, isNull } from "drizzle-orm";
 import { db } from "./db";
 import {
   users,
@@ -7,6 +7,7 @@ import {
   vendorProfiles,
   communityConfirmations,
   events,
+  eventAttendees,
   directConversations,
   directMessages,
   referrals,
@@ -19,6 +20,7 @@ import {
   type VendorProfile,
   type CommunityConfirmation,
   type Event,
+  type EventAttendee,
   type DirectConversation,
   type DirectMessage,
   type Referral,
@@ -632,7 +634,7 @@ export class DatabaseStorage implements IStorage {
       conditions.push(
         or(
           inArray(events.communityId, communityIds),
-          eq(events.communityId, null as any)
+          isNull(events.communityId)
         ) as any
       );
     }
@@ -642,29 +644,124 @@ export class DatabaseStorage implements IStorage {
       .limit(limit);
   }
 
-  async createEvent(data: {
-    title: string;
-    description?: string;
-    communityId?: string;
-    creatorUserId: string;
-    date: Date;
-    location?: string;
-    organizerName?: string;
-    price?: number;
-    category?: string;
-  }): Promise<Event> {
+  async createEvent(data: Partial<Event> & { title: string; creatorUserId: string; date: Date }): Promise<Event> {
     const [created] = await db.insert(events).values({
       title: data.title,
       description: data.description || null,
       communityId: data.communityId || null,
       creatorUserId: data.creatorUserId,
       date: data.date,
+      endDate: data.endDate || null,
       location: data.location || null,
+      address: data.address || null,
       organizerName: data.organizerName || null,
       price: data.price ?? 0,
+      maxCapacity: data.maxCapacity || null,
+      refundDeadlineHours: data.refundDeadlineHours ?? 48,
+      requiresApproval: data.requiresApproval ?? false,
+      status: data.status || "published",
       category: data.category || null,
-    }).returning();
+      tags: data.tags || null,
+      contactEmail: data.contactEmail || null,
+      contactPhone: data.contactPhone || null,
+      platformFeePercent: data.platformFeePercent ?? 8,
+    } as any).returning();
     return created;
+  }
+
+  async getEventById(eventId: number): Promise<Event | undefined> {
+    const [event] = await db.select().from(events).where(eq(events.id, eventId));
+    return event;
+  }
+
+  async updateEvent(eventId: number, data: Partial<Event>): Promise<Event> {
+    const [updated] = await db.update(events).set(data as any).where(eq(events.id, eventId)).returning();
+    return updated;
+  }
+
+  async deleteEvent(eventId: number): Promise<void> {
+    await db.delete(events).where(eq(events.id, eventId));
+  }
+
+  async getEventsByCreator(userId: string): Promise<Event[]> {
+    return db.select().from(events)
+      .where(eq(events.creatorUserId, userId))
+      .orderBy(desc(events.date));
+  }
+
+  async createEventAttendee(data: {
+    eventId: number;
+    userId: string;
+    ticketCode: string;
+    status?: string;
+    paidAmount?: number;
+    platformFee?: number;
+    organizerPayout?: number;
+    paymentIntentId?: string;
+    paymentStatus?: string;
+  }): Promise<EventAttendee> {
+    const [created] = await db.insert(eventAttendees).values({
+      eventId: data.eventId,
+      userId: data.userId,
+      ticketCode: data.ticketCode,
+      status: (data.status || "going") as any,
+      paidAmount: data.paidAmount ?? 0,
+      platformFee: data.platformFee ?? 0,
+      organizerPayout: data.organizerPayout ?? 0,
+      paymentIntentId: data.paymentIntentId || null,
+      paymentStatus: (data.paymentStatus || "none") as any,
+    } as any).returning();
+    return created;
+  }
+
+  async getEventAttendees(eventId: number): Promise<Array<EventAttendee & { userName: string; userAvatar: string | null }>> {
+    const rows = await db.select().from(eventAttendees)
+      .where(eq(eventAttendees.eventId, eventId))
+      .orderBy(asc(eventAttendees.createdAt));
+    const result = [];
+    for (const row of rows) {
+      const user = await this.getUser(row.userId);
+      result.push({
+        ...row,
+        userName: user?.name || "Unknown",
+        userAvatar: user?.avatarUrl || null,
+      });
+    }
+    return result;
+  }
+
+  async getAttendeeCount(eventId: number): Promise<number> {
+    const [row] = await db.select({ count: count() }).from(eventAttendees)
+      .where(and(eq(eventAttendees.eventId, eventId), eq(eventAttendees.status, "going")));
+    return row?.count || 0;
+  }
+
+  async getEventAttendee(eventId: number, userId: string): Promise<EventAttendee | undefined> {
+    const [row] = await db.select().from(eventAttendees)
+      .where(and(eq(eventAttendees.eventId, eventId), eq(eventAttendees.userId, userId)));
+    return row;
+  }
+
+  async updateEventAttendee(id: number, data: Partial<EventAttendee>): Promise<EventAttendee> {
+    const [updated] = await db.update(eventAttendees).set(data as any).where(eq(eventAttendees.id, id)).returning();
+    return updated;
+  }
+
+  async getMyTickets(userId: string): Promise<Array<EventAttendee & { eventTitle: string; eventDate: Date; eventLocation: string | null }>> {
+    const rows = await db.select().from(eventAttendees)
+      .where(eq(eventAttendees.userId, userId))
+      .orderBy(desc(eventAttendees.createdAt));
+    const result = [];
+    for (const row of rows) {
+      const event = await this.getEventById(row.eventId);
+      result.push({
+        ...row,
+        eventTitle: event?.title || "Unknown Event",
+        eventDate: event?.date || new Date(),
+        eventLocation: event?.location || null,
+      });
+    }
+    return result;
   }
 
   // Direct Messaging

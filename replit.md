@@ -57,6 +57,17 @@ Lynky is a mobile-first community marketplace app that connects diaspora communi
 - POST `/api/ai/chat` - AI chat with streaming (SSE), function calling for vendor search
 - POST `/api/ai/feedback` - Thumbs up/down feedback on AI messages
 - POST `/api/ai/transcribe` - Voice-to-text transcription via OpenAI Whisper (multipart audio upload)
+- GET `/api/events` - List upcoming events
+- GET `/api/events/:id` - Event detail with attendee count and user's attendee record
+- PATCH `/api/events/:id` - Update event (owner only)
+- DELETE `/api/events/:id` - Delete event (owner only)
+- GET `/api/events/mine` - Organizer's events list
+- GET `/api/events/my-tickets` - User's tickets/RSVPs
+- POST `/api/events/:id/rsvp` - RSVP for free events
+- POST `/api/events/:id/purchase` - Buy ticket for paid events (8% platform fee)
+- GET `/api/events/:id/attendees` - Attendee list (owner only)
+- POST `/api/events/:id/checkin` - Mark attendee checked in (owner only)
+- POST `/api/events/:id/cancel-rsvp` - Cancel attendance/request refund
 
 ## App Structure
 
@@ -76,6 +87,10 @@ Lynky is a mobile-first community marketplace app that connects diaspora communi
 - `/booking` - Appointment booking
 - `/chat` - Lynky AI Assistant (real AI with streaming, vendor search, feedback)
 - `/referrals` - Referral rewards program
+- `/events/create` - Host an event form (subscription gated)
+- `/events/[id]` - Event detail (RSVP/Buy Ticket)
+- `/events/mine` - Organizer's events list
+- `/events/manage/[id]` - Event management (overview/attendees/edit)
 
 ### Key Files
 - `shared/schema.ts` - Drizzle ORM schema definitions
@@ -106,7 +121,12 @@ Lynky is a mobile-first community marketplace app that connects diaspora communi
 - User type selection (seeker/vendor)
 - Vendor setup: 3-step multi-step form (Cultural Identity → Business Details → Profession) with progress bar, country of origin selector, dialect input with autocomplete, accordion-based profession categories with sub-specialties, address privacy toggle, photo/video upload
 - Home discovery with animated hero, category grid, featured vendors
-- **Community Events feed**: Horizontal scrollable event cards on home screen (date badge, location, price/free badge) from /api/events
+- **Community Events**: Full event management — browse, RSVP (free), buy tickets (paid with 8% platform fee), ticket codes, attendee tracking
+- **Event Detail** (`/events/[id]`): Date/time/location, attendee count, spots remaining, RSVP or Buy Ticket button, ticket code after registration, cancel with refund eligibility
+- **Host Event** (`/events/create`): Enhanced form with start/end date-time, venue + full address, 9 category chips, tags, community selector, Free/Paid toggle with fee breakdown, refund policy, max capacity, contact info
+- **My Events** (`/events/mine`): Organizer dashboard listing upcoming/past events with attendee counts, revenue earned
+- **Event Management** (`/events/manage/[id]`): 3-tab view — Overview (stats, revenue breakdown with 8% fee), Attendees (list with check-in), Edit (inline form)
+- **Community Events feed**: Horizontal scrollable event cards on home screen (date badge, location, price/free badge) navigating to detail
 - Search with API-backed filtering, infinite scroll, community/service dropdowns, sort options, has-video & newcomer-friendly toggles, responsive multi-column layout
 - **Swipe discovery mode**: Toggle between list view and swipe/Tinder-style discovery cards on search screen. Cards support PanResponder drag with SAVE/SKIP indicators, action buttons (skip, view, save)
 - **Verified professional badges**: check-decagram icon (secondary blue) on vendor search cards and swipe cards for isVerified=true vendors

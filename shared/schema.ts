@@ -79,13 +79,44 @@ export const events = pgTable("events", {
   communityId: varchar("community_id").references(() => communities.id),
   creatorUserId: varchar("creator_user_id").references(() => users.id, { onDelete: "set null" }),
   date: timestamp("date").notNull(),
+  endDate: timestamp("end_date"),
   location: text("location"),
+  address: text("address"),
   imageUrl: text("image_url"),
   organizerName: text("organizer_name"),
   price: real("price").default(0),
+  maxCapacity: integer("max_capacity"),
+  refundDeadlineHours: integer("refund_deadline_hours").default(48),
+  requiresApproval: boolean("requires_approval").default(false),
+  status: text("status").$type<"draft" | "published" | "canceled" | "completed">().default("published"),
   category: text("category"),
+  tags: text("tags"),
+  contactEmail: text("contact_email"),
+  contactPhone: text("contact_phone"),
+  platformFeePercent: real("platform_fee_percent").default(8),
+  totalRevenue: real("total_revenue").default(0),
+  ticketsSold: integer("tickets_sold").default(0),
   createdAt: timestamp("created_at").defaultNow(),
 });
+
+export const eventAttendees = pgTable("event_attendees", {
+  id: serial("id").primaryKey(),
+  eventId: integer("event_id").notNull().references(() => events.id, { onDelete: "cascade" }),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  status: text("status").$type<"going" | "waitlisted" | "canceled">().default("going"),
+  ticketCode: text("ticket_code").notNull(),
+  paidAmount: real("paid_amount").default(0),
+  platformFee: real("platform_fee").default(0),
+  organizerPayout: real("organizer_payout").default(0),
+  paymentIntentId: text("payment_intent_id"),
+  paymentStatus: text("payment_status").$type<"none" | "pending" | "completed" | "refunded">().default("none"),
+  checkedIn: boolean("checked_in").default(false),
+  checkedInAt: timestamp("checked_in_at"),
+  refundRequestedAt: timestamp("refund_requested_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  unique().on(table.eventId, table.userId),
+]);
 
 export const directConversations = pgTable("direct_conversations", {
   id: serial("id").primaryKey(),
@@ -200,6 +231,7 @@ export type UserCommunity = typeof userCommunities.$inferSelect;
 export type VendorProfile = typeof vendorProfiles.$inferSelect;
 export type CommunityConfirmation = typeof communityConfirmations.$inferSelect;
 export type Event = typeof events.$inferSelect;
+export type EventAttendee = typeof eventAttendees.$inferSelect;
 export type DirectConversation = typeof directConversations.$inferSelect;
 export type DirectMessage = typeof directMessages.$inferSelect;
 export type Referral = typeof referrals.$inferSelect;

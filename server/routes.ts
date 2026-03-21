@@ -315,13 +315,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let communityIds: string[] | undefined;
       const authHeader = req.headers["authorization"];
       if (authHeader?.startsWith("Bearer ")) {
-        try {
-          const jwt = await import("jsonwebtoken");
-          const secret = process.env.SESSION_SECRET || "secret";
-          const payload = jwt.verify(authHeader.slice(7), secret) as { userId: string };
+        const payload = verifyToken(authHeader.slice(7));
+        if (payload) {
           const userComms = await storage.getUserCommunities(payload.userId);
           if (userComms.length > 0) communityIds = userComms.map(c => c.id);
-        } catch {}
+        }
       }
       const eventList = await storage.getUpcomingEvents(20, communityIds);
       return res.json({ events: eventList });
@@ -338,7 +336,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!hasPaidSub) {
         return res.status(403).json({ message: "A Pro or Premium subscription is required to post events." });
       }
-      const { title, description, communityId, date, location, organizerName, price, category } = req.body;
+      const { title, description, communityId, date, endDate, location, address, organizerName,
+              price, category, maxCapacity, refundDeadlineHours, tags, contactEmail, contactPhone } = req.body;
       if (!title || !date) return res.status(400).json({ message: "title and date are required" });
       const user = await storage.getUser(req.userId!);
       const event = await storage.createEvent({
@@ -347,15 +346,255 @@ export async function registerRoutes(app: Express): Promise<Server> {
         communityId: communityId || undefined,
         creatorUserId: req.userId!,
         date: new Date(date),
+        endDate: endDate ? new Date(endDate) : undefined,
         location,
+        address,
         organizerName: organizerName || user?.name || undefined,
         price: price ? parseFloat(price) : 0,
+        maxCapacity: maxCapacity ? parseInt(maxCapacity) : undefined,
+        refundDeadlineHours: refundDeadlineHours ? parseInt(refundDeadlineHours) : 48,
         category,
-      });
+        tags,
+        contactEmail: contactEmail || user?.email || undefined,
+        contactPhone,
+      } as any);
       return res.status(201).json({ event });
     } catch (err) {
       console.error("Create event error:", err);
       return res.status(500).json({ message: "Failed to create event" });
+    }
+  });
+
+  app.get("/api/events/mine", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const myEvents = await storage.getEventsByCreator(req.userId!);
+      const enriched = [];
+      for (const event of myEvents) {
+        const attendeeCount = await storage.getAttendeeCount(event.id);
+        enriched.push({ ...event, attendeeCount });
+      }
+      return res.json({ events: enriched });
+    } catch (err) {
+      console.error("My events error:", err);
+      return res.status(500).json({ message: "Failed to fetch your events" });
+    }
+  });
+
+  app.get("/api/events/:id", async (req, res) => {
+    try {
+      const eventId = parseInt(req.params.id);
+      const event = await storage.getEventById(eventId);
+      if (!event) return res.status(404).json({ message: "Event not found" });
+      const attendeeCount = await storage.getAttendeeCount(eventId);
+      let myAttendee = null;
+      const authHeader = req.headers["authorization"];
+      if (authHeader?.startsWith("Bearer ")) {
+        const payload = verifyToken(authHeader.slice(7));
+        if (payload) {
+          myAttendee = await storage.getEventAttendee(eventId, payload.userId);
+        }
+      }
+      res.set("Cache-Control", "no-store, no-cache, must-revalidate");
+      res.set("Pragma", "no-cache");
+      return res.json({ event, attendeeCount, myAttendee });
+    } catch (err) {
+      console.error("Get event error:", err);
+      return res.status(500).json({ message: "Failed to fetch event" });
+    }
+  });
+
+  app.patch("/api/events/:id", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const eventId = parseInt(req.params.id);
+      const event = await storage.getEventById(eventId);
+      if (!event) return res.status(404).json({ message: "Event not found" });
+      if (event.creatorUserId !== req.userId) return res.status(403).json({ message: "Not your event" });
+      const { title, description, date, endDate, location, address, price, maxCapacity,
+              refundDeadlineHours, category, tags, contactEmail, contactPhone, status } = req.body;
+      const updates: any = {};
+      if (title !== undefined) updates.title = title;
+      if (description !== undefined) updates.description = description;
+      if (date !== undefined) updates.date = new Date(date);
+      if (endDate !== undefined) updates.endDate = new Date(endDate);
+      if (location !== undefined) updates.location = location;
+      if (address !== undefined) updates.address = address;
+      if (price !== undefined) updates.price = parseFloat(price);
+      if (maxCapacity !== undefined) updates.maxCapacity = maxCapacity ? parseInt(maxCapacity) : null;
+      if (refundDeadlineHours !== undefined) updates.refundDeadlineHours = parseInt(refundDeadlineHours);
+      if (category !== undefined) updates.category = category;
+      if (tags !== undefined) updates.tags = tags;
+      if (contactEmail !== undefined) updates.contactEmail = contactEmail;
+      if (contactPhone !== undefined) updates.contactPhone = contactPhone;
+      if (status !== undefined) updates.status = status;
+      const updated = await storage.updateEvent(eventId, updates);
+      return res.json({ event: updated });
+    } catch (err) {
+      console.error("Update event error:", err);
+      return res.status(500).json({ message: "Failed to update event" });
+    }
+  });
+
+  app.delete("/api/events/:id", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const eventId = parseInt(req.params.id);
+      const event = await storage.getEventById(eventId);
+      if (!event) return res.status(404).json({ message: "Event not found" });
+      if (event.creatorUserId !== req.userId) return res.status(403).json({ message: "Not your event" });
+      await storage.deleteEvent(eventId);
+      return res.json({ message: "Event deleted" });
+    } catch (err) {
+      console.error("Delete event error:", err);
+      return res.status(500).json({ message: "Failed to delete event" });
+    }
+  });
+
+  app.post("/api/events/:id/rsvp", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const eventId = parseInt(req.params.id);
+      const event = await storage.getEventById(eventId);
+      if (!event) return res.status(404).json({ message: "Event not found" });
+      if (event.status === "canceled") return res.status(400).json({ message: "Event is canceled" });
+      const existing = await storage.getEventAttendee(eventId, req.userId!);
+      if (existing && existing.status === "going") return res.status(400).json({ message: "Already RSVP'd" });
+      const evCount = await storage.getAttendeeCount(eventId);
+      const newStatus = event.maxCapacity && evCount >= event.maxCapacity ? "waitlisted" : "going";
+      if (existing) {
+        const updated = await storage.updateEventAttendee(existing.id, { status: newStatus as any });
+        if (newStatus === "going") {
+          await storage.updateEvent(eventId, { ticketsSold: (event.ticketsSold || 0) + 1 } as any);
+        }
+        return res.json({ attendee: updated });
+      }
+      const ticketCode = `LNK-${eventId}-${Date.now().toString(36).toUpperCase()}`;
+      const attendee = await storage.createEventAttendee({
+        eventId,
+        userId: req.userId!,
+        ticketCode,
+        status: newStatus,
+        paymentStatus: "none",
+      });
+      if (newStatus === "going") {
+        await storage.updateEvent(eventId, { ticketsSold: (event.ticketsSold || 0) + 1 } as any);
+      }
+      return res.status(201).json({ attendee, status: newStatus });
+    } catch (err) {
+      console.error("RSVP error:", err);
+      return res.status(500).json({ message: "Failed to RSVP" });
+    }
+  });
+
+  app.post("/api/events/:id/purchase", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const eventId = parseInt(req.params.id);
+      const event = await storage.getEventById(eventId);
+      if (!event) return res.status(404).json({ message: "Event not found" });
+      if (!event.price || event.price <= 0) return res.status(400).json({ message: "This is a free event, use RSVP" });
+      if (event.status === "canceled") return res.status(400).json({ message: "Event is canceled" });
+      const existing = await storage.getEventAttendee(eventId, req.userId!);
+      if (existing && existing.status === "going") return res.status(400).json({ message: "Already have a ticket" });
+      const purchaseCount = await storage.getAttendeeCount(eventId);
+      if (event.maxCapacity && purchaseCount >= event.maxCapacity) {
+        return res.status(400).json({ message: "Event is full" });
+      }
+      const feePercent = event.platformFeePercent || 8;
+      const platformFee = Math.round(event.price * feePercent) / 100;
+      const organizerPayout = Math.round((event.price - platformFee) * 100) / 100;
+      let attendee;
+      if (existing) {
+        attendee = await storage.updateEventAttendee(existing.id, {
+          status: "going" as any,
+          paidAmount: event.price,
+          platformFee,
+          organizerPayout,
+          paymentStatus: "completed" as any,
+        });
+      } else {
+        const ticketCode = `LNK-${eventId}-${Date.now().toString(36).toUpperCase()}`;
+        attendee = await storage.createEventAttendee({
+          eventId,
+          userId: req.userId!,
+          ticketCode,
+          status: "going",
+          paidAmount: event.price,
+          platformFee,
+          organizerPayout,
+          paymentStatus: "completed",
+        });
+      }
+      await storage.updateEvent(eventId, {
+        ticketsSold: (event.ticketsSold || 0) + 1,
+        totalRevenue: (event.totalRevenue || 0) + event.price,
+      } as any);
+      return res.status(201).json({ attendee, ticketCode: attendee.ticketCode, paidAmount: event.price, platformFee, organizerPayout });
+    } catch (err) {
+      console.error("Purchase error:", err);
+      return res.status(500).json({ message: "Failed to purchase ticket" });
+    }
+  });
+
+  app.get("/api/events/:id/attendees", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const eventId = parseInt(req.params.id);
+      const event = await storage.getEventById(eventId);
+      if (!event) return res.status(404).json({ message: "Event not found" });
+      if (event.creatorUserId !== req.userId) return res.status(403).json({ message: "Not your event" });
+      const attendees = await storage.getEventAttendees(eventId);
+      return res.json({ attendees });
+    } catch (err) {
+      console.error("Attendees error:", err);
+      return res.status(500).json({ message: "Failed to fetch attendees" });
+    }
+  });
+
+  app.post("/api/events/:id/checkin", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const eventId = parseInt(req.params.id);
+      const event = await storage.getEventById(eventId);
+      if (!event) return res.status(404).json({ message: "Event not found" });
+      if (event.creatorUserId !== req.userId) return res.status(403).json({ message: "Not your event" });
+      const { attendeeId } = req.body;
+      const attendees = await storage.getEventAttendees(eventId);
+      const target = attendees.find(a => a.id === attendeeId);
+      if (!target) return res.status(404).json({ message: "Attendee not found for this event" });
+      const updated = await storage.updateEventAttendee(attendeeId, { checkedIn: true, checkedInAt: new Date() } as any);
+      return res.json({ attendee: updated });
+    } catch (err) {
+      console.error("Check-in error:", err);
+      return res.status(500).json({ message: "Failed to check in" });
+    }
+  });
+
+  app.post("/api/events/:id/cancel-rsvp", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const eventId = parseInt(req.params.id);
+      const event = await storage.getEventById(eventId);
+      if (!event) return res.status(404).json({ message: "Event not found" });
+      const attendee = await storage.getEventAttendee(eventId, req.userId!);
+      if (!attendee) return res.status(404).json({ message: "No RSVP found" });
+      let refundEligible = false;
+      if (attendee.paymentStatus === "completed" && event.refundDeadlineHours) {
+        const deadline = new Date(event.date.getTime() - event.refundDeadlineHours * 60 * 60 * 1000);
+        refundEligible = new Date() < deadline;
+      }
+      await storage.updateEventAttendee(attendee.id, {
+        status: "canceled" as any,
+        ...(refundEligible ? { paymentStatus: "refunded" as any, refundRequestedAt: new Date() } : {}),
+      } as any);
+      await storage.updateEvent(eventId, { ticketsSold: Math.max(0, (event.ticketsSold || 1) - 1) } as any);
+      return res.json({ message: "Canceled", refundEligible });
+    } catch (err) {
+      console.error("Cancel RSVP error:", err);
+      return res.status(500).json({ message: "Failed to cancel" });
+    }
+  });
+
+  app.get("/api/events/my-tickets", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const tickets = await storage.getMyTickets(req.userId!);
+      return res.json({ tickets });
+    } catch (err) {
+      console.error("My tickets error:", err);
+      return res.status(500).json({ message: "Failed to fetch tickets" });
     }
   });
 
