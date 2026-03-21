@@ -1,4 +1,4 @@
-import React, { useState, useRef, useCallback } from 'react';
+import React, { useState, useRef, useCallback, useEffect } from 'react';
 import {
   View,
   Text,
@@ -439,10 +439,41 @@ export default function VendorSetupScreen() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
   const [isUploadingVideo, setIsUploadingVideo] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+  const [profileLoaded, setProfileLoaded] = useState(false);
 
   const [countryOpen, setCountryOpen] = useState(false);
   const [languagesOpen, setLanguagesOpen] = useState(false);
   const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
+
+  useEffect(() => {
+    const loadExistingProfile = async () => {
+      try {
+        const res = await apiRequest('GET', '/api/vendor/profile');
+        const data = await res.json();
+        if (data.profile) {
+          const p = data.profile;
+          setIsEditing(true);
+          setBusinessName(p.businessName || '');
+          setSelectedServices(p.services || []);
+          setSelectedLanguages(p.languages || []);
+          setSelectedDialects(p.dialects || []);
+          setCountryOfOrigin(p.countryOfOrigin || null);
+          setCityOfOrigin(p.cityOfOrigin || '');
+          setAddress(p.locationAddress || '');
+          setHideFullAddress(p.hideFullAddress || false);
+          setPhone(p.phone || '');
+          setWhatsapp(p.whatsapp || '');
+          setPhotoUrl(p.photoUrl || null);
+          setVideoUrl(p.videoUrl || null);
+          setProfessionalOrder(p.professionalOrder || '');
+          setLicenseNumber(p.licenseNumber || '');
+        }
+      } catch {}
+      setProfileLoaded(true);
+    };
+    loadExistingProfile();
+  }, []);
 
   const closeAllDropdowns = () => {
     setCountryOpen(false);
@@ -519,7 +550,7 @@ export default function VendorSetupScreen() {
     if (selectedServices.length === 0) { showToast('Select at least one specialty', 'error'); return; }
     setIsSubmitting(true);
     try {
-      await apiRequest('POST', '/api/vendor/profile', {
+      const profileData = {
         businessName: businessName.trim(),
         services: selectedServices,
         languages: selectedLanguages,
@@ -534,10 +565,11 @@ export default function VendorSetupScreen() {
         videoUrl,
         professionalOrder: professionalOrder.trim() || null,
         licenseNumber: licenseNumber.trim() || null,
-      });
+      };
+      await apiRequest(isEditing ? 'PUT' : 'POST', '/api/vendor/profile', profileData);
       if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       await refreshUser();
-      showToast('Profile created!', 'success');
+      showToast(isEditing ? 'Profile updated!' : 'Profile created!', 'success');
       router.replace('/(tabs)');
     } catch { showToast('Failed to save profile', 'error'); }
     finally { setIsSubmitting(false); }
@@ -549,7 +581,7 @@ export default function VendorSetupScreen() {
         <Pressable style={styles.backButton} onPress={() => step > 1 ? goBack() : router.back()}>
           <Feather name="arrow-left" size={24} color="#111827" />
         </Pressable>
-        <Text style={styles.headerTitle}>Set Up Your Business</Text>
+        <Text style={styles.headerTitle}>{isEditing ? 'Update Your Business' : 'Set Up Your Business'}</Text>
         <Pressable onPress={() => router.replace('/(tabs)')}>
           <Text style={styles.skipText}>Skip</Text>
         </Pressable>
