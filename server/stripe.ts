@@ -115,6 +115,52 @@ export async function createPromotionCheckout(vendorId: string, email: string, t
   return session.url!;
 }
 
+export async function createEventTicketCheckout(
+  userId: string,
+  email: string,
+  eventId: number,
+  eventTitle: string,
+  price: number,
+  platformFeePercent: number
+): Promise<string> {
+  const customerId = await getOrCreateStripeCustomer(userId, email);
+  const baseUrl = getBaseUrl();
+  const feeAmount = Math.round(price * platformFeePercent);
+  const unitAmount = Math.round(price * 100);
+
+  const session = await stripe.checkout.sessions.create({
+    customer: customerId,
+    mode: "payment",
+    line_items: [
+      {
+        price_data: {
+          currency: "usd",
+          product_data: {
+            name: `Ticket: ${eventTitle}`,
+            description: `Event ticket for ${eventTitle}`,
+          },
+          unit_amount: unitAmount,
+        },
+        quantity: 1,
+      },
+    ],
+    success_url: `${baseUrl}/events/checkout-success?session_id={CHECKOUT_SESSION_ID}&event_id=${eventId}`,
+    cancel_url: `${baseUrl}/events/${eventId}`,
+    metadata: {
+      userId,
+      eventId: eventId.toString(),
+      type: "event_ticket",
+      platformFeePercent: platformFeePercent.toString(),
+    },
+  });
+
+  return session.url!;
+}
+
+export async function getCheckoutSession(sessionId: string): Promise<Stripe.Checkout.Session> {
+  return stripe.checkout.sessions.retrieve(sessionId);
+}
+
 export async function createCustomerPortalSession(userId: string, email: string): Promise<string> {
   const customerId = await getOrCreateStripeCustomer(userId, email);
   const baseUrl = getBaseUrl();

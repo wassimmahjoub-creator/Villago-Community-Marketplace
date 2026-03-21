@@ -64,7 +64,9 @@ Lynky is a mobile-first community marketplace app that connects diaspora communi
 - GET `/api/events/mine` - Organizer's events list
 - GET `/api/events/my-tickets` - User's tickets/RSVPs
 - POST `/api/events/:id/rsvp` - RSVP for free events
-- POST `/api/events/:id/purchase` - Buy ticket for paid events (8% platform fee)
+- POST `/api/events/:id/purchase` - Buy ticket for paid events (8% platform fee, legacy direct)
+- POST `/api/events/:id/create-checkout` - Create Stripe checkout session for paid event ticket
+- POST `/api/events/:id/confirm-payment` - Confirm Stripe payment, create attendee record, send email
 - GET `/api/events/:id/attendees` - Attendee list (owner only)
 - POST `/api/events/:id/checkin` - Mark attendee checked in (owner only)
 - POST `/api/events/:id/cancel-rsvp` - Cancel attendance/request refund
@@ -91,6 +93,8 @@ Lynky is a mobile-first community marketplace app that connects diaspora communi
 - `/events/[id]` - Event detail (RSVP/Buy Ticket)
 - `/events/mine` - Organizer's events list
 - `/events/manage/[id]` - Event management (overview/attendees/edit)
+- `/events/tickets` - My Tickets (attendee's purchased/RSVP'd tickets)
+- `/events/checkout-success` - Payment confirmation with ticket code display
 
 ### Key Files
 - `shared/schema.ts` - Drizzle ORM schema definitions
@@ -99,7 +103,8 @@ Lynky is a mobile-first community marketplace app that connects diaspora communi
 - `server/auth.ts` - JWT + bcrypt helpers, auth middleware
 - `server/upload.ts` - Multer config for file uploads
 - `server/routes.ts` - All API routes
-- `server/stripe.ts` - Stripe integration (checkout, webhooks, portal, promotions)
+- `server/stripe.ts` - Stripe integration (checkout, webhooks, portal, promotions, event ticket checkout)
+- `server/email.ts` - Email notifications (ticket confirmations via SendGrid or console logging)
 - `server/ai-chat.ts` - OpenAI GPT-4o chat with function calling for vendor search
 - `lib/store.ts` - AppProvider context (auth state, user data, saved vendors)
 - `lib/query-client.ts` - API client (apiRequest, apiUpload, getAuthToken)
@@ -121,7 +126,7 @@ Lynky is a mobile-first community marketplace app that connects diaspora communi
 - User type selection (seeker/vendor)
 - Vendor setup: 3-step multi-step form (Cultural Identity → Business Details → Profession) with progress bar, country of origin selector, dialect input with autocomplete, accordion-based profession categories with sub-specialties, address privacy toggle, photo/video upload
 - Home discovery with animated hero, category grid, featured vendors
-- **Community Events**: Full event management — browse, RSVP (free), buy tickets (paid with 8% platform fee), ticket codes, attendee tracking
+- **Community Events**: Full event management — browse, RSVP (free with email confirmation), buy tickets (paid via Stripe checkout with 8% platform fee), ticket codes, attendee tracking, My Tickets screen
 - **Event Detail** (`/events/[id]`): Date/time/location, attendee count, spots remaining, RSVP or Buy Ticket button, ticket code after registration, cancel with refund eligibility
 - **Host Event** (`/events/create`): Enhanced form with start/end date-time, venue + full address, 9 category chips, tags, community selector, Free/Paid toggle with fee breakdown, refund policy, max capacity, contact info
 - **My Events** (`/events/mine`): Organizer dashboard listing upcoming/past events with attendee counts, revenue earned

@@ -89,7 +89,7 @@ function UpgradeModal({ visible, onClose }: { visible: boolean; onClose: () => v
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
-  const { currentUser } = useApp();
+  const { currentUser, isAuthenticated } = useApp();
   const [wordIndex, setWordIndex] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -242,6 +242,11 @@ export default function HomeScreen() {
         <View style={styles.sectionHeader}>
           <Text style={[styles.sectionTitle, { color: theme.text }]}>Community Events</Text>
           <View style={styles.eventActions}>
+            {isAuthenticated && (
+              <Pressable onPress={() => router.push('/events/tickets')} style={styles.myEventsLink}>
+                <Text style={[styles.seeAll, { marginRight: 8 }]}>My Tickets</Text>
+              </Pressable>
+            )}
             {hasPaidSub && (
               <Pressable onPress={() => router.push('/events/mine')} style={styles.myEventsLink}>
                 <Text style={[styles.seeAll, { marginRight: 8 }]}>My Events</Text>

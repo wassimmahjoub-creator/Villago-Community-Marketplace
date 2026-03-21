@@ -98,7 +98,7 @@ export default function EventDetailScreen() {
     try {
       const token = await getAuthToken();
       const base = getApiUrl();
-      const url = new URL(`/api/events/${id}/purchase`, base);
+      const url = new URL(`/api/events/${id}/create-checkout`, base);
       const res = await fetch(url.toString(), {
         method: 'POST',
         headers: {
@@ -107,16 +107,19 @@ export default function EventDetailScreen() {
         },
       });
       if (res.ok) {
-        const purchaseData = await res.json();
-        if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        if (purchaseData.attendee) {
-          setMyAttendee(purchaseData.attendee);
-          setAttendeeCount(prev => prev + 1);
+        const { checkoutUrl } = await res.json();
+        if (checkoutUrl) {
+          if (Platform.OS === 'web') {
+            window.location.href = checkoutUrl;
+          } else {
+            const { openBrowserAsync } = await import('expo-web-browser');
+            await openBrowserAsync(checkoutUrl);
+            await fetchEvent();
+          }
         }
-        await fetchEvent();
       } else {
         const json = await res.json();
-        Alert.alert('Purchase Failed', json.message || 'Could not purchase ticket.');
+        Alert.alert('Purchase Failed', json.message || 'Could not start checkout.');
       }
     } catch (e) {
       console.error('Purchase error:', e);

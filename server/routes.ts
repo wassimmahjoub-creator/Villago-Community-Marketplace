@@ -6,8 +6,9 @@ import { storage, seedCommunities } from "./storage";
 import { hashPassword, verifyPassword, generateToken, verifyToken, authMiddleware, type AuthRequest } from "./auth";
 import { upload, audioUpload } from "./upload";
 import { insertUserSchema, loginSchema } from "@shared/schema";
-import { createCheckoutSession, createPromotionCheckout, createCustomerPortalSession, constructWebhookEvent, handleWebhookEvent, TIER_PRICES, PROMOTION_PRICES } from "./stripe";
+import { createCheckoutSession, createPromotionCheckout, createCustomerPortalSession, constructWebhookEvent, handleWebhookEvent, createEventTicketCheckout, getCheckoutSession, TIER_PRICES, PROMOTION_PRICES } from "./stripe";
 import { streamAIChat } from "./ai-chat";
+import { sendTicketConfirmationEmail } from "./email";
 import { db } from "./db";
 import { conversations, messages } from "@shared/schema";
 import { eq, desc } from "drizzle-orm";
@@ -476,6 +477,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (newStatus === "going") {
         await storage.updateEvent(eventId, { ticketsSold: (event.ticketsSold || 0) + 1 } as any);
       }
+      const user = await storage.getUser(req.userId!);
+      if (user && newStatus === "going") {
+        sendTicketConfirmationEmail({
+          to: user.email,
+          userName: user.name,
+          eventTitle: event.title,
+          eventDate: event.date,
+          eventLocation: event.location,
+          ticketCode: attendee.ticketCode,
+          paidAmount: 0,
+          platformFee: 0,
+          isRsvp: true,
+        }).catch(err => console.error("Email error:", err));
+      }
       return res.status(201).json({ attendee, status: newStatus });
     } catch (err) {
       console.error("RSVP error:", err);
@@ -529,6 +544,116 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (err) {
       console.error("Purchase error:", err);
       return res.status(500).json({ message: "Failed to purchase ticket" });
+    }
+  });
+
+  app.post("/api/events/:id/create-checkout", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const eventId = parseInt(req.params.id);
+      const event = await storage.getEventById(eventId);
+      if (!event) return res.status(404).json({ message: "Event not found" });
+      if (!event.price || event.price <= 0) return res.status(400).json({ message: "This is a free event" });
+      if (event.status === "canceled") return res.status(400).json({ message: "Event is canceled" });
+      const existing = await storage.getEventAttendee(eventId, req.userId!);
+      if (existing && existing.status === "going") return res.status(400).json({ message: "Already have a ticket" });
+      const checkCount = await storage.getAttendeeCount(eventId);
+      if (event.maxCapacity && checkCount >= event.maxCapacity) {
+        return res.status(400).json({ message: "Event is full" });
+      }
+      const user = await storage.getUser(req.userId!);
+      if (!user) return res.status(401).json({ message: "User not found" });
+      const feePercent = event.platformFeePercent || 8;
+      const checkoutUrl = await createEventTicketCheckout(
+        req.userId!,
+        user.email,
+        eventId,
+        event.title,
+        event.price,
+        feePercent
+      );
+      return res.json({ checkoutUrl });
+    } catch (err) {
+      console.error("Create checkout error:", err);
+      return res.status(500).json({ message: "Failed to create checkout session" });
+    }
+  });
+
+  app.post("/api/events/:id/confirm-payment", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const eventId = parseInt(req.params.id);
+      const { sessionId } = req.body;
+      const event = await storage.getEventById(eventId);
+      if (!event) return res.status(404).json({ message: "Event not found" });
+
+      let paymentVerified = false;
+      if (sessionId) {
+        try {
+          const session = await getCheckoutSession(sessionId);
+          paymentVerified = session.payment_status === "paid" &&
+            session.metadata?.eventId === eventId.toString() &&
+            session.metadata?.userId === req.userId;
+        } catch {
+          paymentVerified = false;
+        }
+      }
+
+      if (!paymentVerified) {
+        return res.status(400).json({ message: "Payment not verified" });
+      }
+
+      const feePercent = event.platformFeePercent || 8;
+      const platformFee = Math.round((event.price || 0) * feePercent) / 100;
+      const organizerPayout = Math.round(((event.price || 0) - platformFee) * 100) / 100;
+
+      const existing = await storage.getEventAttendee(eventId, req.userId!);
+      let attendee;
+      if (existing) {
+        attendee = await storage.updateEventAttendee(existing.id, {
+          status: "going" as any,
+          paidAmount: event.price || 0,
+          platformFee,
+          organizerPayout,
+          paymentStatus: "completed" as any,
+          paymentIntentId: sessionId,
+        });
+      } else {
+        const ticketCode = `LNK-${eventId}-${Date.now().toString(36).toUpperCase()}`;
+        attendee = await storage.createEventAttendee({
+          eventId,
+          userId: req.userId!,
+          ticketCode,
+          status: "going",
+          paidAmount: event.price || 0,
+          platformFee,
+          organizerPayout,
+          paymentStatus: "completed",
+          paymentIntentId: sessionId,
+        });
+      }
+      await storage.updateEvent(eventId, {
+        ticketsSold: (event.ticketsSold || 0) + 1,
+        totalRevenue: (event.totalRevenue || 0) + (event.price || 0),
+      } as any);
+
+      const user = await storage.getUser(req.userId!);
+      if (user) {
+        sendTicketConfirmationEmail({
+          to: user.email,
+          userName: user.name,
+          eventTitle: event.title,
+          eventDate: event.date,
+          eventLocation: event.location,
+          ticketCode: attendee.ticketCode,
+          paidAmount: event.price || 0,
+          platformFee,
+          isRsvp: false,
+        }).catch(err => console.error("Email error:", err));
+      }
+
+      return res.json({ attendee, event: { title: event.title, date: event.date, location: event.location } });
+    } catch (err) {
+      console.error("Confirm payment error:", err);
+      return res.status(500).json({ message: "Failed to confirm payment" });
     }
   });
 
