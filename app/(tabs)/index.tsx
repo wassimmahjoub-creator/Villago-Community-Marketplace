@@ -24,7 +24,6 @@ import { VendorCard } from '@/components/VendorCard';
 import { VendorCardSkeleton, CompactCardSkeleton } from '@/components/Skeleton';
 import { AnimatedListItem } from '@/components/AnimatedList';
 import Colors from '@/constants/colors';
-import { apiRequest } from '@/lib/query-client';
 
 interface CommunityEvent {
   id: number;
@@ -74,7 +73,6 @@ export default function HomeScreen() {
 
   const { data: eventsData } = useQuery<{ events: CommunityEvent[] }>({
     queryKey: ['/api/events'],
-    queryFn: () => apiRequest('GET', '/api/events'),
   });
   const upcomingEvents = eventsData?.events || [];
 
