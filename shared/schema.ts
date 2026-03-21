@@ -13,6 +13,8 @@ export const users = pgTable("users", {
   type: text("type").$type<"seeker" | "vendor">().default("seeker"),
   avatarUrl: text("avatar_url"),
   isOnboarded: boolean("is_onboarded").default(false),
+  referralCode: text("referral_code").unique(),
+  referredBy: varchar("referred_by"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -49,6 +51,8 @@ export const vendorProfiles = pgTable("vendor_profiles", {
   photoUrl: text("photo_url"),
   videoUrl: text("video_url"),
   isActive: boolean("is_active").default(false),
+  isVerified: boolean("is_verified").default(false),
+  licenseType: text("license_type"),
   subscriptionTier: text("subscription_tier").$type<"basic" | "pro" | "premium">().default("basic"),
   newcomerFriendly: boolean("newcomer_friendly").default(false),
   rating: real("rating").default(0),
@@ -67,6 +71,48 @@ export const communityConfirmations = pgTable("community_confirmations", {
 }, (table) => [
   unique().on(table.vendorId, table.communityId, table.confirmedByUserId),
 ]);
+
+export const events = pgTable("events", {
+  id: serial("id").primaryKey(),
+  title: text("title").notNull(),
+  description: text("description"),
+  communityId: varchar("community_id").references(() => communities.id),
+  date: timestamp("date").notNull(),
+  location: text("location"),
+  imageUrl: text("image_url"),
+  organizerName: text("organizer_name"),
+  price: real("price").default(0),
+  category: text("category"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const directConversations = pgTable("direct_conversations", {
+  id: serial("id").primaryKey(),
+  seekerId: varchar("seeker_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  vendorId: varchar("vendor_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  lastMessageAt: timestamp("last_message_at").defaultNow(),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  unique().on(table.seekerId, table.vendorId),
+]);
+
+export const directMessages = pgTable("direct_messages", {
+  id: serial("id").primaryKey(),
+  conversationId: integer("conversation_id").notNull().references(() => directConversations.id, { onDelete: "cascade" }),
+  senderId: varchar("sender_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  content: text("content").notNull(),
+  isRead: boolean("is_read").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const referrals = pgTable("referrals", {
+  id: serial("id").primaryKey(),
+  referrerId: varchar("referrer_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  referredUserId: varchar("referred_user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  status: text("status").$type<"pending" | "completed">().default("pending"),
+  reward: real("reward").default(10),
+  createdAt: timestamp("created_at").defaultNow(),
+});
 
 export const subscriptions = pgTable("subscriptions", {
   id: serial("id").primaryKey(),
@@ -133,6 +179,7 @@ export const insertUserSchema = z.object({
   email: z.string().email(),
   name: z.string().min(1),
   password: z.string().min(6),
+  referralCode: z.string().optional(),
 });
 
 export const loginSchema = z.object({
@@ -151,6 +198,10 @@ export type Community = typeof communities.$inferSelect;
 export type UserCommunity = typeof userCommunities.$inferSelect;
 export type VendorProfile = typeof vendorProfiles.$inferSelect;
 export type CommunityConfirmation = typeof communityConfirmations.$inferSelect;
+export type Event = typeof events.$inferSelect;
+export type DirectConversation = typeof directConversations.$inferSelect;
+export type DirectMessage = typeof directMessages.$inferSelect;
+export type Referral = typeof referrals.$inferSelect;
 export type Subscription = typeof subscriptions.$inferSelect;
 export type PromotionCampaign = typeof promotionCampaigns.$inferSelect;
 export type Invoice = typeof invoices.$inferSelect;

@@ -68,7 +68,9 @@ Lynky is a mobile-first community marketplace app that connects diaspora communi
 - `/onboarding` - 2-step: community selection + user type
 - `/vendor/setup` - Vendor business profile form
 - `/(tabs)/` - Main tab navigation (Explore, Search, Saved, Messages, Profile)
-- `/vendor/[id]` - Vendor profile detail
+- `/(tabs)/messages` - DM conversations list (unread badges, polling)
+- `/dm/[id]` - DM chat thread (real-time polling every 3s)
+- `/vendor/[id]` - Vendor profile detail with Message button
 - `/vendor/dashboard` - Vendor dashboard (analytics, subscriptions, boosts)
 - `/vendor/pricing` - Subscription plans & pricing (Basic/Pro/Premium, monthly/yearly toggle)
 - `/booking` - Appointment booking
@@ -104,9 +106,14 @@ Lynky is a mobile-first community marketplace app that connects diaspora communi
 - User type selection (seeker/vendor)
 - Vendor setup: 3-step multi-step form (Cultural Identity → Business Details → Profession) with progress bar, country of origin selector, dialect input with autocomplete, accordion-based profession categories with sub-specialties, address privacy toggle, photo/video upload
 - Home discovery with animated hero, category grid, featured vendors
+- **Community Events feed**: Horizontal scrollable event cards on home screen (date badge, location, price/free badge) from /api/events
 - Search with API-backed filtering, infinite scroll, community/service dropdowns, sort options, has-video & newcomer-friendly toggles, responsive multi-column layout
+- **Swipe discovery mode**: Toggle between list view and swipe/Tinder-style discovery cards on search screen. Cards support PanResponder drag with SAVE/SKIP indicators, action buttons (skip, view, save)
+- **Verified professional badges**: check-decagram icon (secondary blue) on vendor search cards and swipe cards for isVerified=true vendors
+- **Language/dialect display**: Globe icon + language tags on search cards, dialect shown inline (e.g. "Yoruba · Lagos dialect")
 - Community confirmations: users confirm vendors serve their community (confirmation counts displayed on cards)
-- Vendor profiles with real API data, community confirmation voting, WhatsApp contact
+- **In-app Direct Messaging**: DM conversations list (Messages tab) + real-time thread view with 3s polling. Create conversations from vendor search cards (Message button) or vendor profile (Message button)
+- Vendor profiles with real API data, community confirmation voting, WhatsApp contact, functional Message button
 - Subscription tiers (basic/pro/premium) affecting search ranking
 - Vendor Dashboard with ROI, visibility score, quick wins, analytics charts, community traffic
 - Stripe integration: subscription checkout (Pro $49/mo, Premium $99/mo), promotion boosts, billing portal, webhook handler
@@ -115,7 +122,7 @@ Lynky is a mobile-first community marketplace app that connects diaspora communi
 - Appointment booking with date/time selection
 - AI chat assistant powered by GPT-4o with real vendor search via function calling, streaming responses, conversation persistence, thumbs up/down feedback, and voice input (mic → Whisper transcription)
 - Saved favorites with toast feedback
-- Referral rewards system
+- **Referral tracking**: Referral code display, copy/share, stats (joined/earned/pending), referral history list
 - Profile page with real user data, communities, logout
 - Dark mode support
 - 5-tab navigation (classic Tabs, safe across all platforms)

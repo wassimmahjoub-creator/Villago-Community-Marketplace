@@ -3,11 +3,13 @@ import { View, Text, StyleSheet, Pressable, Platform, Linking } from 'react-nati
 import { Image } from 'expo-image';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
+import { router } from 'expo-router';
 import Colors from '@/constants/colors';
 import { VendorProfile } from '@/lib/data';
 import { useApp } from '@/lib/store';
 import { useTheme } from '@/lib/theme';
 import { useToast } from '@/components/Toast';
+import { apiRequest } from '@/lib/query-client';
 
 interface VendorCardProps {
   vendor: VendorProfile;
@@ -292,6 +294,7 @@ interface SearchVendor {
   businessName: string | null;
   services: string[] | null;
   languages: string[] | null;
+  dialects: string[] | null;
   locationAddress: string | null;
   phone: string | null;
   whatsapp: string | null;
@@ -299,6 +302,7 @@ interface SearchVendor {
   videoUrl: string | null;
   subscriptionTier: string | null;
   newcomerFriendly: boolean | null;
+  isVerified: boolean | null;
   rating: number | null;
   reviewCount: number | null;
   userName: string;
@@ -315,7 +319,7 @@ interface VendorSearchCardProps {
 }
 
 export function VendorSearchCard({ vendor, onPress, showDistance }: VendorSearchCardProps) {
-  const { toggleSavedVendor, isVendorSaved } = useApp();
+  const { toggleSavedVendor, isVendorSaved, currentUser } = useApp();
   const theme = useTheme();
   const { showToast } = useToast();
   const saved = isVendorSaved(vendor.userId);
@@ -343,6 +347,16 @@ export function VendorSearchCard({ vendor, onPress, showDistance }: VendorSearch
     }
   };
 
+  const handleMessage = async () => {
+    if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    try {
+      const res = await apiRequest('POST', '/api/dm/conversations', { vendorId: vendor.userId });
+      router.push({ pathname: '/dm/[id]', params: { id: res.conversation.id } });
+    } catch {
+      showToast('Could not open conversation', 'error');
+    }
+  };
+
   return (
     <Pressable
       style={({ pressed }) => [
@@ -354,19 +368,26 @@ export function VendorSearchCard({ vendor, onPress, showDistance }: VendorSearch
       testID={`vendor-card-${vendor.userId}`}
     >
       <View style={searchStyles.cardTop}>
-        <Image
-          source={{ uri: vendor.photoUrl || vendor.userAvatar || 'https://ui-avatars.com/api/?name=' + encodeURIComponent(vendor.userName) }}
-          style={searchStyles.avatar}
-        />
-        {!!vendor.videoUrl && (
-          <View style={searchStyles.videoIndicator}>
-            <Feather name="video" size={10} color="#FFF" />
-          </View>
-        )}
+        <View>
+          <Image
+            source={{ uri: vendor.photoUrl || vendor.userAvatar || 'https://ui-avatars.com/api/?name=' + encodeURIComponent(vendor.userName) }}
+            style={searchStyles.avatar}
+          />
+          {!!vendor.videoUrl && (
+            <View style={searchStyles.videoIndicator}>
+              <Feather name="video" size={10} color="#FFF" />
+            </View>
+          )}
+        </View>
         <View style={searchStyles.cardInfo}>
-          <Text style={[searchStyles.businessName, { color: theme.text }]} numberOfLines={1}>
-            {vendor.businessName || vendor.userName}
-          </Text>
+          <View style={searchStyles.nameRow}>
+            <Text style={[searchStyles.businessName, { color: theme.text }]} numberOfLines={1}>
+              {vendor.businessName || vendor.userName}
+            </Text>
+            {vendor.isVerified && (
+              <MaterialCommunityIcons name="check-decagram" size={16} color={Colors.secondary} />
+            )}
+          </View>
           <Text style={[searchStyles.serviceType, { color: theme.textSecondary }]} numberOfLines={1}>
             {vendor.services?.join(', ') || 'Professional'}
           </Text>
@@ -426,23 +447,30 @@ export function VendorSearchCard({ vendor, onPress, showDistance }: VendorSearch
           )}
           {vendor.languages && vendor.languages.length > 0 && (
             <View style={searchStyles.languagesRow}>
-              {vendor.languages.slice(0, 2).map(lang => (
+              <Feather name="globe" size={11} color={Colors.primary} />
+              {vendor.languages.slice(0, 2).map((lang, idx) => (
                 <View key={lang} style={[searchStyles.langTag, { backgroundColor: Colors.primary + '12' }]}>
-                  <Text style={[searchStyles.langTagText, { color: Colors.primary }]}>{lang}</Text>
+                  <Text style={[searchStyles.langTagText, { color: Colors.primary }]}>
+                    {lang}{idx === 0 && vendor.dialects && vendor.dialects.length > 0 ? ` · ${vendor.dialects[0]}` : ''}
+                  </Text>
                 </View>
               ))}
             </View>
           )}
         </View>
-        {(vendor.whatsapp || vendor.phone) && (
-          <Pressable
-            style={searchStyles.contactBtn}
-            onPress={handleContact}
-          >
-            <Feather name={vendor.whatsapp ? 'message-circle' : 'phone'} size={14} color="#FFF" />
-            <Text style={searchStyles.contactBtnText}>Contact</Text>
-          </Pressable>
-        )}
+        <View style={searchStyles.actionBtns}>
+          {currentUser && currentUser.userType === 'seeker' && (
+            <Pressable style={[searchStyles.msgBtn, { borderColor: theme.border }]} onPress={handleMessage}>
+              <Feather name="message-circle" size={14} color={Colors.primary} />
+            </Pressable>
+          )}
+          {(vendor.whatsapp || vendor.phone) && (
+            <Pressable style={searchStyles.contactBtn} onPress={handleContact}>
+              <Feather name={vendor.whatsapp ? 'message-circle' : 'phone'} size={14} color="#FFF" />
+              <Text style={searchStyles.contactBtnText}>Contact</Text>
+            </Pressable>
+          )}
+        </View>
       </View>
     </Pressable>
   );
@@ -539,6 +567,12 @@ const searchStyles = StyleSheet.create({
     fontSize: 11,
     fontFamily: 'Inter_500Medium',
   },
+  nameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    flex: 1,
+  },
   cardBottom: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -547,6 +581,19 @@ const searchStyles = StyleSheet.create({
   metaInfo: {
     flex: 1,
     gap: 4,
+  },
+  actionBtns: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  msgBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   distanceRow: {
     flexDirection: 'row',

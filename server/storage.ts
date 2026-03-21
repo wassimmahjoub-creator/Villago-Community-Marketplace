@@ -1,4 +1,4 @@
-import { eq, and, sql, ilike, or, count, inArray, desc, asc, gte } from "drizzle-orm";
+import { eq, and, sql, ilike, or, count, inArray, desc, asc, gte, lt } from "drizzle-orm";
 import { db } from "./db";
 import {
   users,
@@ -6,6 +6,10 @@ import {
   userCommunities,
   vendorProfiles,
   communityConfirmations,
+  events,
+  directConversations,
+  directMessages,
+  referrals,
   subscriptions,
   promotionCampaigns,
   invoices,
@@ -14,6 +18,10 @@ import {
   type Community,
   type VendorProfile,
   type CommunityConfirmation,
+  type Event,
+  type DirectConversation,
+  type DirectMessage,
+  type Referral,
   type Subscription,
   type PromotionCampaign,
   type Invoice,
@@ -277,6 +285,7 @@ export class DatabaseStorage implements IStorage {
         videoUrl: vendorProfiles.videoUrl,
         subscriptionTier: vendorProfiles.subscriptionTier,
         newcomerFriendly: vendorProfiles.newcomerFriendly,
+        isVerified: vendorProfiles.isVerified,
         rating: vendorProfiles.rating,
         reviewCount: vendorProfiles.reviewCount,
         userName: users.name,
@@ -614,6 +623,99 @@ export class DatabaseStorage implements IStorage {
       rating: profile?.rating || 0,
       reviewCount: profile?.reviewCount || 0,
     };
+  }
+  // Events
+  async getUpcomingEvents(limit = 10): Promise<Event[]> {
+    const now = new Date();
+    return db.select().from(events)
+      .where(gte(events.date, now))
+      .orderBy(asc(events.date))
+      .limit(limit);
+  }
+
+  // Direct Messaging
+  async getOrCreateDirectConversation(seekerId: string, vendorId: string): Promise<DirectConversation> {
+    const [existing] = await db.select().from(directConversations)
+      .where(and(eq(directConversations.seekerId, seekerId), eq(directConversations.vendorId, vendorId)));
+    if (existing) return existing;
+    const [created] = await db.insert(directConversations).values({ seekerId, vendorId }).returning();
+    return created;
+  }
+
+  async getDirectConversations(userId: string): Promise<Array<DirectConversation & {
+    otherUserName: string; otherUserAvatar: string | null; lastMessage: string | null; unreadCount: number;
+  }>> {
+    const rows = await db.select().from(directConversations)
+      .where(or(eq(directConversations.seekerId, userId), eq(directConversations.vendorId, userId)))
+      .orderBy(desc(directConversations.lastMessageAt));
+
+    const result = [];
+    for (const conv of rows) {
+      const otherUserId = conv.seekerId === userId ? conv.vendorId : conv.seekerId;
+      const [otherUser] = await db.select().from(users).where(eq(users.id, otherUserId));
+      const [lastMsg] = await db.select().from(directMessages)
+        .where(eq(directMessages.conversationId, conv.id))
+        .orderBy(desc(directMessages.createdAt)).limit(1);
+      const [unreadResult] = await db.select({ count: sql<number>`count(*)` }).from(directMessages)
+        .where(and(eq(directMessages.conversationId, conv.id), eq(directMessages.isRead, false),
+          sql`${directMessages.senderId} != ${userId}`));
+      result.push({
+        ...conv,
+        otherUserName: otherUser?.name || 'Unknown',
+        otherUserAvatar: otherUser?.avatarUrl || null,
+        lastMessage: lastMsg?.content || null,
+        unreadCount: Number(unreadResult?.count || 0),
+      });
+    }
+    return result;
+  }
+
+  async getDirectMessages(conversationId: number): Promise<DirectMessage[]> {
+    return db.select().from(directMessages)
+      .where(eq(directMessages.conversationId, conversationId))
+      .orderBy(asc(directMessages.createdAt));
+  }
+
+  async createDirectMessage(conversationId: number, senderId: string, content: string): Promise<DirectMessage> {
+    const [msg] = await db.insert(directMessages).values({ conversationId, senderId, content }).returning();
+    await db.update(directConversations).set({ lastMessageAt: new Date() })
+      .where(eq(directConversations.id, conversationId));
+    return msg;
+  }
+
+  async markMessagesRead(conversationId: number, userId: string): Promise<void> {
+    await db.update(directMessages)
+      .set({ isRead: true })
+      .where(and(eq(directMessages.conversationId, conversationId),
+        sql`${directMessages.senderId} != ${userId}`, eq(directMessages.isRead, false)));
+  }
+
+  // Referrals
+  async getUserReferralCode(userId: string): Promise<string> {
+    const [user] = await db.select({ referralCode: users.referralCode }).from(users).where(eq(users.id, userId));
+    if (user?.referralCode) return user.referralCode;
+    const code = 'LNK' + userId.slice(0, 6).toUpperCase();
+    await db.update(users).set({ referralCode: code }).where(eq(users.id, userId));
+    return code;
+  }
+
+  async getUserReferrals(userId: string): Promise<Array<Referral & { referredName: string }>> {
+    const rows = await db.select().from(referrals).where(eq(referrals.referrerId, userId))
+      .orderBy(desc(referrals.createdAt));
+    const result = [];
+    for (const r of rows) {
+      const [ref] = await db.select().from(users).where(eq(users.id, r.referredUserId));
+      result.push({ ...r, referredName: ref?.name || 'Unknown' });
+    }
+    return result;
+  }
+
+  async createReferralFromCode(code: string, newUserId: string): Promise<void> {
+    const [referrer] = await db.select().from(users).where(eq(users.referralCode, code));
+    if (!referrer || referrer.id === newUserId) return;
+    await db.insert(referrals).values({ referrerId: referrer.id, referredUserId: newUserId, status: 'completed', reward: 10 })
+      .onConflictDoNothing();
+    await db.update(users).set({ referredBy: referrer.id } as any).where(eq(users.id, newUserId));
   }
 }
 

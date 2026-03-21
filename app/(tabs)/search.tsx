@@ -13,7 +13,9 @@ import {
   ActivityIndicator,
   RefreshControl,
   Animated as RNAnimated,
+  PanResponder,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { Audio } from 'expo-av';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -71,6 +73,7 @@ interface SearchVendor {
   businessName: string | null;
   services: string[] | null;
   languages: string[] | null;
+  dialects: string[] | null;
   locationAddress: string | null;
   locationLat: number | null;
   locationLng: number | null;
@@ -80,6 +83,7 @@ interface SearchVendor {
   videoUrl: string | null;
   subscriptionTier: string | null;
   newcomerFriendly: boolean | null;
+  isVerified: boolean | null;
   rating: number | null;
   reviewCount: number | null;
   userName: string;
@@ -116,6 +120,35 @@ export default function SearchScreen() {
   const webMediaRecorderRef = useRef<MediaRecorder | null>(null);
   const webChunksRef = useRef<Blob[]>([]);
   const pulseAnim = useRef(new RNAnimated.Value(1)).current;
+
+  // Swipe mode
+  const [viewMode, setViewMode] = useState<'list' | 'swipe'>('list');
+  const [swipeIndex, setSwipeIndex] = useState(0);
+  const swipeX = useRef(new RNAnimated.Value(0)).current;
+  const swipeY = useRef(new RNAnimated.Value(0)).current;
+
+  const swipePanResponder = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_e, g) => Math.abs(g.dx) > 10,
+      onPanResponderMove: (_e, g) => {
+        swipeX.setValue(g.dx);
+        swipeY.setValue(g.dy * 0.15);
+      },
+      onPanResponderRelease: (_e, g) => {
+        if (Math.abs(g.dx) > 100) {
+          const dir = g.dx > 0 ? 1 : -1;
+          RNAnimated.timing(swipeX, { toValue: dir * 400, duration: 200, useNativeDriver: true }).start(() => {
+            swipeX.setValue(0);
+            swipeY.setValue(0);
+            setSwipeIndex(prev => prev + 1);
+          });
+        } else {
+          RNAnimated.spring(swipeX, { toValue: 0, useNativeDriver: true }).start();
+          RNAnimated.spring(swipeY, { toValue: 0, useNativeDriver: true }).start();
+        }
+      },
+    })
+  ).current;
 
   const webTopInset = Platform.OS === 'web' ? 67 : 0;
   const numColumns = Platform.OS === 'web' && width >= 900 ? 3 : Platform.OS === 'web' && width >= 600 ? 2 : 1;
@@ -492,18 +525,126 @@ export default function SearchScreen() {
         <Text style={[styles.resultsCount, { color: theme.textSecondary }]}>
           {isLoading ? 'Searching...' : `${totalResults} result${totalResults !== 1 ? 's' : ''}`}
         </Text>
-        <Pressable style={styles.sortButton} onPress={() => setShowSortModal(true)}>
-          <Feather name="sliders" size={16} color={theme.textSecondary} />
-          <Text style={[styles.sortText, { color: theme.textSecondary }]}>
-            {SORT_OPTIONS.find(s => s.key === sortBy)?.label || 'Sort'}
-          </Text>
-        </Pressable>
+        <View style={styles.resultsActions}>
+          <Pressable
+            style={[styles.viewToggleBtn, viewMode === 'list' && { backgroundColor: Colors.primary + '18' }]}
+            onPress={() => { setViewMode('list'); setSwipeIndex(0); }}
+          >
+            <Feather name="list" size={16} color={viewMode === 'list' ? Colors.primary : theme.textSecondary} />
+          </Pressable>
+          <Pressable
+            style={[styles.viewToggleBtn, viewMode === 'swipe' && { backgroundColor: Colors.primary + '18' }]}
+            onPress={() => { setViewMode('swipe'); setSwipeIndex(0); }}
+          >
+            <Feather name="layers" size={16} color={viewMode === 'swipe' ? Colors.primary : theme.textSecondary} />
+          </Pressable>
+          <Pressable style={styles.sortButton} onPress={() => setShowSortModal(true)}>
+            <Feather name="sliders" size={16} color={theme.textSecondary} />
+            <Text style={[styles.sortText, { color: theme.textSecondary }]}>
+              {SORT_OPTIONS.find(s => s.key === sortBy)?.label || 'Sort'}
+            </Text>
+          </Pressable>
+        </View>
       </View>
 
       {isLoading ? (
         <View style={styles.loadingState}>
           <ActivityIndicator size="large" color={Colors.primary} />
         </View>
+      ) : vendors.length > 0 && viewMode === 'swipe' ? (
+        (() => {
+          const currentVendor = vendors[swipeIndex % vendors.length];
+          const rotate = swipeX.interpolate({ inputRange: [-300, 0, 300], outputRange: ['-18deg', '0deg', '18deg'] });
+          const likeOpacity = swipeX.interpolate({ inputRange: [0, 80], outputRange: [0, 1], extrapolate: 'clamp' });
+          const passOpacity = swipeX.interpolate({ inputRange: [-80, 0], outputRange: [1, 0], extrapolate: 'clamp' });
+          return (
+            <View style={styles.swipeContainer}>
+              <Text style={[styles.swipeHint, { color: theme.textTertiary }]}>
+                {swipeIndex + 1} / {vendors.length} — Swipe to discover
+              </Text>
+              <RNAnimated.View
+                style={[styles.swipeCard, { backgroundColor: theme.surface, borderColor: theme.border, transform: [{ translateX: swipeX }, { translateY: swipeY }, { rotate }] }]}
+                {...swipePanResponder.panHandlers}
+              >
+                <RNAnimated.View style={[styles.swipeLabel, styles.swipeLabelLike, { opacity: likeOpacity }]}>
+                  <Text style={styles.swipeLabelText}>SAVE</Text>
+                </RNAnimated.View>
+                <RNAnimated.View style={[styles.swipeLabel, styles.swipeLabelPass, { opacity: passOpacity }]}>
+                  <Text style={styles.swipeLabelText}>SKIP</Text>
+                </RNAnimated.View>
+                {currentVendor.photoUrl ? (
+                  <Image source={{ uri: currentVendor.photoUrl }} style={styles.swipeCardImage} contentFit="cover" />
+                ) : (
+                  <View style={[styles.swipeCardImagePlaceholder, { backgroundColor: Colors.primary + '15' }]}>
+                    <Feather name="user" size={48} color={Colors.primary} />
+                  </View>
+                )}
+                <View style={styles.swipeCardBody}>
+                  <View style={styles.swipeCardNameRow}>
+                    <Text style={[styles.swipeCardName, { color: theme.text }]} numberOfLines={1}>
+                      {currentVendor.businessName || currentVendor.userName}
+                    </Text>
+                    {currentVendor.isVerified && (
+                      <View style={[styles.verifiedBadge, { backgroundColor: Colors.secondary + '18' }]}>
+                        <Feather name="check-circle" size={12} color={Colors.secondary} />
+                        <Text style={[styles.verifiedText, { color: Colors.secondary }]}>Verified</Text>
+                      </View>
+                    )}
+                  </View>
+                  {currentVendor.services && currentVendor.services.length > 0 && (
+                    <Text style={[styles.swipeCardServices, { color: theme.textSecondary }]} numberOfLines={1}>
+                      {currentVendor.services.slice(0, 3).join(' · ')}
+                    </Text>
+                  )}
+                  {currentVendor.languages && currentVendor.languages.length > 0 && (
+                    <View style={styles.swipeCardLangs}>
+                      <Feather name="globe" size={12} color={Colors.primary} />
+                      <Text style={[styles.swipeCardLangText, { color: theme.textSecondary }]}>
+                        {currentVendor.languages.join(', ')}
+                        {currentVendor.dialects && currentVendor.dialects.length > 0 ? ` (${currentVendor.dialects[0]})` : ''}
+                      </Text>
+                    </View>
+                  )}
+                  {currentVendor.rating && (
+                    <View style={styles.swipeCardRating}>
+                      <Feather name="star" size={13} color="#F59E0B" />
+                      <Text style={[styles.swipeCardRatingText, { color: theme.text }]}>{currentVendor.rating.toFixed(1)}</Text>
+                      <Text style={[styles.swipeCardReviews, { color: theme.textTertiary }]}>({currentVendor.reviewCount || 0})</Text>
+                    </View>
+                  )}
+                  {currentVendor.locationAddress && (
+                    <View style={styles.swipeCardLocation}>
+                      <Feather name="map-pin" size={12} color={theme.textTertiary} />
+                      <Text style={[styles.swipeCardLocationText, { color: theme.textSecondary }]} numberOfLines={1}>
+                        {currentVendor.locationAddress}
+                      </Text>
+                    </View>
+                  )}
+                </View>
+              </RNAnimated.View>
+              <View style={styles.swipeActions}>
+                <Pressable
+                  style={[styles.swipeActionBtn, { backgroundColor: theme.surface, borderColor: theme.border }]}
+                  onPress={() => setSwipeIndex(prev => prev + 1)}
+                >
+                  <Feather name="x" size={24} color={Colors.error} />
+                </Pressable>
+                <Pressable
+                  style={[styles.swipeActionBtn, styles.swipeActionBtnView, { backgroundColor: Colors.primary }]}
+                  onPress={() => router.push({ pathname: '/vendor/[id]', params: { id: currentVendor.userId } })}
+                >
+                  <Feather name="eye" size={20} color="#FFF" />
+                </Pressable>
+                <Pressable
+                  style={[styles.swipeActionBtn, { backgroundColor: theme.surface, borderColor: theme.border }]}
+                  onPress={() => setSwipeIndex(prev => prev + 1)}
+                >
+                  <Feather name="bookmark" size={22} color={Colors.success} />
+                </Pressable>
+              </View>
+            </View>
+          );
+        })()
       ) : vendors.length > 0 ? (
         <FlatList
           data={vendors}
@@ -877,5 +1018,152 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontFamily: 'Inter_600SemiBold',
     color: '#FFFFFF',
+  },
+  resultsActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  viewToggleBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  swipeContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 20,
+    paddingBottom: 20,
+    gap: 16,
+  },
+  swipeHint: {
+    fontSize: 12,
+    fontFamily: 'Inter_400Regular',
+  },
+  swipeCard: {
+    width: '100%',
+    maxWidth: 400,
+    borderRadius: 20,
+    borderWidth: 1,
+    overflow: 'hidden',
+  },
+  swipeLabel: {
+    position: 'absolute',
+    top: 20,
+    zIndex: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 8,
+    borderWidth: 2,
+  },
+  swipeLabelLike: {
+    right: 20,
+    borderColor: Colors.success,
+    backgroundColor: Colors.success + '20',
+  },
+  swipeLabelPass: {
+    left: 20,
+    borderColor: Colors.error,
+    backgroundColor: Colors.error + '20',
+  },
+  swipeLabelText: {
+    fontSize: 14,
+    fontFamily: 'Inter_700Bold',
+    color: '#FFF',
+  },
+  swipeCardImage: {
+    width: '100%',
+    height: 220,
+  },
+  swipeCardImagePlaceholder: {
+    width: '100%',
+    height: 220,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  swipeCardBody: {
+    padding: 16,
+    gap: 6,
+  },
+  swipeCardNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  swipeCardName: {
+    fontSize: 18,
+    fontFamily: 'Inter_700Bold',
+    flex: 1,
+  },
+  verifiedBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+  },
+  verifiedText: {
+    fontSize: 11,
+    fontFamily: 'Inter_600SemiBold',
+  },
+  swipeCardServices: {
+    fontSize: 13,
+    fontFamily: 'Inter_400Regular',
+  },
+  swipeCardLangs: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  swipeCardLangText: {
+    fontSize: 13,
+    fontFamily: 'Inter_400Regular',
+  },
+  swipeCardRating: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  swipeCardRatingText: {
+    fontSize: 14,
+    fontFamily: 'Inter_600SemiBold',
+  },
+  swipeCardReviews: {
+    fontSize: 12,
+    fontFamily: 'Inter_400Regular',
+  },
+  swipeCardLocation: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  swipeCardLocationText: {
+    fontSize: 12,
+    fontFamily: 'Inter_400Regular',
+    flex: 1,
+  },
+  swipeActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 20,
+  },
+  swipeActionBtn: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  swipeActionBtnView: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    borderWidth: 0,
   },
 });

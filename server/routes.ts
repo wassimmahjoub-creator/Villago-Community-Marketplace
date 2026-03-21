@@ -309,6 +309,79 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Events
+  app.get("/api/events", async (_req, res) => {
+    try {
+      const eventList = await storage.getUpcomingEvents(10);
+      return res.json({ events: eventList });
+    } catch (err) {
+      console.error("Events error:", err);
+      return res.status(500).json({ message: "Failed to fetch events" });
+    }
+  });
+
+  // Direct Messaging
+  app.get("/api/dm/conversations", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const convs = await storage.getDirectConversations(req.userId!);
+      return res.json({ conversations: convs });
+    } catch (err) {
+      console.error("DM conversations error:", err);
+      return res.status(500).json({ message: "Failed to fetch conversations" });
+    }
+  });
+
+  app.post("/api/dm/conversations", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const { vendorId } = req.body;
+      if (!vendorId) return res.status(400).json({ message: "vendorId required" });
+      const user = await storage.getUser(req.userId!);
+      if (!user) return res.status(404).json({ message: "User not found" });
+      const seekerId = req.userId!;
+      const conv = await storage.getOrCreateDirectConversation(seekerId, vendorId);
+      return res.json({ conversation: conv });
+    } catch (err) {
+      console.error("Create DM conversation error:", err);
+      return res.status(500).json({ message: "Failed to create conversation" });
+    }
+  });
+
+  app.get("/api/dm/conversations/:id/messages", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const msgs = await storage.getDirectMessages(parseInt(req.params.id));
+      await storage.markMessagesRead(parseInt(req.params.id), req.userId!);
+      return res.json({ messages: msgs });
+    } catch (err) {
+      console.error("Get DM messages error:", err);
+      return res.status(500).json({ message: "Failed to fetch messages" });
+    }
+  });
+
+  app.post("/api/dm/conversations/:id/messages", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const { content } = req.body;
+      if (!content?.trim()) return res.status(400).json({ message: "Message content required" });
+      const msg = await storage.createDirectMessage(parseInt(req.params.id), req.userId!, content.trim());
+      return res.status(201).json({ message: msg });
+    } catch (err) {
+      console.error("Send DM error:", err);
+      return res.status(500).json({ message: "Failed to send message" });
+    }
+  });
+
+  // Referrals
+  app.get("/api/user/referral", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const code = await storage.getUserReferralCode(req.userId!);
+      const referred = await storage.getUserReferrals(req.userId!);
+      const totalEarned = referred.filter(r => r.status === 'completed').length * 10;
+      return res.json({ code, referrals: referred, totalEarned });
+    } catch (err) {
+      console.error("Referral error:", err);
+      return res.status(500).json({ message: "Failed to fetch referral data" });
+    }
+  });
+
   app.get("/api/vendors/:id", async (req, res) => {
     try {
       let requesterId: string | undefined;

@@ -428,7 +428,18 @@ export default function VendorScreen() {
             <Text style={styles.primaryActionText}>Book Appointment</Text>
           </Pressable>
           <View style={styles.secondaryActions}>
-            <Pressable style={[styles.secondaryAction, { borderColor: theme.border }]}>
+            <Pressable
+              style={[styles.secondaryAction, { borderColor: theme.border }]}
+              onPress={async () => {
+                if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                try {
+                  const res = await apiRequest('POST', '/api/dm/conversations', { vendorId: vendor.userId });
+                  router.push({ pathname: '/dm/[id]', params: { id: res.conversation.id } });
+                } catch {
+                  alert('Could not open conversation');
+                }
+              }}
+            >
               <Feather name="message-circle" size={18} color={Colors.primary} />
               <Text style={[styles.secondaryActionText, { color: Colors.primary }]}>Message</Text>
             </Pressable>

@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useQuery } from '@tanstack/react-query';
 import { useTheme } from '@/lib/theme';
 import { useApp } from '@/lib/store';
 import { VENDORS } from '@/lib/data';
@@ -23,6 +24,18 @@ import { VendorCard } from '@/components/VendorCard';
 import { VendorCardSkeleton, CompactCardSkeleton } from '@/components/Skeleton';
 import { AnimatedListItem } from '@/components/AnimatedList';
 import Colors from '@/constants/colors';
+import { apiRequest } from '@/lib/query-client';
+
+interface CommunityEvent {
+  id: number;
+  title: string;
+  description: string | null;
+  date: string;
+  location: string | null;
+  organizerName: string | null;
+  price: number | null;
+  category: string | null;
+}
 
 const HERO_WORDS = ['your culture', 'your language', 'your journey'];
 
@@ -58,6 +71,12 @@ export default function HomeScreen() {
     }, 3000);
     return () => clearInterval(interval);
   }, []);
+
+  const { data: eventsData } = useQuery<{ events: CommunityEvent[] }>({
+    queryKey: ['/api/events'],
+    queryFn: () => apiRequest('GET', '/api/events'),
+  });
+  const upcomingEvents = eventsData?.events || [];
 
   const featuredVendors = VENDORS.filter(v => v.isVerified).slice(0, 4);
   const topRated = [...VENDORS].sort((a, b) => b.rating - a.rating).slice(0, 3);
@@ -148,6 +167,54 @@ export default function HomeScreen() {
             )}
             keyExtractor={item => item.id}
           />
+        )}
+
+        {upcomingEvents.length > 0 && (
+          <>
+            <View style={styles.sectionHeader}>
+              <Text style={[styles.sectionTitle, { color: theme.text }]}>Community Events</Text>
+            </View>
+            <FlatList
+              data={upcomingEvents}
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.horizontalList}
+              keyExtractor={item => item.id.toString()}
+              renderItem={({ item }) => {
+                const date = new Date(item.date);
+                const month = date.toLocaleDateString('en-CA', { month: 'short' }).toUpperCase();
+                const day = date.getDate();
+                const isFree = !item.price || item.price === 0;
+                return (
+                  <Pressable
+                    style={[styles.eventCard, { backgroundColor: theme.surface, borderColor: theme.border }]}
+                    onPress={() => {
+                      if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    }}
+                  >
+                    <View style={[styles.eventDate, { backgroundColor: Colors.primary + '12' }]}>
+                      <Text style={[styles.eventMonth, { color: Colors.primary }]}>{month}</Text>
+                      <Text style={[styles.eventDay, { color: Colors.primary }]}>{day}</Text>
+                    </View>
+                    <View style={styles.eventInfo}>
+                      <Text style={[styles.eventTitle, { color: theme.text }]} numberOfLines={2}>{item.title}</Text>
+                      {item.location && (
+                        <View style={styles.eventMeta}>
+                          <Feather name="map-pin" size={11} color={theme.textTertiary} />
+                          <Text style={[styles.eventMetaText, { color: theme.textSecondary }]} numberOfLines={1}>{item.location}</Text>
+                        </View>
+                      )}
+                      <View style={[styles.eventPriceBadge, { backgroundColor: isFree ? Colors.success + '15' : Colors.primary + '12' }]}>
+                        <Text style={[styles.eventPriceText, { color: isFree ? Colors.success : Colors.primary }]}>
+                          {isFree ? 'Free' : `$${item.price}`}
+                        </Text>
+                      </View>
+                    </View>
+                  </Pressable>
+                );
+              }}
+            />
+          </>
         )}
 
         <View style={styles.sectionHeader}>
@@ -286,6 +353,32 @@ const styles = StyleSheet.create({
   topRatedList: {
     paddingHorizontal: 20,
   },
+  eventCard: {
+    width: 220,
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 14,
+    marginRight: 10,
+    flexDirection: 'row',
+    gap: 12,
+    alignItems: 'flex-start',
+  },
+  eventDate: {
+    width: 44,
+    height: 52,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  eventMonth: { fontSize: 11, fontFamily: 'Inter_600SemiBold' },
+  eventDay: { fontSize: 22, fontFamily: 'Inter_700Bold', marginTop: -2 },
+  eventInfo: { flex: 1, gap: 4 },
+  eventTitle: { fontSize: 13, fontFamily: 'Inter_600SemiBold', lineHeight: 18 },
+  eventMeta: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  eventMetaText: { fontSize: 11, fontFamily: 'Inter_400Regular', flexShrink: 1 },
+  eventPriceBadge: { alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, marginTop: 2 },
+  eventPriceText: { fontSize: 11, fontFamily: 'Inter_600SemiBold' },
   fab: {
     position: 'absolute',
     bottom: 100,
