@@ -366,6 +366,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/events/my-tickets", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const tickets = await storage.getMyTickets(req.userId!);
+      return res.json({ tickets });
+    } catch (err) {
+      console.error("My tickets error:", err);
+      return res.status(500).json({ message: "Failed to fetch tickets" });
+    }
+  });
+
   app.get("/api/events/mine", authMiddleware, async (req: AuthRequest, res) => {
     try {
       const myEvents = await storage.getEventsByCreator(req.userId!);
@@ -710,16 +720,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (err) {
       console.error("Cancel RSVP error:", err);
       return res.status(500).json({ message: "Failed to cancel" });
-    }
-  });
-
-  app.get("/api/events/my-tickets", authMiddleware, async (req: AuthRequest, res) => {
-    try {
-      const tickets = await storage.getMyTickets(req.userId!);
-      return res.json({ tickets });
-    } catch (err) {
-      console.error("My tickets error:", err);
-      return res.status(500).json({ message: "Failed to fetch tickets" });
     }
   });
 
