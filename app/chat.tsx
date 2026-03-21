@@ -71,7 +71,10 @@ export default function ChatScreen() {
   const [isTranscribing, setIsTranscribing] = useState(false);
   const recordingRef = useRef<Audio.Recording | null>(null);
   const pulseAnim = useRef(new RNAnimated.Value(1)).current;
+  const cursorOpacity = useRef(new RNAnimated.Value(1)).current;
+  const cursorAnimRef = useRef<RNAnimated.CompositeAnimation | null>(null);
   const inputRef = useRef<TextInput>(null);
+  const isStreamingRef = useRef(false);
   const webTopInset = Platform.OS === 'web' ? 67 : 0;
 
   const startPulse = () => {
@@ -87,6 +90,26 @@ export default function ChatScreen() {
     pulseAnim.stopAnimation();
     pulseAnim.setValue(1);
   };
+
+  // Blinking cursor while streaming
+  React.useEffect(() => {
+    isStreamingRef.current = isStreaming;
+    if (isStreaming) {
+      cursorOpacity.setValue(1);
+      const anim = RNAnimated.loop(
+        RNAnimated.sequence([
+          RNAnimated.timing(cursorOpacity, { toValue: 0, duration: 500, useNativeDriver: true }),
+          RNAnimated.timing(cursorOpacity, { toValue: 1, duration: 500, useNativeDriver: true }),
+        ])
+      );
+      cursorAnimRef.current = anim;
+      anim.start();
+    } else {
+      cursorAnimRef.current?.stop();
+      cursorOpacity.setValue(0);
+    }
+    return () => { cursorAnimRef.current?.stop(); };
+  }, [isStreaming]);
 
   const webMediaRecorderRef = useRef<MediaRecorder | null>(null);
   const webChunksRef = useRef<Blob[]>([]);
@@ -469,7 +492,12 @@ export default function ChatScreen() {
         </View>
         <View style={styles.aiContent}>
           <View style={[styles.aiBubble, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-            <Text style={[styles.aiMsgText, { color: theme.text }]}>{item.content}</Text>
+            <Text style={[styles.aiMsgText, { color: theme.text }]}>
+              {item.content}
+              {isStreaming && messages[messages.length - 1]?.id === item.id && (
+                <RNAnimated.Text style={[styles.aiMsgText, { color: Colors.primary, opacity: cursorOpacity }]}>{'|'}</RNAnimated.Text>
+              )}
+            </Text>
           </View>
 
           {item.vendors && item.vendors.length > 0 && (

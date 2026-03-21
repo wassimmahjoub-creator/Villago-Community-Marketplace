@@ -11,6 +11,7 @@ import {
   Modal,
   useWindowDimensions,
   ActivityIndicator,
+  RefreshControl,
   Animated as RNAnimated,
 } from 'react-native';
 import { Audio } from 'expo-av';
@@ -265,6 +266,8 @@ export default function SearchScreen() {
     isFetchingNextPage,
     isLoading,
     isError,
+    refetch,
+    isRefetching,
   } = useInfiniteQuery<{ vendors: SearchVendor[]; total: number; page: number; hasMore: boolean }>({
     queryKey: ['/api/search', debouncedQuery, selectedCountries, selectedService, sortBy, hasVideo, newcomerFriendly, nearMe, userLocation],
     queryFn: async ({ pageParam }) => {
@@ -511,6 +514,17 @@ export default function SearchScreen() {
           scrollEnabled={vendors.length > 0}
           keyExtractor={item => item.userId}
           renderItem={renderVendor}
+          refreshControl={
+            <RefreshControl
+              refreshing={isRefetching && !isFetchingNextPage}
+              onRefresh={() => {
+                if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                refetch();
+              }}
+              tintColor={Colors.primary}
+              colors={[Colors.primary]}
+            />
+          }
           onEndReached={() => {
             if (hasNextPage && !isFetchingNextPage) fetchNextPage();
           }}

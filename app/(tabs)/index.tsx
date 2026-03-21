@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, useState } from 'react';
+import React, { useRef, useEffect, useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -7,6 +7,7 @@ import {
   Pressable,
   Platform,
   FlatList,
+  RefreshControl,
   Animated as RNAnimated,
 } from 'react-native';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -31,8 +32,15 @@ export default function HomeScreen() {
   const { currentUser } = useApp();
   const [wordIndex, setWordIndex] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const wordFade = useRef(new RNAnimated.Value(1)).current;
   const userCommunities = currentUser?.communities || [];
+
+  const handleRefresh = useCallback(() => {
+    if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setIsRefreshing(true);
+    setTimeout(() => setIsRefreshing(false), 1000);
+  }, []);
 
   const webTopInset = Platform.OS === 'web' ? 67 : 0;
 
@@ -74,10 +82,21 @@ export default function HomeScreen() {
         style={styles.scroll}
         contentContainerStyle={{ paddingBottom: 100 }}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefreshing}
+            onRefresh={handleRefresh}
+            tintColor={Colors.primary}
+            colors={[Colors.primary]}
+          />
+        }
       >
         <Pressable
           style={[styles.searchBar, { backgroundColor: theme.surfaceSecondary, borderColor: theme.border }]}
-          onPress={() => router.push('/(tabs)/search')}
+          onPress={() => {
+            if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            router.push('/(tabs)/search');
+          }}
         >
           <Feather name="search" size={18} color={theme.textTertiary} />
           <Text style={[styles.searchPlaceholder, { color: theme.textTertiary }]}>
