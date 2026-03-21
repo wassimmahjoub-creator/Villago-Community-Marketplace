@@ -15,7 +15,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useQuery } from '@tanstack/react-query';
 import { useTheme } from '@/lib/theme';
 import { useApp } from '@/lib/store';
 import { VENDORS } from '@/lib/data';
@@ -24,6 +23,7 @@ import { VendorCard } from '@/components/VendorCard';
 import { VendorCardSkeleton, CompactCardSkeleton } from '@/components/Skeleton';
 import { AnimatedListItem } from '@/components/AnimatedList';
 import Colors from '@/constants/colors';
+import { getApiUrl } from '@/lib/query-client';
 
 interface CommunityEvent {
   id: number;
@@ -45,6 +45,7 @@ export default function HomeScreen() {
   const [wordIndex, setWordIndex] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [upcomingEvents, setUpcomingEvents] = useState<CommunityEvent[]>([]);
   const wordFade = useRef(new RNAnimated.Value(1)).current;
   const userCommunities = currentUser?.communities || [];
 
@@ -71,10 +72,22 @@ export default function HomeScreen() {
     return () => clearInterval(interval);
   }, []);
 
-  const { data: eventsData } = useQuery<{ events: CommunityEvent[] }>({
-    queryKey: ['/api/events'],
-  });
-  const upcomingEvents = eventsData?.events || [];
+  useEffect(() => {
+    const fetchEvents = async () => {
+      try {
+        const base = getApiUrl();
+        const url = new URL('/api/events', base);
+        const res = await fetch(url.toString());
+        if (res.ok) {
+          const json = await res.json();
+          if (json?.events) setUpcomingEvents(json.events);
+        }
+      } catch (e) {
+        console.error('Failed to fetch events', e);
+      }
+    };
+    fetchEvents();
+  }, []);
 
   const featuredVendors = VENDORS.filter(v => v.isVerified).slice(0, 4);
   const topRated = [...VENDORS].sort((a, b) => b.rating - a.rating).slice(0, 3);
