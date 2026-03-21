@@ -582,7 +582,7 @@ export default function SearchScreen() {
               </Pressable>
               <Pressable
                 style={styles.modalApplyBtn}
-                onPress={() => { setShowCountryModal(false); setCountrySearch(''); }
+                onPress={() => { setShowCountryModal(false); setCountrySearch(''); }}
               >
                 <Text style={styles.modalApplyText}>Apply</Text>
               </Pressable>
