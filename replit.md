@@ -27,6 +27,7 @@ Lynky is a mobile-first community marketplace app that connects diaspora communi
 - `promotion_campaigns`: id (serial), vendor_id, type, amount, status, start/end dates, stripe_payment_id, results, created_at
 - `invoices`: id (serial), user_id, stripe_invoice_id, amount, description, status, paid_at, created_at
 - `profile_views`: id (serial), vendor_id, viewer_user_id, view_date, source
+- `saved_vendors`: id (serial), user_id, vendor_id, created_at (unique on user+vendor)
 
 ## Auth Flow
 1. Unauthenticated -> `/welcome` (animated logo, sign up/login buttons)

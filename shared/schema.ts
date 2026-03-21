@@ -227,8 +227,18 @@ export const insertVendorProfileSchema = createInsertSchema(vendorProfiles).omit
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
 export type Community = typeof communities.$inferSelect;
+export const savedVendors = pgTable("saved_vendors", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  vendorId: text("vendor_id").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  unique().on(table.userId, table.vendorId),
+]);
+
 export type UserCommunity = typeof userCommunities.$inferSelect;
 export type VendorProfile = typeof vendorProfiles.$inferSelect;
+export type SavedVendor = typeof savedVendors.$inferSelect;
 export type CommunityConfirmation = typeof communityConfirmations.$inferSelect;
 export type Event = typeof events.$inferSelect;
 export type EventAttendee = typeof eventAttendees.$inferSelect;

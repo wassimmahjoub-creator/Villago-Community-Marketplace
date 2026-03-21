@@ -10,8 +10,8 @@ import { createCheckoutSession, createPromotionCheckout, createCustomerPortalSes
 import { streamAIChat } from "./ai-chat";
 import { sendTicketConfirmationEmail } from "./email";
 import { db } from "./db";
-import { conversations, messages } from "@shared/schema";
-import { eq, desc } from "drizzle-orm";
+import { conversations, messages, savedVendors } from "@shared/schema";
+import { eq, desc, and } from "drizzle-orm";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   await seedCommunities();
@@ -720,6 +720,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (err) {
       console.error("Cancel RSVP error:", err);
       return res.status(500).json({ message: "Failed to cancel" });
+    }
+  });
+
+  // Saved Vendors
+  app.get("/api/saved-vendors", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const rows = await db.select().from(savedVendors).where(eq(savedVendors.userId, req.userId!)).orderBy(desc(savedVendors.createdAt));
+      return res.json({ vendorIds: rows.map(r => r.vendorId) });
+    } catch (err) {
+      console.error("Get saved vendors error:", err);
+      return res.status(500).json({ message: "Failed to fetch saved vendors" });
+    }
+  });
+
+  app.post("/api/saved-vendors/:vendorId", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const { vendorId } = req.params;
+      const existing = await db.select().from(savedVendors).where(and(eq(savedVendors.userId, req.userId!), eq(savedVendors.vendorId, vendorId)));
+      if (existing.length > 0) {
+        await db.delete(savedVendors).where(and(eq(savedVendors.userId, req.userId!), eq(savedVendors.vendorId, vendorId)));
+        return res.json({ saved: false });
+      } else {
+        await db.insert(savedVendors).values({ userId: req.userId!, vendorId });
+        return res.json({ saved: true });
+      }
+    } catch (err) {
+      console.error("Toggle saved vendor error:", err);
+      return res.status(500).json({ message: "Failed to toggle saved vendor" });
     }
   });
 

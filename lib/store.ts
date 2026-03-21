@@ -59,6 +59,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
     loadState();
   }, []);
 
+  const loadSavedVendorsFromServer = async (): Promise<string[]> => {
+    try {
+      const res = await apiRequest('GET', '/api/saved-vendors');
+      const data = await res.json();
+      return data.vendorIds || [];
+    } catch {
+      return [];
+    }
+  };
+
   const loadState = async () => {
     try {
       const [stored, token] = await Promise.all([
@@ -82,6 +92,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
           const data = await res.json();
           const user = data.user;
 
+          const serverSavedVendors = await loadSavedVendorsFromServer();
+
           setState({
             ...savedState as AppState,
             isAuthenticated: true,
@@ -91,7 +103,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             userName: user.name || '',
             selectedCommunities: user.communities?.map((c: any) => c.id) || [],
             primaryCommunity: user.communities?.find((c: any) => c.isPrimary)?.id || null,
-            savedVendors: savedState.savedVendors || [],
+            savedVendors: serverSavedVendors,
           });
         } catch (err: any) {
           if (err?.name === 'AbortError') {
@@ -125,6 +137,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(async (token: string, user: UserData) => {
     await setAuthToken(token);
+    const serverSaved = await loadSavedVendorsFromServer();
     const newState: AppState = {
       ...state,
       isAuthenticated: true,
@@ -132,6 +145,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       isOnboarded: user.isOnboarded ?? false,
       userType: user.type || null,
       userName: user.name || '',
+      savedVendors: serverSaved,
     };
     setState(newState);
     saveState(newState);
@@ -215,6 +229,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       saveState(newState);
       return newState;
     });
+    apiRequest('POST', `/api/saved-vendors/${vendorId}`).catch(() => {});
   }, []);
 
   const isVendorSaved = useCallback((vendorId: string) => {
