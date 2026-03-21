@@ -77,6 +77,7 @@ export const events = pgTable("events", {
   title: text("title").notNull(),
   description: text("description"),
   communityId: varchar("community_id").references(() => communities.id),
+  creatorUserId: varchar("creator_user_id").references(() => users.id, { onDelete: "set null" }),
   date: timestamp("date").notNull(),
   location: text("location"),
   imageUrl: text("image_url"),

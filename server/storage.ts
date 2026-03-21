@@ -625,12 +625,46 @@ export class DatabaseStorage implements IStorage {
     };
   }
   // Events
-  async getUpcomingEvents(limit = 10): Promise<Event[]> {
+  async getUpcomingEvents(limit = 10, communityIds?: string[]): Promise<Event[]> {
     const now = new Date();
+    const conditions = [gte(events.date, now)];
+    if (communityIds && communityIds.length > 0) {
+      conditions.push(
+        or(
+          inArray(events.communityId, communityIds),
+          eq(events.communityId, null as any)
+        ) as any
+      );
+    }
     return db.select().from(events)
-      .where(gte(events.date, now))
+      .where(and(...conditions))
       .orderBy(asc(events.date))
       .limit(limit);
+  }
+
+  async createEvent(data: {
+    title: string;
+    description?: string;
+    communityId?: string;
+    creatorUserId: string;
+    date: Date;
+    location?: string;
+    organizerName?: string;
+    price?: number;
+    category?: string;
+  }): Promise<Event> {
+    const [created] = await db.insert(events).values({
+      title: data.title,
+      description: data.description || null,
+      communityId: data.communityId || null,
+      creatorUserId: data.creatorUserId,
+      date: data.date,
+      location: data.location || null,
+      organizerName: data.organizerName || null,
+      price: data.price ?? 0,
+      category: data.category || null,
+    }).returning();
+    return created;
   }
 
   // Direct Messaging

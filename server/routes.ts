@@ -310,13 +310,52 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Events
-  app.get("/api/events", async (_req, res) => {
+  app.get("/api/events", async (req, res) => {
     try {
-      const eventList = await storage.getUpcomingEvents(10);
+      let communityIds: string[] | undefined;
+      const authHeader = req.headers["authorization"];
+      if (authHeader?.startsWith("Bearer ")) {
+        try {
+          const jwt = await import("jsonwebtoken");
+          const secret = process.env.SESSION_SECRET || "secret";
+          const payload = jwt.verify(authHeader.slice(7), secret) as { userId: string };
+          const userComms = await storage.getUserCommunities(payload.userId);
+          if (userComms.length > 0) communityIds = userComms.map(c => c.id);
+        } catch {}
+      }
+      const eventList = await storage.getUpcomingEvents(20, communityIds);
       return res.json({ events: eventList });
     } catch (err) {
       console.error("Events error:", err);
       return res.status(500).json({ message: "Failed to fetch events" });
+    }
+  });
+
+  app.post("/api/events", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const sub = await storage.getSubscription(req.userId!);
+      const hasPaidSub = sub && sub.status === "active" && (sub.tier === "pro" || sub.tier === "premium");
+      if (!hasPaidSub) {
+        return res.status(403).json({ message: "A Pro or Premium subscription is required to post events." });
+      }
+      const { title, description, communityId, date, location, organizerName, price, category } = req.body;
+      if (!title || !date) return res.status(400).json({ message: "title and date are required" });
+      const user = await storage.getUser(req.userId!);
+      const event = await storage.createEvent({
+        title,
+        description,
+        communityId: communityId || undefined,
+        creatorUserId: req.userId!,
+        date: new Date(date),
+        location,
+        organizerName: organizerName || user?.name || undefined,
+        price: price ? parseFloat(price) : 0,
+        category,
+      });
+      return res.status(201).json({ event });
+    } catch (err) {
+      console.error("Create event error:", err);
+      return res.status(500).json({ message: "Failed to create event" });
     }
   });
 
@@ -453,6 +492,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (err) {
       console.error("Stripe promotion error:", err);
       return res.status(500).json({ message: "Failed to create promotion checkout" });
+    }
+  });
+
+  app.get("/api/subscription", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const sub = await storage.getSubscription(req.userId!);
+      return res.json({ subscription: sub || null });
+    } catch (err) {
+      console.error("Subscription fetch error:", err);
+      return res.status(500).json({ message: "Failed to fetch subscription" });
     }
   });
 
