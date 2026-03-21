@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useCallback, useEffect } from 'react';
 import {
   View,
   Text,
@@ -10,9 +10,11 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Animated as RNAnimated,
+  RefreshControl,
 } from 'react-native';
 import { fetch } from 'expo/fetch';
 import { Audio } from 'expo-av';
+import { Image } from 'expo-image';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
@@ -45,6 +47,17 @@ interface Message {
   dbId?: number;
 }
 
+interface DMConversation {
+  id: number;
+  seekerId: string;
+  vendorId: string;
+  lastMessageAt: string;
+  otherUserName: string;
+  otherUserAvatar: string | null;
+  lastMessage: string | null;
+  unreadCount: number;
+}
+
 let messageCounter = 0;
 function generateUniqueId(): string {
   messageCounter++;
@@ -62,6 +75,7 @@ export default function ChatScreen() {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
   const { isAuthenticated } = useApp();
+  const [activeTab, setActiveTab] = useState<'ai' | 'messages'>('ai');
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
   const [isStreaming, setIsStreaming] = useState(false);
@@ -69,6 +83,9 @@ export default function ChatScreen() {
   const [conversationId, setConversationId] = useState<number | null>(null);
   const [isRecording, setIsRecording] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
+  const [dmConversations, setDmConversations] = useState<DMConversation[]>([]);
+  const [dmLoading, setDmLoading] = useState(false);
+  const [dmRefreshing, setDmRefreshing] = useState(false);
   const recordingRef = useRef<Audio.Recording | null>(null);
   const pulseAnim = useRef(new RNAnimated.Value(1)).current;
   const cursorOpacity = useRef(new RNAnimated.Value(1)).current;
@@ -76,6 +93,37 @@ export default function ChatScreen() {
   const inputRef = useRef<TextInput>(null);
   const isStreamingRef = useRef(false);
   const webTopInset = Platform.OS === 'web' ? 67 : 0;
+
+  const fetchDMConversations = useCallback(async () => {
+    if (!isAuthenticated) return;
+    try {
+      const data = await apiRequest('GET', '/api/dm/conversations');
+      setDmConversations(data.conversations || []);
+    } catch {} finally {
+      setDmLoading(false);
+      setDmRefreshing(false);
+    }
+  }, [isAuthenticated]);
+
+  useEffect(() => {
+    if (activeTab === 'messages' && isAuthenticated) {
+      setDmLoading(true);
+      fetchDMConversations();
+    }
+  }, [activeTab, isAuthenticated]);
+
+  const totalUnread = dmConversations.reduce((sum, c) => sum + c.unreadCount, 0);
+
+  const formatDMTime = (iso: string) => {
+    const d = new Date(iso);
+    const now = new Date();
+    const diffMs = now.getTime() - d.getTime();
+    const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+    if (diffDays === 0) return d.toLocaleTimeString('en-CA', { hour: '2-digit', minute: '2-digit', hour12: true });
+    if (diffDays === 1) return 'Yesterday';
+    if (diffDays < 7) return d.toLocaleDateString('en-CA', { weekday: 'short' });
+    return d.toLocaleDateString('en-CA', { month: 'short', day: 'numeric' });
+  };
 
   const startPulse = () => {
     RNAnimated.loop(
@@ -549,16 +597,129 @@ export default function ChatScreen() {
           <Feather name="arrow-left" size={24} color={theme.text} />
         </Pressable>
         <View style={styles.topBarCenter}>
-          <Text style={[styles.topBarTitle, { color: theme.text }]}>Lynky AI</Text>
-          <View style={styles.onlineRow}>
-            <View style={styles.onlineDot} />
-            <Text style={[styles.onlineText, { color: Colors.success }]}>Online</Text>
-          </View>
+          <Text style={[styles.topBarTitle, { color: theme.text }]}>
+            {activeTab === 'ai' ? 'Lynky AI' : 'Messages'}
+          </Text>
+          {activeTab === 'ai' && (
+            <View style={styles.onlineRow}>
+              <View style={styles.onlineDot} />
+              <Text style={[styles.onlineText, { color: Colors.success }]}>Online</Text>
+            </View>
+          )}
         </View>
         <View style={{ width: 40 }} />
       </View>
 
-      {messages.length === 0 && !showTyping ? (
+      <View style={[styles.tabBar, { backgroundColor: theme.surface, borderBottomColor: theme.border }]}>
+        <Pressable
+          style={[styles.tab, activeTab === 'ai' && styles.tabActive, activeTab === 'ai' && { borderBottomColor: Colors.primary }]}
+          onPress={() => { setActiveTab('ai'); if (Platform.OS !== 'web') Haptics.selectionAsync(); }}
+        >
+          <MaterialCommunityIcons name="creation" size={16} color={activeTab === 'ai' ? Colors.primary : theme.textTertiary} />
+          <Text style={[styles.tabText, { color: activeTab === 'ai' ? Colors.primary : theme.textTertiary }]}>AI Assistant</Text>
+        </Pressable>
+        <Pressable
+          style={[styles.tab, activeTab === 'messages' && styles.tabActive, activeTab === 'messages' && { borderBottomColor: Colors.primary }]}
+          onPress={() => { setActiveTab('messages'); if (Platform.OS !== 'web') Haptics.selectionAsync(); }}
+        >
+          <Feather name="message-circle" size={16} color={activeTab === 'messages' ? Colors.primary : theme.textTertiary} />
+          <Text style={[styles.tabText, { color: activeTab === 'messages' ? Colors.primary : theme.textTertiary }]}>Messages</Text>
+          {totalUnread > 0 && (
+            <View style={styles.tabBadge}>
+              <Text style={styles.tabBadgeText}>{totalUnread > 9 ? '9+' : totalUnread}</Text>
+            </View>
+          )}
+        </Pressable>
+      </View>
+
+      {activeTab === 'messages' ? (
+        !isAuthenticated ? (
+          <View style={styles.emptyState}>
+            <View style={[styles.emptyIcon, { backgroundColor: Colors.primary + '12' }]}>
+              <Feather name="lock" size={28} color={Colors.primary} />
+            </View>
+            <Text style={[styles.emptyTitle, { color: theme.text }]}>Sign in to message</Text>
+            <Text style={[styles.emptySubtitle, { color: theme.textSecondary }]}>
+              Create an account to start conversations with professionals
+            </Text>
+            <Pressable style={styles.dmSignInBtn} onPress={() => router.push('/auth/login')}>
+              <Text style={styles.dmSignInBtnText}>Sign in</Text>
+            </Pressable>
+          </View>
+        ) : dmLoading ? (
+          <View style={styles.emptyState}>
+            <ActivityIndicator size="large" color={Colors.primary} />
+          </View>
+        ) : dmConversations.length === 0 ? (
+          <View style={styles.emptyState}>
+            <View style={[styles.emptyIcon, { backgroundColor: Colors.primary + '12' }]}>
+              <Feather name="message-circle" size={32} color={Colors.primary} />
+            </View>
+            <Text style={[styles.emptyTitle, { color: theme.text }]}>No messages yet</Text>
+            <Text style={[styles.emptySubtitle, { color: theme.textSecondary }]}>
+              Find a professional and tap "Message" to start a conversation
+            </Text>
+            <Pressable style={styles.dmDiscoverBtn} onPress={() => router.push('/(tabs)/search')}>
+              <Feather name="search" size={16} color="#FFF" />
+              <Text style={styles.dmDiscoverBtnText}>Find professionals</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <FlatList
+            data={dmConversations}
+            keyExtractor={item => item.id.toString()}
+            contentContainerStyle={styles.dmList}
+            showsVerticalScrollIndicator={false}
+            refreshControl={
+              <RefreshControl
+                refreshing={dmRefreshing}
+                onRefresh={() => { setDmRefreshing(true); fetchDMConversations(); }}
+                tintColor={Colors.primary}
+                colors={[Colors.primary]}
+              />
+            }
+            renderItem={({ item }) => (
+              <Pressable
+                style={({ pressed }) => [
+                  styles.dmRow,
+                  { backgroundColor: theme.surface, borderColor: theme.border },
+                  pressed && { opacity: 0.85 },
+                ]}
+                onPress={() => {
+                  if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  router.push({ pathname: '/dm/[id]', params: { id: item.id.toString(), name: item.otherUserName } });
+                }}
+              >
+                <View style={styles.dmAvatarWrap}>
+                  {item.otherUserAvatar ? (
+                    <Image source={{ uri: item.otherUserAvatar }} style={styles.dmAvatar} />
+                  ) : (
+                    <View style={[styles.dmAvatarPlaceholder, { backgroundColor: Colors.primary + '20' }]}>
+                      <Feather name="user" size={20} color={Colors.primary} />
+                    </View>
+                  )}
+                  {item.unreadCount > 0 && (
+                    <View style={styles.dmUnreadDot}>
+                      <Text style={styles.dmUnreadDotText}>{item.unreadCount > 9 ? '9+' : item.unreadCount}</Text>
+                    </View>
+                  )}
+                </View>
+                <View style={{ flex: 1 }}>
+                  <View style={styles.dmTop}>
+                    <Text style={[styles.dmName, { color: theme.text }, item.unreadCount > 0 && { fontFamily: 'Inter_700Bold' as const }]} numberOfLines={1}>
+                      {item.otherUserName}
+                    </Text>
+                    <Text style={[styles.dmTime, { color: theme.textTertiary }]}>{formatDMTime(item.lastMessageAt)}</Text>
+                  </View>
+                  <Text style={[styles.dmLastMsg, { color: item.unreadCount > 0 ? theme.text : theme.textSecondary }]} numberOfLines={1}>
+                    {item.lastMessage || 'Start a conversation'}
+                  </Text>
+                </View>
+              </Pressable>
+            )}
+          />
+        )
+      ) : messages.length === 0 && !showTyping ? (
         <View style={styles.emptyState}>
           <View style={[styles.emptyIcon, { backgroundColor: Colors.primary + '12' }]}>
             <MaterialCommunityIcons name="creation" size={40} color={Colors.primary} />
@@ -609,59 +770,61 @@ export default function ChatScreen() {
         />
       )}
 
-      <View style={[styles.inputBar, {
-        paddingBottom: insets.bottom + (Platform.OS === 'web' ? 34 : 8),
-        backgroundColor: theme.surface,
-        borderTopColor: theme.border,
-      }]}>
-        {isRecording ? (
-          <View style={styles.recordingBar}>
-            <RNAnimated.View style={[styles.recordingDot, { transform: [{ scale: pulseAnim }] }]} />
-            <Text style={[styles.recordingText, { color: Colors.error }]}>Recording...</Text>
-            <Pressable style={styles.recordingStopBtn} onPress={stopRecording}>
-              <Feather name="square" size={18} color="#FFFFFF" />
-            </Pressable>
-          </View>
-        ) : (
-          <>
-            <Pressable
-              style={[styles.micButton, { backgroundColor: isTranscribing ? Colors.primary + '20' : theme.surfaceSecondary }]}
-              onPress={handleMicPress}
-              disabled={isStreaming || isTranscribing}
-            >
-              {isTranscribing ? (
-                <ActivityIndicator size="small" color={Colors.primary} />
-              ) : (
-                <Feather name="mic" size={20} color={Colors.primary} />
-              )}
-            </Pressable>
-            <View style={[styles.inputContainer, { backgroundColor: theme.surfaceSecondary, borderColor: theme.border }]}>
-              <TextInput
-                ref={inputRef}
-                style={[styles.input, { color: theme.text }]}
-                placeholder={isTranscribing ? "Transcribing..." : "Ask Lynky AI anything..."}
-                placeholderTextColor={theme.textTertiary}
-                value={input}
-                onChangeText={setInput}
-                multiline
-                maxLength={500}
-                blurOnSubmit={false}
-                editable={!isStreaming && !isTranscribing}
-              />
+      {activeTab === 'ai' ? (
+        <View style={[styles.inputBar, {
+          paddingBottom: insets.bottom + (Platform.OS === 'web' ? 34 : 8),
+          backgroundColor: theme.surface,
+          borderTopColor: theme.border,
+        }]}>
+          {isRecording ? (
+            <View style={styles.recordingBar}>
+              <RNAnimated.View style={[styles.recordingDot, { transform: [{ scale: pulseAnim }] }]} />
+              <Text style={[styles.recordingText, { color: Colors.error }]}>Recording...</Text>
+              <Pressable style={styles.recordingStopBtn} onPress={stopRecording}>
+                <Feather name="square" size={18} color="#FFFFFF" />
+              </Pressable>
             </View>
-            <Pressable
-              style={[styles.sendButton, (!input.trim() || isStreaming || isTranscribing) && { opacity: 0.5 }]}
-              onPress={() => {
-                handleSend(input);
-                inputRef.current?.focus();
-              }}
-              disabled={!input.trim() || isStreaming || isTranscribing}
-            >
-              <Feather name="send" size={18} color="#FFFFFF" />
-            </Pressable>
-          </>
-        )}
-      </View>
+          ) : (
+            <>
+              <Pressable
+                style={[styles.micButton, { backgroundColor: isTranscribing ? Colors.primary + '20' : theme.surfaceSecondary }]}
+                onPress={handleMicPress}
+                disabled={isStreaming || isTranscribing}
+              >
+                {isTranscribing ? (
+                  <ActivityIndicator size="small" color={Colors.primary} />
+                ) : (
+                  <Feather name="mic" size={20} color={Colors.primary} />
+                )}
+              </Pressable>
+              <View style={[styles.inputContainer, { backgroundColor: theme.surfaceSecondary, borderColor: theme.border }]}>
+                <TextInput
+                  ref={inputRef}
+                  style={[styles.input, { color: theme.text }]}
+                  placeholder={isTranscribing ? "Transcribing..." : "Ask Lynky AI anything..."}
+                  placeholderTextColor={theme.textTertiary}
+                  value={input}
+                  onChangeText={setInput}
+                  multiline
+                  maxLength={500}
+                  blurOnSubmit={false}
+                  editable={!isStreaming && !isTranscribing}
+                />
+              </View>
+              <Pressable
+                style={[styles.sendButton, (!input.trim() || isStreaming || isTranscribing) && { opacity: 0.5 }]}
+                onPress={() => {
+                  handleSend(input);
+                  inputRef.current?.focus();
+                }}
+                disabled={!input.trim() || isStreaming || isTranscribing}
+              >
+                <Feather name="send" size={18} color="#FFFFFF" />
+              </Pressable>
+            </>
+          )}
+        </View>
+      ) : null}
     </KeyboardAvoidingView>
   );
 }
@@ -969,5 +1132,130 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.error,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  tabBar: {
+    flexDirection: 'row',
+    borderBottomWidth: 1,
+  },
+  tab: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 12,
+    borderBottomWidth: 2,
+    borderBottomColor: 'transparent',
+  },
+  tabActive: {},
+  tabText: {
+    fontSize: 13,
+    fontFamily: 'Inter_600SemiBold',
+  },
+  tabBadge: {
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: Colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+  },
+  tabBadgeText: {
+    fontSize: 10,
+    fontFamily: 'Inter_700Bold',
+    color: '#FFF',
+  },
+  dmList: {
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 100,
+  },
+  dmRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+    marginBottom: 8,
+  },
+  dmAvatarWrap: {
+    position: 'relative',
+  },
+  dmAvatar: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+  },
+  dmAvatarPlaceholder: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dmUnreadDot: {
+    position: 'absolute',
+    top: -2,
+    right: -2,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: Colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dmUnreadDotText: {
+    fontSize: 10,
+    fontFamily: 'Inter_700Bold',
+    color: '#FFF',
+  },
+  dmTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 3,
+  },
+  dmName: {
+    fontSize: 15,
+    fontFamily: 'Inter_500Medium',
+    flexShrink: 1,
+  },
+  dmTime: {
+    fontSize: 12,
+    fontFamily: 'Inter_400Regular',
+    marginLeft: 8,
+  },
+  dmLastMsg: {
+    fontSize: 13,
+    fontFamily: 'Inter_400Regular',
+  },
+  dmSignInBtn: {
+    backgroundColor: Colors.primary,
+    paddingHorizontal: 32,
+    paddingVertical: 12,
+    borderRadius: 12,
+    marginTop: 8,
+  },
+  dmSignInBtnText: {
+    fontSize: 15,
+    fontFamily: 'Inter_600SemiBold',
+    color: '#FFF',
+  },
+  dmDiscoverBtn: {
+    backgroundColor: Colors.primary,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    borderRadius: 12,
+    marginTop: 8,
+  },
+  dmDiscoverBtnText: {
+    fontSize: 15,
+    fontFamily: 'Inter_600SemiBold',
+    color: '#FFF',
   },
 });
