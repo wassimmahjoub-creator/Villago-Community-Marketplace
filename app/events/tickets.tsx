@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -12,40 +12,23 @@ import {
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
+import { useQuery } from '@tanstack/react-query';
 import { useTheme } from '@/lib/theme';
 import Colors from '@/constants/colors';
-import { getApiUrl, getAuthToken } from '@/lib/query-client';
 
 export default function MyTicketsScreen() {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
-  const [tickets, setTickets] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
   const webTop = Platform.OS === 'web' ? 67 : 0;
 
-  const fetchTickets = useCallback(async () => {
-    try {
-      const token = await getAuthToken();
-      const base = getApiUrl();
-      const url = new URL('/api/events/my-tickets', base);
-      url.searchParams.set('_t', Date.now().toString());
-      const res = await fetch(url.toString(), {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-        cache: 'no-store' as any,
-      });
-      if (res.ok) {
-        const json = await res.json();
-        setTickets(json.tickets || []);
-      }
-    } catch {} finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, []);
+  const { data, isLoading: loading, refetch } = useQuery<{ tickets: any[] }>({
+    queryKey: ['/api/events/my-tickets'],
+    staleTime: 0,
+  });
 
-  useEffect(() => { fetchTickets(); }, [fetchTickets]);
+  const tickets = data?.tickets || [];
 
   const upcoming = tickets.filter(t => new Date(t.eventDate) >= new Date() && t.status !== 'canceled');
   const past = tickets.filter(t => new Date(t.eventDate) < new Date() || t.status === 'canceled');
@@ -168,7 +151,7 @@ export default function MyTicketsScreen() {
           contentContainerStyle={{ padding: 16, gap: 10, paddingBottom: insets.bottom + (Platform.OS === 'web' ? 34 : 20) }}
           showsVerticalScrollIndicator={false}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); fetchTickets(); }} tintColor={Colors.primary} colors={[Colors.primary]} />
+            <RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); refetch().finally(() => setRefreshing(false)); }} tintColor={Colors.primary} colors={[Colors.primary]} />
           }
           ListHeaderComponent={upcoming.length > 0 ? (
             <Text style={[s.sectionLabel, { color: theme.textSecondary }]}>UPCOMING ({upcoming.length})</Text>
