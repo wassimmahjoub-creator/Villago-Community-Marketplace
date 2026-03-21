@@ -94,10 +94,14 @@ export default function ChatScreen() {
   const isStreamingRef = useRef(false);
   const webTopInset = Platform.OS === 'web' ? 67 : 0;
 
-  const fetchDMConversations = useCallback(async () => {
+  const dmFetchedRef = useRef(false);
+
+  const fetchDMConversations = useCallback(async (showLoading = false) => {
     if (!isAuthenticated) return;
+    if (showLoading) setDmLoading(true);
     try {
-      const data = await apiRequest('GET', '/api/dm/conversations');
+      const res = await apiRequest('GET', '/api/dm/conversations');
+      const data = await res.json();
       setDmConversations(data.conversations || []);
     } catch {} finally {
       setDmLoading(false);
@@ -106,11 +110,11 @@ export default function ChatScreen() {
   }, [isAuthenticated]);
 
   useEffect(() => {
-    if (activeTab === 'messages' && isAuthenticated) {
-      setDmLoading(true);
-      fetchDMConversations();
+    if (activeTab === 'messages' && isAuthenticated && !dmFetchedRef.current) {
+      dmFetchedRef.current = true;
+      fetchDMConversations(true);
     }
-  }, [activeTab, isAuthenticated]);
+  }, [activeTab, isAuthenticated, fetchDMConversations]);
 
   const totalUnread = dmConversations.reduce((sum, c) => sum + c.unreadCount, 0);
 
