@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 
 const ROTATING_WORDS = [
   "your culture",
@@ -7,29 +7,12 @@ const ROTATING_WORDS = [
   "your journey",
 ];
 
-const PARTICLE_COUNT = 24;
-
-function generateParticles() {
-  return Array.from({ length: PARTICLE_COUNT }, (_, i) => ({
-    id: i,
-    x: Math.random() * 100,
-    y: Math.random() * 100,
-    size: Math.random() * 3 + 1.5,
-    duration: Math.random() * 20 + 15,
-    delay: Math.random() * -20,
-    opacity: Math.random() * 0.25 + 0.08,
-    driftX: (Math.random() - 0.5) * 30,
-    driftY: -(Math.random() * 40 + 10),
-  }));
-}
-
 export function WelcomeRedesign() {
   const [wordIndex, setWordIndex] = useState(0);
-  const [fadeClass, setFadeClass] = useState("opacity-100");
+  const [wordVisible, setWordVisible] = useState(true);
   const [loaded, setLoaded] = useState(false);
   const [lineVisible, setLineVisible] = useState(false);
   const [titleRevealed, setTitleRevealed] = useState(false);
-  const particlesRef = useRef(generateParticles());
 
   useEffect(() => {
     const t1 = setTimeout(() => setLoaded(true), 200);
@@ -44,11 +27,11 @@ export function WelcomeRedesign() {
 
   useEffect(() => {
     const interval = setInterval(() => {
-      setFadeClass("opacity-0");
+      setWordVisible(false);
       setTimeout(() => {
         setWordIndex((prev) => (prev + 1) % ROTATING_WORDS.length);
-        setFadeClass("opacity-100");
-      }, 300);
+        setWordVisible(true);
+      }, 350);
     }, 3000);
     return () => clearInterval(interval);
   }, []);
@@ -60,7 +43,6 @@ export function WelcomeRedesign() {
       style={{
         width: "100%",
         minHeight: "100vh",
-        background: "linear-gradient(160deg, #E8845C 0%, #F08C6A 30%, #D4784E 70%, #C06B42 100%)",
         display: "flex",
         flexDirection: "column",
         alignItems: "center",
@@ -76,19 +58,9 @@ export function WelcomeRedesign() {
           50% { background-position: 100% 50%; }
           100% { background-position: 0% 50%; }
         }
-        @keyframes float {
-          0%, 100% { transform: translate(0, 0); opacity: var(--p-opacity); }
-          25% { opacity: calc(var(--p-opacity) * 1.5); }
-          50% { transform: translate(var(--drift-x), var(--drift-y)); opacity: var(--p-opacity); }
-          75% { opacity: calc(var(--p-opacity) * 0.5); }
-        }
         @keyframes pulseGlow {
-          0%, 100% { transform: scale(1); opacity: 0.06; }
-          50% { transform: scale(1.15); opacity: 0.12; }
-        }
-        @keyframes shimmer {
-          0% { background-position: -200% center; }
-          100% { background-position: 200% center; }
+          0%, 100% { transform: translate(-50%, -50%) scale(1); opacity: 0.04; }
+          50% { transform: translate(-50%, -50%) scale(1.08); opacity: 0.08; }
         }
         .title-letter {
           display: inline-block;
@@ -102,8 +74,22 @@ export function WelcomeRedesign() {
           transform: translateY(0);
           filter: blur(0);
         }
-        .title-shimmer {
-          color: #FFFFFF;
+        .word-slide {
+          transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .word-slide.visible {
+          opacity: 1;
+          transform: translateY(0);
+        }
+        .word-slide.hidden {
+          opacity: 0;
+          transform: translateY(12px);
+        }
+        .sign-in-link {
+          transition: all 0.2s ease;
+        }
+        .sign-in-link:hover {
+          background: rgba(255,255,255,0.12) !important;
         }
       `}</style>
 
@@ -113,45 +99,45 @@ export function WelcomeRedesign() {
           inset: 0,
           backgroundSize: "200% 200%",
           background: "linear-gradient(160deg, #E8845C 0%, #F08C6A 25%, #D4784E 50%, #C06B42 75%, #E8845C 100%)",
-          animation: "gradientShift 12s ease infinite",
+          animation: "gradientShift 14s ease infinite",
         }}
       />
-
-      {particlesRef.current.map((p) => (
-        <div
-          key={p.id}
-          style={{
-            position: "absolute",
-            left: `${p.x}%`,
-            top: `${p.y}%`,
-            width: p.size,
-            height: p.size,
-            borderRadius: "50%",
-            backgroundColor: "rgba(255,255,255,0.9)",
-            "--p-opacity": p.opacity,
-            "--drift-x": `${p.driftX}px`,
-            "--drift-y": `${p.driftY}px`,
-            animation: `float ${p.duration}s ease-in-out infinite`,
-            animationDelay: `${p.delay}s`,
-            pointerEvents: "none",
-          } as React.CSSProperties}
-        />
-      ))}
 
       <div
         style={{
           position: "absolute",
-          top: "40%",
+          top: "38%",
           left: "50%",
-          transform: "translate(-50%, -50%)",
-          width: 400,
-          height: 400,
+          width: 350,
+          height: 350,
           borderRadius: "50%",
-          background: "radial-gradient(circle, rgba(255,255,255,0.08) 0%, transparent 60%)",
-          animation: "pulseGlow 6s ease-in-out infinite",
+          background: "radial-gradient(circle, rgba(255,255,255,0.06) 0%, transparent 55%)",
+          animation: "pulseGlow 8s ease-in-out infinite",
           pointerEvents: "none",
         }}
       />
+
+      <svg
+        style={{
+          position: "absolute",
+          bottom: 0,
+          left: 0,
+          width: "100%",
+          height: 220,
+          pointerEvents: "none",
+        }}
+        viewBox="0 0 400 220"
+        preserveAspectRatio="none"
+      >
+        <path
+          d="M0,120 C80,60 160,160 240,100 C320,40 360,80 400,70 L400,220 L0,220 Z"
+          fill="rgba(0,0,0,0.06)"
+        />
+        <path
+          d="M0,150 C100,100 200,180 300,130 C350,110 380,120 400,110 L400,220 L0,220 Z"
+          fill="rgba(0,0,0,0.04)"
+        />
+      </svg>
 
       <div
         style={{
@@ -181,7 +167,6 @@ export function WelcomeRedesign() {
         }}
       >
         <h1
-          className={titleRevealed ? "title-shimmer" : ""}
           style={{
             fontSize: 64,
             fontWeight: 700,
@@ -208,14 +193,15 @@ export function WelcomeRedesign() {
           style={{
             marginTop: 20,
             height: 30,
+            overflow: "hidden",
             opacity: loaded ? 1 : 0,
-            transform: loaded ? "translateY(0)" : "translateY(10px)",
-            transition: "all 0.6s ease 1.2s",
+            transition: "opacity 0.6s ease 1.2s",
           }}
         >
           <span
-            className={`transition-opacity duration-300 ${fadeClass}`}
+            className={`word-slide ${wordVisible ? "visible" : "hidden"}`}
             style={{
+              display: "inline-block",
               fontSize: 23,
               fontWeight: 500,
               color: "rgba(255,255,255,0.9)",
@@ -241,7 +227,7 @@ export function WelcomeRedesign() {
           display: "flex",
           flexDirection: "column",
           alignItems: "center",
-          gap: 14,
+          gap: 12,
           transform: loaded ? "translateY(0)" : "translateY(40px)",
           opacity: loaded ? 1 : 0,
           transition: "all 1s cubic-bezier(0.16, 1, 0.3, 1) 0.3s",
@@ -285,13 +271,16 @@ export function WelcomeRedesign() {
         </button>
 
         <button
+          className="sign-in-link"
           style={{
             background: "none",
-            border: "none",
-            padding: "14px 0",
+            border: "1px solid rgba(255,255,255,0.3)",
+            borderRadius: 14,
+            padding: "14px 24px",
+            width: "100%",
             fontSize: 15,
             fontWeight: 500,
-            color: "rgba(255,255,255,0.85)",
+            color: "rgba(255,255,255,0.9)",
             cursor: "pointer",
             fontFamily: "inherit",
           }}
@@ -303,10 +292,10 @@ export function WelcomeRedesign() {
           style={{
             width: lineVisible ? 50 : 0,
             height: 2,
-            backgroundColor: "rgba(255,255,255,0.4)",
+            backgroundColor: "rgba(255,255,255,0.3)",
             transition: "width 0.6s ease-out 1s",
             borderRadius: 1,
-            marginTop: 8,
+            marginTop: 10,
           }}
         />
       </div>
