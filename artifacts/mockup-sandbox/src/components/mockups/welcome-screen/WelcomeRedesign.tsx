@@ -104,11 +104,10 @@ export function WelcomeRedesign() {
           <span
             className={`transition-opacity duration-300 ${fadeClass}`}
             style={{
-              fontSize: 18,
-              fontWeight: 600,
-              color: "rgba(255,255,255,0.6)",
-              letterSpacing: 2.5,
-              textTransform: "uppercase",
+              fontSize: 20,
+              fontWeight: 500,
+              color: "rgba(255,255,255,0.9)",
+              letterSpacing: 0.5,
             }}
           >
             {ROTATING_WORDS[wordIndex]}
