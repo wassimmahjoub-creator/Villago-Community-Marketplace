@@ -205,7 +205,7 @@ export default function HomeScreen() {
         </Pressable>
 
         <LinearGradient colors={[Colors.primary + '12', Colors.primary + '05', 'transparent']} style={styles.heroSection}>
-          <Text style={[styles.heroTitle, { color: theme.text }]}>Find a professional who understands</Text>
+          <Text style={[styles.heroTitle, { color: theme.text }]}>A trusted community and professionals you can rely on</Text>
           <RNAnimated.Text style={[styles.heroHighlight, { opacity: wordFade }]}>{HERO_WORDS[wordIndex]}</RNAnimated.Text>
         </LinearGradient>
 
