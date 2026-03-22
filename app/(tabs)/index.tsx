@@ -2,6 +2,7 @@ import React, { useRef, useEffect, useState, useCallback } from 'react';
 import {
   View,
   Text,
+  Image,
   StyleSheet,
   ScrollView,
   Pressable,
@@ -177,7 +178,11 @@ export default function HomeScreen() {
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <View style={[styles.header, { paddingTop: insets.top + webTopInset + 8, backgroundColor: theme.surface, borderBottomColor: theme.border }]}>
         <View style={styles.headerLeft}>
-          <Text style={styles.logoText}>VillaGo</Text>
+          <Image
+            source={require('@/assets/images/splash-icon.png')}
+            style={styles.logoImage}
+            resizeMode="contain"
+          />
           <Text style={[styles.headerTitle, { color: theme.text }]}>Your kind of pro.</Text>
         </View>
         <Pressable style={[styles.headerIcon, { backgroundColor: theme.surfaceSecondary }]}>
@@ -356,8 +361,8 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingBottom: 12, borderBottomWidth: 1 },
-  headerLeft: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
-  logoText: { fontSize: 30, fontFamily: 'Inter_700Bold', color: '#F08C6A', letterSpacing: -0.5 },
+  headerLeft: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  logoImage: { width: 110, height: 32, borderRadius: 6 },
   headerTitle: { fontSize: 13, fontFamily: 'Inter_600SemiBold', letterSpacing: -0.1 },
   headerIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   scroll: { flex: 1 },
