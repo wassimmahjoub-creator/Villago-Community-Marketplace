@@ -46,6 +46,7 @@ interface SubscriptionInfo {
 }
 
 const HERO_WORDS = ['your culture', 'your language', 'your journey'];
+const HEADER_WORDS = ['your community', 'your culture', 'your language'];
 
 function UpgradeModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const theme = useTheme();
@@ -91,12 +92,14 @@ export default function HomeScreen() {
   const theme = useTheme();
   const { currentUser, isAuthenticated } = useApp();
   const [wordIndex, setWordIndex] = useState(0);
+  const [headerWordIndex, setHeaderWordIndex] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [upcomingEvents, setUpcomingEvents] = useState<CommunityEvent[]>([]);
   const [subscription, setSubscription] = useState<SubscriptionInfo | null>(null);
   const [showUpgrade, setShowUpgrade] = useState(false);
   const wordFade = useRef(new RNAnimated.Value(1)).current;
+  const headerWordFade = useRef(new RNAnimated.Value(1)).current;
 
   const hasPaidSub = subscription?.status === 'active' && (subscription.tier === 'pro' || subscription.tier === 'premium');
 
@@ -126,6 +129,16 @@ export default function HomeScreen() {
   useEffect(() => {
     const timer = setTimeout(() => setIsLoading(false), 1200);
     return () => clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      RNAnimated.timing(headerWordFade, { toValue: 0, duration: 250, useNativeDriver: true }).start(() => {
+        setHeaderWordIndex(prev => (prev + 1) % HEADER_WORDS.length);
+        RNAnimated.timing(headerWordFade, { toValue: 1, duration: 250, useNativeDriver: true }).start();
+      });
+    }, 2500);
+    return () => clearInterval(interval);
   }, []);
 
   useEffect(() => {
@@ -178,7 +191,7 @@ export default function HomeScreen() {
       <View style={[styles.header, { paddingTop: insets.top + webTopInset + 8, backgroundColor: theme.surface, borderBottomColor: theme.border }]}>
         <View style={styles.headerLeft}>
           <Text style={styles.logoText}>Villago</Text>
-          <Text style={[styles.headerTitle, { color: theme.text }]}>Your kind of pro.</Text>
+          <RNAnimated.Text style={[styles.headerTitle, { color: theme.textSecondary, opacity: headerWordFade }]}>{HEADER_WORDS[headerWordIndex]}</RNAnimated.Text>
         </View>
         <Pressable style={[styles.headerIcon, { backgroundColor: theme.surfaceSecondary }]}>
           <Feather name="bell" size={20} color={theme.textSecondary} />
