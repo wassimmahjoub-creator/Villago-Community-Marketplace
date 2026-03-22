@@ -880,7 +880,7 @@ export class DatabaseStorage implements IStorage {
 
     const enriched = [];
     for (const q of questions) {
-      const [author] = await db.select({ name: users.name }).from(users).where(eq(users.id, q.userId));
+      const [author] = await db.select({ name: users.name, reputationScore: users.reputationScore, bestAnswerCount: users.bestAnswerCount }).from(users).where(eq(users.id, q.userId));
       const [community] = q.communityId
         ? await db.select({ name: communities.name }).from(communities).where(eq(communities.id, q.communityId))
         : [null];
@@ -897,6 +897,8 @@ export class DatabaseStorage implements IStorage {
       enriched.push({
         ...q,
         authorName: q.isAnonymous ? 'Anonymous' : (author?.name || 'Unknown'),
+        authorReputation: q.isAnonymous ? 0 : (author?.reputationScore || 0),
+        authorBestAnswers: q.isAnonymous ? 0 : (author?.bestAnswerCount || 0),
         communityName: community?.name || null,
         hasUpvoted,
         hasBookmarked,
@@ -908,7 +910,7 @@ export class DatabaseStorage implements IStorage {
   async getQuestionById(id: number, userId?: string): Promise<any | null> {
     const [q] = await db.select().from(communityQuestions).where(eq(communityQuestions.id, id));
     if (!q) return null;
-    const [author] = await db.select({ name: users.name }).from(users).where(eq(users.id, q.userId));
+    const [author] = await db.select({ name: users.name, reputationScore: users.reputationScore, bestAnswerCount: users.bestAnswerCount }).from(users).where(eq(users.id, q.userId));
     const [community] = q.communityId
       ? await db.select({ name: communities.name }).from(communities).where(eq(communities.id, q.communityId))
       : [null];
@@ -925,13 +927,15 @@ export class DatabaseStorage implements IStorage {
     return {
       ...q,
       authorName: q.isAnonymous ? 'Anonymous' : (author?.name || 'Unknown'),
+      authorReputation: q.isAnonymous ? 0 : (author?.reputationScore || 0),
+      authorBestAnswers: q.isAnonymous ? 0 : (author?.bestAnswerCount || 0),
       communityName: community?.name || null,
       hasUpvoted,
       hasBookmarked,
     };
   }
 
-  async createQuestion(data: { userId: string; title: string; description: string; communityId?: string; category?: string; isAnonymous?: boolean }): Promise<CommunityQuestion> {
+  async createQuestion(data: { userId: string; title: string; description: string; communityId?: string; category?: string; isAnonymous?: boolean; imageUrl?: string }): Promise<CommunityQuestion> {
     const [q] = await db.insert(communityQuestions).values({
       userId: data.userId,
       title: data.title,
@@ -939,6 +943,7 @@ export class DatabaseStorage implements IStorage {
       communityId: data.communityId || null,
       category: (data.category as any) || 'other',
       isAnonymous: data.isAnonymous || false,
+      imageUrl: data.imageUrl || null,
     }).returning();
     return q;
   }
@@ -950,7 +955,7 @@ export class DatabaseStorage implements IStorage {
 
     const enriched = [];
     for (const r of replies) {
-      const [author] = await db.select({ name: users.name }).from(users).where(eq(users.id, r.userId));
+      const [author] = await db.select({ name: users.name, reputationScore: users.reputationScore, bestAnswerCount: users.bestAnswerCount }).from(users).where(eq(users.id, r.userId));
       let hasUpvoted = false;
       if (userId) {
         const [uv] = await db.select().from(replyUpvotes)
@@ -960,6 +965,8 @@ export class DatabaseStorage implements IStorage {
       enriched.push({
         ...r,
         authorName: r.isAnonymous ? 'Anonymous' : (author?.name || 'Unknown'),
+        authorReputation: r.isAnonymous ? 0 : (author?.reputationScore || 0),
+        authorBestAnswers: r.isAnonymous ? 0 : (author?.bestAnswerCount || 0),
         hasUpvoted,
       });
     }
@@ -982,34 +989,48 @@ export class DatabaseStorage implements IStorage {
   async toggleQuestionUpvote(questionId: number, userId: string): Promise<boolean> {
     const [existing] = await db.select().from(questionUpvotes)
       .where(and(eq(questionUpvotes.questionId, questionId), eq(questionUpvotes.userId, userId)));
+    const [question] = await db.select({ userId: communityQuestions.userId }).from(communityQuestions).where(eq(communityQuestions.id, questionId));
     if (existing) {
       await db.delete(questionUpvotes).where(eq(questionUpvotes.id, existing.id));
       await db.update(communityQuestions)
         .set({ upvoteCount: sql`GREATEST(${communityQuestions.upvoteCount} - 1, 0)` })
         .where(eq(communityQuestions.id, questionId));
+      if (question && question.userId !== userId) {
+        await db.update(users).set({ reputationScore: sql`GREATEST(${users.reputationScore} - 1, 0)` }).where(eq(users.id, question.userId));
+      }
       return false;
     }
     await db.insert(questionUpvotes).values({ questionId, userId });
     await db.update(communityQuestions)
       .set({ upvoteCount: sql`${communityQuestions.upvoteCount} + 1` })
       .where(eq(communityQuestions.id, questionId));
+    if (question && question.userId !== userId) {
+      await db.update(users).set({ reputationScore: sql`${users.reputationScore} + 1` }).where(eq(users.id, question.userId));
+    }
     return true;
   }
 
   async toggleReplyUpvote(replyId: number, userId: string): Promise<boolean> {
     const [existing] = await db.select().from(replyUpvotes)
       .where(and(eq(replyUpvotes.replyId, replyId), eq(replyUpvotes.userId, userId)));
+    const [reply] = await db.select({ userId: communityReplies.userId }).from(communityReplies).where(eq(communityReplies.id, replyId));
     if (existing) {
       await db.delete(replyUpvotes).where(eq(replyUpvotes.id, existing.id));
       await db.update(communityReplies)
         .set({ upvoteCount: sql`GREATEST(${communityReplies.upvoteCount} - 1, 0)` })
         .where(eq(communityReplies.id, replyId));
+      if (reply && reply.userId !== userId) {
+        await db.update(users).set({ reputationScore: sql`GREATEST(${users.reputationScore} - 1, 0)` }).where(eq(users.id, reply.userId));
+      }
       return false;
     }
     await db.insert(replyUpvotes).values({ replyId, userId });
     await db.update(communityReplies)
       .set({ upvoteCount: sql`${communityReplies.upvoteCount} + 1` })
       .where(eq(communityReplies.id, replyId));
+    if (reply && reply.userId !== userId) {
+      await db.update(users).set({ reputationScore: sql`${users.reputationScore} + 1` }).where(eq(users.id, reply.userId));
+    }
     return true;
   }
 
@@ -1030,6 +1051,14 @@ export class DatabaseStorage implements IStorage {
     const [reply] = await db.select().from(communityReplies)
       .where(and(eq(communityReplies.id, replyId), eq(communityReplies.questionId, questionId)));
     if (!reply) return false;
+    const [prevBest] = await db.select().from(communityReplies)
+      .where(and(eq(communityReplies.questionId, questionId), eq(communityReplies.isBestAnswer, true)));
+    if (prevBest && prevBest.id !== replyId) {
+      await db.update(users).set({
+        reputationScore: sql`GREATEST(${users.reputationScore} - 5, 0)`,
+        bestAnswerCount: sql`GREATEST(${users.bestAnswerCount} - 1, 0)`,
+      }).where(eq(users.id, prevBest.userId));
+    }
     await db.update(communityReplies)
       .set({ isBestAnswer: false })
       .where(eq(communityReplies.questionId, questionId));
@@ -1039,6 +1068,12 @@ export class DatabaseStorage implements IStorage {
     await db.update(communityQuestions)
       .set({ isSolved: true, solvedReplyId: replyId })
       .where(eq(communityQuestions.id, questionId));
+    if (!prevBest || prevBest.id !== replyId) {
+      await db.update(users).set({
+        reputationScore: sql`${users.reputationScore} + 5`,
+        bestAnswerCount: sql`${users.bestAnswerCount} + 1`,
+      }).where(eq(users.id, reply.userId));
+    }
     return true;
   }
 

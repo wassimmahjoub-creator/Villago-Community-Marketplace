@@ -11,6 +11,7 @@ import {
   useColorScheme,
   Alert,
   KeyboardAvoidingView,
+  Image,
 } from 'react-native';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -28,8 +29,11 @@ type Question = {
   category: string;
   communityName: string | null;
   authorName: string;
+  authorReputation: number;
+  authorBestAnswers: number;
   isAnonymous: boolean;
   isSolved: boolean;
+  imageUrl: string | null;
   upvoteCount: number;
   replyCount: number;
   hasUpvoted: boolean;
@@ -42,6 +46,8 @@ type Reply = {
   userId: string;
   content: string;
   authorName: string;
+  authorReputation: number;
+  authorBestAnswers: number;
   isAnonymous: boolean;
   isBestAnswer: boolean;
   upvoteCount: number;
@@ -230,7 +236,20 @@ export default function QuestionDetailScreen() {
           </Text>
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={[styles.replyAuthor, { color: theme.text }]}>{item.authorName}</Text>
+          <View style={styles.authorNameRow}>
+            <Text style={[styles.replyAuthor, { color: theme.text }]}>{item.authorName}</Text>
+            {item.authorReputation > 0 && (
+              <View style={[styles.repBadge, { backgroundColor: item.authorReputation >= 10 ? Colors.accent + '15' : theme.surfaceSecondary }]}>
+                <Ionicons name="star" size={10} color={item.authorReputation >= 10 ? Colors.accent : theme.textTertiary} />
+                <Text style={[styles.repText, { color: item.authorReputation >= 10 ? Colors.accent : theme.textTertiary }]}>{item.authorReputation}</Text>
+              </View>
+            )}
+            {item.authorReputation >= 10 && (
+              <View style={[styles.helpfulBadge, { backgroundColor: Colors.accent + '15' }]}>
+                <Text style={[styles.helpfulText, { color: Colors.accent }]}>Helpful</Text>
+              </View>
+            )}
+          </View>
           <Text style={[styles.replyTime, { color: theme.textTertiary }]}>{timeAgo(item.createdAt)}</Text>
         </View>
         <View style={styles.replyActions}>
@@ -281,7 +300,20 @@ export default function QuestionDetailScreen() {
             </Text>
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={[styles.questionAuthor, { color: theme.text }]}>{question.authorName}</Text>
+            <View style={styles.authorNameRow}>
+              <Text style={[styles.questionAuthor, { color: theme.text }]}>{question.authorName}</Text>
+              {question.authorReputation > 0 && (
+                <View style={[styles.repBadge, { backgroundColor: question.authorReputation >= 10 ? Colors.accent + '15' : theme.surfaceSecondary }]}>
+                  <Ionicons name="star" size={10} color={question.authorReputation >= 10 ? Colors.accent : theme.textTertiary} />
+                  <Text style={[styles.repText, { color: question.authorReputation >= 10 ? Colors.accent : theme.textTertiary }]}>{question.authorReputation}</Text>
+                </View>
+              )}
+              {question.authorReputation >= 10 && (
+                <View style={[styles.helpfulBadge, { backgroundColor: Colors.accent + '15' }]}>
+                  <Text style={[styles.helpfulText, { color: Colors.accent }]}>Helpful</Text>
+                </View>
+              )}
+            </View>
             <Text style={[styles.questionTime, { color: theme.textTertiary }]}>{timeAgo(question.createdAt)}</Text>
           </View>
           <Pressable onPress={() => handleReport(question.id)}>
@@ -291,6 +323,14 @@ export default function QuestionDetailScreen() {
 
         <Text style={[styles.questionTitleFull, { color: theme.text }]}>{question.title}</Text>
         <Text style={[styles.questionDescFull, { color: theme.textSecondary }]}>{question.description}</Text>
+
+        {question.imageUrl && (
+          <Image
+            source={{ uri: question.imageUrl.startsWith('/') ? new URL(question.imageUrl, getApiUrl()).toString() : question.imageUrl }}
+            style={styles.questionDetailImage}
+            resizeMode="cover"
+          />
+        )}
 
         <View style={styles.tagRow}>
           {question.communityName && (
@@ -659,5 +699,38 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 2,
+  },
+  authorNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexWrap: 'wrap',
+  },
+  repBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 8,
+  },
+  repText: {
+    fontSize: 10,
+    fontFamily: 'Inter_600SemiBold',
+  },
+  helpfulBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 8,
+  },
+  helpfulText: {
+    fontSize: 10,
+    fontFamily: 'Inter_600SemiBold',
+  },
+  questionDetailImage: {
+    width: '100%',
+    height: 200,
+    borderRadius: 12,
+    marginBottom: 14,
   },
 });

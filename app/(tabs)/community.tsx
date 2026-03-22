@@ -13,11 +13,13 @@ import {
   useColorScheme,
   Switch,
   Alert,
+  Image,
 } from 'react-native';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
+import * as ImagePicker from 'expo-image-picker';
 import Colors from '@/constants/colors';
 import { useApp } from '@/lib/store';
 import { getApiUrl, getAuthToken, apiRequest } from '@/lib/query-client';
@@ -49,8 +51,11 @@ type Question = {
   category: string;
   communityName: string | null;
   authorName: string;
+  authorReputation: number;
+  authorBestAnswers: number;
   isAnonymous: boolean;
   isSolved: boolean;
+  imageUrl: string | null;
   upvoteCount: number;
   replyCount: number;
   hasUpvoted: boolean;
@@ -97,6 +102,7 @@ export default function CommunityScreen() {
   const [askCategory, setAskCategory] = useState('other');
   const [askCommunityId, setAskCommunityId] = useState('');
   const [askAnonymous, setAskAnonymous] = useState(false);
+  const [askImage, setAskImage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [userCommunities, setUserCommunities] = useState<Array<{ id: string; name: string }>>([]);
   const [showCategoryPicker, setShowCategoryPicker] = useState(false);
@@ -180,11 +186,50 @@ export default function CommunityScreen() {
     } catch {}
   };
 
+  const pickImage = async () => {
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        quality: 0.8,
+      });
+      if (!result.canceled && result.assets[0]) {
+        setAskImage(result.assets[0].uri);
+      }
+    } catch {}
+  };
+
+  const uploadImage = async (uri: string): Promise<string | null> => {
+    try {
+      const token = await getAuthToken();
+      const formData = new FormData();
+      const filename = uri.split('/').pop() || 'photo.jpg';
+      const match = /\.(\w+)$/.exec(filename);
+      const type = match ? `image/${match[1]}` : 'image/jpeg';
+      formData.append('file', { uri, name: filename, type } as any);
+      const res = await globalThis.fetch(new URL('/api/upload', getApiUrl()).toString(), {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        body: formData,
+      });
+      if (res.ok) {
+        const data = await res.json();
+        return data.url;
+      }
+    } catch {}
+    return null;
+  };
+
   const handleSubmitQuestion = async () => {
     if (!askTitle.trim() || !askDescription.trim()) return;
     setIsSubmitting(true);
     try {
       const token = await getAuthToken();
+      let imageUrl: string | undefined;
+      if (askImage) {
+        const uploaded = await uploadImage(askImage);
+        if (uploaded) imageUrl = uploaded;
+      }
       const res = await globalThis.fetch(new URL('/api/community/questions', getApiUrl()).toString(), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
@@ -194,6 +239,7 @@ export default function CommunityScreen() {
           communityId: askCommunityId || undefined,
           category: askCategory,
           isAnonymous: askAnonymous,
+          imageUrl,
         }),
       });
       if (res.ok) {
@@ -204,6 +250,7 @@ export default function CommunityScreen() {
         setAskCategory('other');
         setAskCommunityId('');
         setAskAnonymous(false);
+        setAskImage(null);
         fetchQuestions();
       }
     } catch {}
@@ -222,7 +269,20 @@ export default function CommunityScreen() {
           </Text>
         </View>
         <View style={styles.questionMeta}>
-          <Text style={[styles.authorName, { color: theme.text }]}>{item.authorName}</Text>
+          <View style={styles.authorRow}>
+            <Text style={[styles.authorName, { color: theme.text }]}>{item.authorName}</Text>
+            {item.authorReputation > 0 && (
+              <View style={[styles.repBadge, { backgroundColor: item.authorReputation >= 10 ? Colors.accent + '15' : theme.surfaceSecondary }]}>
+                <Ionicons name="star" size={10} color={item.authorReputation >= 10 ? Colors.accent : theme.textTertiary} />
+                <Text style={[styles.repText, { color: item.authorReputation >= 10 ? Colors.accent : theme.textTertiary }]}>{item.authorReputation}</Text>
+              </View>
+            )}
+            {item.authorReputation >= 10 && (
+              <View style={[styles.helpfulBadge, { backgroundColor: Colors.accent + '15' }]}>
+                <Text style={[styles.helpfulText, { color: Colors.accent }]}>Helpful</Text>
+              </View>
+            )}
+          </View>
           <View style={styles.metaRow}>
             {item.communityName && (
               <View style={[styles.communityBadge, { backgroundColor: Colors.secondary + '15' }]}>
@@ -244,6 +304,14 @@ export default function CommunityScreen() {
 
       <Text style={[styles.questionTitle, { color: theme.text }]} numberOfLines={2}>{item.title}</Text>
       <Text style={[styles.questionDesc, { color: theme.textSecondary }]} numberOfLines={2}>{item.description}</Text>
+
+      {item.imageUrl && (
+        <Image
+          source={{ uri: item.imageUrl.startsWith('/') ? new URL(item.imageUrl, getApiUrl()).toString() : item.imageUrl }}
+          style={styles.questionImage}
+          resizeMode="cover"
+        />
+      )}
 
       <View style={styles.questionFooter}>
         <View style={styles.footerLeft}>
@@ -432,6 +500,24 @@ export default function CommunityScreen() {
                       <Text style={[styles.pickerOptionText, { color: theme.text }]}>{cat.label}</Text>
                     </Pressable>
                   ))}
+                </View>
+              )}
+
+              <Pressable
+                style={[styles.imagePickerBtn, { borderColor: theme.border, backgroundColor: theme.surfaceSecondary }]}
+                onPress={pickImage}
+              >
+                <Ionicons name="image-outline" size={20} color={theme.textSecondary} />
+                <Text style={[styles.imagePickerText, { color: theme.textSecondary }]}>
+                  {askImage ? 'Change image' : 'Attach an image'}
+                </Text>
+              </Pressable>
+              {askImage && (
+                <View style={styles.imagePreviewWrap}>
+                  <Image source={{ uri: askImage }} style={styles.imagePreview} resizeMode="cover" />
+                  <Pressable style={styles.imageRemoveBtn} onPress={() => setAskImage(null)}>
+                    <Ionicons name="close-circle" size={22} color={Colors.error} />
+                  </Pressable>
                 </View>
               )}
 
@@ -767,5 +853,67 @@ const styles = StyleSheet.create({
     color: '#FFF',
     fontSize: 16,
     fontFamily: 'Inter_600SemiBold',
+  },
+  authorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexWrap: 'wrap',
+  },
+  repBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 8,
+  },
+  repText: {
+    fontSize: 10,
+    fontFamily: 'Inter_600SemiBold',
+  },
+  helpfulBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 8,
+  },
+  helpfulText: {
+    fontSize: 10,
+    fontFamily: 'Inter_600SemiBold',
+  },
+  questionImage: {
+    width: '100%',
+    height: 160,
+    borderRadius: 10,
+    marginBottom: 12,
+  },
+  imagePickerBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    marginBottom: 12,
+  },
+  imagePickerText: {
+    fontSize: 14,
+    fontFamily: 'Inter_500Medium',
+  },
+  imagePreviewWrap: {
+    marginBottom: 12,
+    position: 'relative',
+  },
+  imagePreview: {
+    width: '100%',
+    height: 140,
+    borderRadius: 10,
+  },
+  imageRemoveBtn: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
   },
 });

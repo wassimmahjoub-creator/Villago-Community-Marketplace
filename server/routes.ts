@@ -10,7 +10,7 @@ import { createCheckoutSession, createPromotionCheckout, createCustomerPortalSes
 import { streamAIChat } from "./ai-chat";
 import { sendTicketConfirmationEmail } from "./email";
 import { db } from "./db";
-import { conversations, messages, savedVendors } from "@shared/schema";
+import { conversations, messages, savedVendors, users } from "@shared/schema";
 import { eq, desc, and } from "drizzle-orm";
 
 export async function registerRoutes(app: Express): Promise<Server> {
@@ -1140,6 +1140,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/community/reputation", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const [user] = await db.select({
+        reputationScore: users.reputationScore,
+        bestAnswerCount: users.bestAnswerCount,
+      }).from(users).where(eq(users.id, req.userId!));
+      return res.json({ reputationScore: user?.reputationScore || 0, bestAnswerCount: user?.bestAnswerCount || 0 });
+    } catch (err) {
+      console.error("Get reputation error:", err);
+      return res.status(500).json({ message: "Failed to fetch reputation" });
+    }
+  });
+
   app.get("/api/community/questions", async (req, res) => {
     try {
       const { category, communityId, sort } = req.query;
@@ -1191,9 +1204,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/community/questions", authMiddleware, async (req: AuthRequest, res) => {
     try {
-      const { title, description, communityId, category, isAnonymous } = req.body;
+      const { title, description, communityId, category, isAnonymous, imageUrl } = req.body;
       if (!title?.trim() || !description?.trim()) {
         return res.status(400).json({ message: "Title and description are required" });
+      }
+      let validImageUrl: string | undefined;
+      if (imageUrl && typeof imageUrl === 'string' && imageUrl.startsWith('/uploads/')) {
+        validImageUrl = imageUrl;
       }
       const question = await storage.createQuestion({
         userId: req.userId!,
@@ -1202,6 +1219,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         communityId,
         category,
         isAnonymous,
+        imageUrl: validImageUrl,
       });
       return res.status(201).json(question);
     } catch (err) {

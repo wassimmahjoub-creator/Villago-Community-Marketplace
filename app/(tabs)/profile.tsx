@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -7,13 +7,14 @@ import {
   Pressable,
   Platform,
 } from 'react-native';
-import { Feather } from '@expo/vector-icons';
+import { Feather, Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useTheme } from '@/lib/theme';
 import { useApp } from '@/lib/store';
 import { useToast } from '@/components/Toast';
 import Colors from '@/constants/colors';
+import { getApiUrl, getAuthToken } from '@/lib/query-client';
 
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
@@ -21,6 +22,22 @@ export default function ProfileScreen() {
   const { currentUser, userType, savedVendors, logout, isAuthenticated } = useApp();
   const { showToast } = useToast();
   const webTopInset = Platform.OS === 'web' ? 67 : 0;
+
+  const [reputation, setReputation] = useState({ reputationScore: 0, bestAnswerCount: 0 });
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      (async () => {
+        try {
+          const token = await getAuthToken();
+          const res = await globalThis.fetch(new URL('/api/community/reputation', getApiUrl()).toString(), {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          if (res.ok) setReputation(await res.json());
+        } catch {}
+      })();
+    }
+  }, [isAuthenticated]);
 
   const communities = currentUser?.communities || [];
   const primaryCommunity = communities.find(c => c.isPrimary);
@@ -80,10 +97,28 @@ export default function ProfileScreen() {
           </View>
           <View style={[styles.statDivider, { backgroundColor: theme.border }]} />
           <View style={styles.statItem}>
-            <Text style={[styles.statNumber, { color: theme.text }]}>0</Text>
-            <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Reviews</Text>
+            <View style={styles.repStatRow}>
+              <Ionicons name="star" size={14} color={reputation.reputationScore >= 10 ? Colors.accent : theme.textSecondary} />
+              <Text style={[styles.statNumber, { color: theme.text }]}>{reputation.reputationScore}</Text>
+            </View>
+            <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Reputation</Text>
+          </View>
+          <View style={[styles.statDivider, { backgroundColor: theme.border }]} />
+          <View style={styles.statItem}>
+            <Text style={[styles.statNumber, { color: theme.text }]}>{reputation.bestAnswerCount}</Text>
+            <Text style={[styles.statLabel, { color: theme.textSecondary }]}>Best Answers</Text>
           </View>
         </View>
+
+        {reputation.reputationScore >= 10 && (
+          <View style={[styles.helpfulMemberBanner, { backgroundColor: Colors.accent + '12' }]}>
+            <Ionicons name="ribbon" size={18} color={Colors.accent} />
+            <View>
+              <Text style={[styles.helpfulMemberTitle, { color: Colors.accent }]}>Helpful Member</Text>
+              <Text style={[styles.helpfulMemberDesc, { color: theme.textSecondary }]}>Recognized for quality community contributions</Text>
+            </View>
+          </View>
+        )}
 
         {communities.length > 0 && (
           <View style={styles.section}>
@@ -234,4 +269,28 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   logoutText: { fontSize: 15, fontFamily: 'Inter_500Medium', color: '#EF4444' },
+  repStatRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  helpfulMemberBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginHorizontal: 20,
+    marginBottom: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 12,
+  },
+  helpfulMemberTitle: {
+    fontSize: 14,
+    fontFamily: 'Inter_600SemiBold',
+  },
+  helpfulMemberDesc: {
+    fontSize: 12,
+    fontFamily: 'Inter_400Regular',
+    marginTop: 2,
+  },
 });
