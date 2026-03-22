@@ -89,7 +89,7 @@ export function WelcomeRedesign() {
       >
         <h1
           style={{
-            fontSize: 56,
+            fontSize: 64,
             fontWeight: 700,
             color: "#FFFFFF",
             margin: 0,
@@ -104,7 +104,7 @@ export function WelcomeRedesign() {
           <span
             className={`transition-opacity duration-300 ${fadeClass}`}
             style={{
-              fontSize: 20,
+              fontSize: 23,
               fontWeight: 500,
               color: "rgba(255,255,255,0.9)",
               letterSpacing: 0.5,
