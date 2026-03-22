@@ -87,6 +87,8 @@ VillaGo (villago.io) is a mobile-first community marketplace app that connects d
 - `/vendor/[id]` - Vendor profile detail with Message button
 - `/vendor/dashboard` - Vendor dashboard (analytics, subscriptions, boosts)
 - `/vendor/pricing` - Subscription plans & pricing (Basic/Pro/Premium, monthly/yearly toggle)
+- `/(tabs)/community` - Community Q&A feed (category filters, sort, +Ask modal, upvote, bookmark)
+- `/community/[id]` - Question detail (replies, upvote, bookmark, best answer, report, anonymous posting)
 - `/booking` - Appointment booking
 - `/chat` - VillaGo AI Assistant (real AI with streaming, vendor search, feedback)
 - `/referrals` - Referral rewards program

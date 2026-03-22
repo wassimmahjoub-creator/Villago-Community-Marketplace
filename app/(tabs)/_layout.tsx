@@ -51,12 +51,18 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
+        name="community"
+        options={{
+          title: "Community",
+          tabBarIcon: ({ color, focused }) => (
+            <Ionicons name={focused ? "people" : "people-outline"} size={26} color={color} />
+          ),
+        }}
+      />
+      <Tabs.Screen
         name="search"
         options={{
-          title: "Discover",
-          tabBarIcon: ({ color, focused }) => (
-            <MaterialCommunityIcons name={focused ? "compass" : "compass-outline"} size={26} color={color} />
-          ),
+          href: null,
         }}
       />
       <Tabs.Screen

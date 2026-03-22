@@ -122,6 +122,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/user/communities", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const communities = await storage.getUserCommunities(req.userId!);
+      return res.json({ communities });
+    } catch (err) {
+      console.error("Get user communities error:", err);
+      return res.status(500).json({ message: "Failed to fetch user communities" });
+    }
+  });
+
   app.post("/api/user/communities", authMiddleware, async (req: AuthRequest, res) => {
     try {
       const { communityIds, primaryId } = req.body;
@@ -1127,6 +1137,165 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (filePath) {
         try { (await import("fs")).unlinkSync(filePath); } catch {}
       }
+    }
+  });
+
+  app.get("/api/community/questions", async (req, res) => {
+    try {
+      const { category, communityId, sort } = req.query;
+      let userId: string | undefined;
+      const authHeader = req.headers.authorization;
+      if (authHeader?.startsWith('Bearer ')) {
+        const decoded = verifyToken(authHeader.split(' ')[1]);
+        if (decoded) userId = decoded.userId;
+      }
+      const questions = await storage.getQuestions({
+        category: category as string,
+        communityId: communityId as string,
+        sort: sort as string,
+        userId,
+      });
+      return res.json(questions);
+    } catch (err) {
+      console.error("Get questions error:", err);
+      return res.status(500).json({ message: "Failed to fetch questions" });
+    }
+  });
+
+  app.get("/api/community/questions/bookmarked", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const questions = await storage.getBookmarkedQuestions(req.userId!);
+      return res.json(questions);
+    } catch (err) {
+      console.error("Get bookmarked questions error:", err);
+      return res.status(500).json({ message: "Failed to fetch bookmarked questions" });
+    }
+  });
+
+  app.get("/api/community/questions/:id", async (req, res) => {
+    try {
+      let userId: string | undefined;
+      const authHeader = req.headers.authorization;
+      if (authHeader?.startsWith('Bearer ')) {
+        const decoded = verifyToken(authHeader.split(' ')[1]);
+        if (decoded) userId = decoded.userId;
+      }
+      const question = await storage.getQuestionById(parseInt(req.params.id), userId);
+      if (!question) return res.status(404).json({ message: "Question not found" });
+      return res.json(question);
+    } catch (err) {
+      console.error("Get question error:", err);
+      return res.status(500).json({ message: "Failed to fetch question" });
+    }
+  });
+
+  app.post("/api/community/questions", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const { title, description, communityId, category, isAnonymous } = req.body;
+      if (!title?.trim() || !description?.trim()) {
+        return res.status(400).json({ message: "Title and description are required" });
+      }
+      const question = await storage.createQuestion({
+        userId: req.userId!,
+        title: title.trim(),
+        description: description.trim(),
+        communityId,
+        category,
+        isAnonymous,
+      });
+      return res.status(201).json(question);
+    } catch (err) {
+      console.error("Create question error:", err);
+      return res.status(500).json({ message: "Failed to create question" });
+    }
+  });
+
+  app.get("/api/community/questions/:id/replies", async (req, res) => {
+    try {
+      let userId: string | undefined;
+      const authHeader = req.headers.authorization;
+      if (authHeader?.startsWith('Bearer ')) {
+        const decoded = verifyToken(authHeader.split(' ')[1]);
+        if (decoded) userId = decoded.userId;
+      }
+      const replies = await storage.getReplies(parseInt(req.params.id), userId);
+      return res.json(replies);
+    } catch (err) {
+      console.error("Get replies error:", err);
+      return res.status(500).json({ message: "Failed to fetch replies" });
+    }
+  });
+
+  app.post("/api/community/questions/:id/replies", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const { content, isAnonymous } = req.body;
+      if (!content?.trim()) return res.status(400).json({ message: "Reply content is required" });
+      const reply = await storage.createReply({
+        questionId: parseInt(req.params.id),
+        userId: req.userId!,
+        content: content.trim(),
+        isAnonymous,
+      });
+      return res.status(201).json(reply);
+    } catch (err) {
+      console.error("Create reply error:", err);
+      return res.status(500).json({ message: "Failed to create reply" });
+    }
+  });
+
+  app.post("/api/community/questions/:id/upvote", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const upvoted = await storage.toggleQuestionUpvote(parseInt(req.params.id), req.userId!);
+      return res.json({ upvoted });
+    } catch (err) {
+      console.error("Toggle upvote error:", err);
+      return res.status(500).json({ message: "Failed to toggle upvote" });
+    }
+  });
+
+  app.post("/api/community/replies/:id/upvote", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const upvoted = await storage.toggleReplyUpvote(parseInt(req.params.id), req.userId!);
+      return res.json({ upvoted });
+    } catch (err) {
+      console.error("Toggle reply upvote error:", err);
+      return res.status(500).json({ message: "Failed to toggle upvote" });
+    }
+  });
+
+  app.post("/api/community/questions/:id/bookmark", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const bookmarked = await storage.toggleBookmark(parseInt(req.params.id), req.userId!);
+      return res.json({ bookmarked });
+    } catch (err) {
+      console.error("Toggle bookmark error:", err);
+      return res.status(500).json({ message: "Failed to toggle bookmark" });
+    }
+  });
+
+  app.put("/api/community/questions/:questionId/best-answer/:replyId", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const success = await storage.markBestAnswer(
+        parseInt(req.params.questionId),
+        parseInt(req.params.replyId),
+        req.userId!,
+      );
+      if (!success) return res.status(403).json({ message: "Only the question author can mark the best answer" });
+      return res.json({ success: true });
+    } catch (err) {
+      console.error("Mark best answer error:", err);
+      return res.status(500).json({ message: "Failed to mark best answer" });
+    }
+  });
+
+  app.post("/api/community/report", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const { questionId, replyId, reason } = req.body;
+      await storage.reportContent({ questionId, replyId, reporterId: req.userId!, reason });
+      return res.json({ success: true });
+    } catch (err) {
+      console.error("Report error:", err);
+      return res.status(500).json({ message: "Failed to submit report" });
     }
   });
 

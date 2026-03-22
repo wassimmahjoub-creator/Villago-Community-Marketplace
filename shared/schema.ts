@@ -236,6 +236,75 @@ export const savedVendors = pgTable("saved_vendors", {
   unique().on(table.userId, table.vendorId),
 ]);
 
+export const communityQuestions = pgTable("community_questions", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  description: text("description").notNull(),
+  communityId: varchar("community_id").references(() => communities.id, { onDelete: "set null" }),
+  category: text("category").$type<"legal" | "health" | "finance" | "food_catering" | "education" | "housing" | "immigration" | "business" | "technology" | "other">().default("other"),
+  isAnonymous: boolean("is_anonymous").default(false),
+  isSolved: boolean("is_solved").default(false),
+  solvedReplyId: integer("solved_reply_id"),
+  upvoteCount: integer("upvote_count").default(0),
+  replyCount: integer("reply_count").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const communityReplies = pgTable("community_replies", {
+  id: serial("id").primaryKey(),
+  questionId: integer("question_id").notNull().references(() => communityQuestions.id, { onDelete: "cascade" }),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  content: text("content").notNull(),
+  isAnonymous: boolean("is_anonymous").default(false),
+  isBestAnswer: boolean("is_best_answer").default(false),
+  upvoteCount: integer("upvote_count").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const questionUpvotes = pgTable("question_upvotes", {
+  id: serial("id").primaryKey(),
+  questionId: integer("question_id").notNull().references(() => communityQuestions.id, { onDelete: "cascade" }),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  unique().on(table.questionId, table.userId),
+]);
+
+export const replyUpvotes = pgTable("reply_upvotes", {
+  id: serial("id").primaryKey(),
+  replyId: integer("reply_id").notNull().references(() => communityReplies.id, { onDelete: "cascade" }),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  unique().on(table.replyId, table.userId),
+]);
+
+export const questionBookmarks = pgTable("question_bookmarks", {
+  id: serial("id").primaryKey(),
+  questionId: integer("question_id").notNull().references(() => communityQuestions.id, { onDelete: "cascade" }),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  unique().on(table.questionId, table.userId),
+]);
+
+export const questionReports = pgTable("question_reports", {
+  id: serial("id").primaryKey(),
+  questionId: integer("question_id").references(() => communityQuestions.id, { onDelete: "cascade" }),
+  replyId: integer("reply_id").references(() => communityReplies.id, { onDelete: "cascade" }),
+  reporterId: varchar("reporter_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  reason: text("reason"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export type CommunityQuestion = typeof communityQuestions.$inferSelect;
+export type CommunityReply = typeof communityReplies.$inferSelect;
+export type QuestionUpvote = typeof questionUpvotes.$inferSelect;
+export type ReplyUpvote = typeof replyUpvotes.$inferSelect;
+export type QuestionBookmark = typeof questionBookmarks.$inferSelect;
+export type QuestionReport = typeof questionReports.$inferSelect;
+
 export type UserCommunity = typeof userCommunities.$inferSelect;
 export type VendorProfile = typeof vendorProfiles.$inferSelect;
 export type SavedVendor = typeof savedVendors.$inferSelect;

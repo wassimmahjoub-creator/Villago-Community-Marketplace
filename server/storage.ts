@@ -15,6 +15,12 @@ import {
   promotionCampaigns,
   invoices,
   profileViews,
+  communityQuestions,
+  communityReplies,
+  questionUpvotes,
+  replyUpvotes,
+  questionBookmarks,
+  questionReports,
   type User,
   type Community,
   type VendorProfile,
@@ -28,6 +34,10 @@ import {
   type PromotionCampaign,
   type Invoice,
   type ProfileView,
+  type CommunityQuestion,
+  type CommunityReply,
+  type QuestionUpvote,
+  type QuestionBookmark,
 } from "@shared/schema";
 import { hashPassword } from "./auth";
 
@@ -847,6 +857,210 @@ export class DatabaseStorage implements IStorage {
     await db.insert(referrals).values({ referrerId: referrer.id, referredUserId: newUserId, status: 'completed', reward: 10 })
       .onConflictDoNothing();
     await db.update(users).set({ referredBy: referrer.id } as any).where(eq(users.id, newUserId));
+  }
+
+  async getQuestions(params: { category?: string; communityId?: string; sort?: string; userId?: string }): Promise<any[]> {
+    const conditions: any[] = [];
+    if (params.category && params.category !== 'all') {
+      conditions.push(eq(communityQuestions.category, params.category));
+    }
+    if (params.communityId) {
+      conditions.push(eq(communityQuestions.communityId, params.communityId));
+    }
+
+    let orderBy: any;
+    switch (params.sort) {
+      case 'popular': orderBy = desc(communityQuestions.upvoteCount); break;
+      case 'unanswered': conditions.push(eq(communityQuestions.replyCount, 0)); orderBy = desc(communityQuestions.createdAt); break;
+      default: orderBy = desc(communityQuestions.createdAt);
+    }
+
+    const where = conditions.length > 0 ? and(...conditions) : undefined;
+    const questions = await db.select().from(communityQuestions).where(where).orderBy(orderBy).limit(50);
+
+    const enriched = [];
+    for (const q of questions) {
+      const [author] = await db.select({ name: users.name }).from(users).where(eq(users.id, q.userId));
+      const [community] = q.communityId
+        ? await db.select({ name: communities.name }).from(communities).where(eq(communities.id, q.communityId))
+        : [null];
+      let hasUpvoted = false;
+      let hasBookmarked = false;
+      if (params.userId) {
+        const [uv] = await db.select().from(questionUpvotes)
+          .where(and(eq(questionUpvotes.questionId, q.id), eq(questionUpvotes.userId, params.userId)));
+        hasUpvoted = !!uv;
+        const [bk] = await db.select().from(questionBookmarks)
+          .where(and(eq(questionBookmarks.questionId, q.id), eq(questionBookmarks.userId, params.userId)));
+        hasBookmarked = !!bk;
+      }
+      enriched.push({
+        ...q,
+        authorName: q.isAnonymous ? 'Anonymous' : (author?.name || 'Unknown'),
+        communityName: community?.name || null,
+        hasUpvoted,
+        hasBookmarked,
+      });
+    }
+    return enriched;
+  }
+
+  async getQuestionById(id: number, userId?: string): Promise<any | null> {
+    const [q] = await db.select().from(communityQuestions).where(eq(communityQuestions.id, id));
+    if (!q) return null;
+    const [author] = await db.select({ name: users.name }).from(users).where(eq(users.id, q.userId));
+    const [community] = q.communityId
+      ? await db.select({ name: communities.name }).from(communities).where(eq(communities.id, q.communityId))
+      : [null];
+    let hasUpvoted = false;
+    let hasBookmarked = false;
+    if (userId) {
+      const [uv] = await db.select().from(questionUpvotes)
+        .where(and(eq(questionUpvotes.questionId, q.id), eq(questionUpvotes.userId, userId)));
+      hasUpvoted = !!uv;
+      const [bk] = await db.select().from(questionBookmarks)
+        .where(and(eq(questionBookmarks.questionId, q.id), eq(questionBookmarks.userId, userId)));
+      hasBookmarked = !!bk;
+    }
+    return {
+      ...q,
+      authorName: q.isAnonymous ? 'Anonymous' : (author?.name || 'Unknown'),
+      communityName: community?.name || null,
+      hasUpvoted,
+      hasBookmarked,
+    };
+  }
+
+  async createQuestion(data: { userId: string; title: string; description: string; communityId?: string; category?: string; isAnonymous?: boolean }): Promise<CommunityQuestion> {
+    const [q] = await db.insert(communityQuestions).values({
+      userId: data.userId,
+      title: data.title,
+      description: data.description,
+      communityId: data.communityId || null,
+      category: (data.category as any) || 'other',
+      isAnonymous: data.isAnonymous || false,
+    }).returning();
+    return q;
+  }
+
+  async getReplies(questionId: number, userId?: string): Promise<any[]> {
+    const replies = await db.select().from(communityReplies)
+      .where(eq(communityReplies.questionId, questionId))
+      .orderBy(desc(communityReplies.isBestAnswer), asc(communityReplies.createdAt));
+
+    const enriched = [];
+    for (const r of replies) {
+      const [author] = await db.select({ name: users.name }).from(users).where(eq(users.id, r.userId));
+      let hasUpvoted = false;
+      if (userId) {
+        const [uv] = await db.select().from(replyUpvotes)
+          .where(and(eq(replyUpvotes.replyId, r.id), eq(replyUpvotes.userId, userId)));
+        hasUpvoted = !!uv;
+      }
+      enriched.push({
+        ...r,
+        authorName: r.isAnonymous ? 'Anonymous' : (author?.name || 'Unknown'),
+        hasUpvoted,
+      });
+    }
+    return enriched;
+  }
+
+  async createReply(data: { questionId: number; userId: string; content: string; isAnonymous?: boolean }): Promise<CommunityReply> {
+    const [reply] = await db.insert(communityReplies).values({
+      questionId: data.questionId,
+      userId: data.userId,
+      content: data.content,
+      isAnonymous: data.isAnonymous || false,
+    }).returning();
+    await db.update(communityQuestions)
+      .set({ replyCount: sql`${communityQuestions.replyCount} + 1` })
+      .where(eq(communityQuestions.id, data.questionId));
+    return reply;
+  }
+
+  async toggleQuestionUpvote(questionId: number, userId: string): Promise<boolean> {
+    const [existing] = await db.select().from(questionUpvotes)
+      .where(and(eq(questionUpvotes.questionId, questionId), eq(questionUpvotes.userId, userId)));
+    if (existing) {
+      await db.delete(questionUpvotes).where(eq(questionUpvotes.id, existing.id));
+      await db.update(communityQuestions)
+        .set({ upvoteCount: sql`GREATEST(${communityQuestions.upvoteCount} - 1, 0)` })
+        .where(eq(communityQuestions.id, questionId));
+      return false;
+    }
+    await db.insert(questionUpvotes).values({ questionId, userId });
+    await db.update(communityQuestions)
+      .set({ upvoteCount: sql`${communityQuestions.upvoteCount} + 1` })
+      .where(eq(communityQuestions.id, questionId));
+    return true;
+  }
+
+  async toggleReplyUpvote(replyId: number, userId: string): Promise<boolean> {
+    const [existing] = await db.select().from(replyUpvotes)
+      .where(and(eq(replyUpvotes.replyId, replyId), eq(replyUpvotes.userId, userId)));
+    if (existing) {
+      await db.delete(replyUpvotes).where(eq(replyUpvotes.id, existing.id));
+      await db.update(communityReplies)
+        .set({ upvoteCount: sql`GREATEST(${communityReplies.upvoteCount} - 1, 0)` })
+        .where(eq(communityReplies.id, replyId));
+      return false;
+    }
+    await db.insert(replyUpvotes).values({ replyId, userId });
+    await db.update(communityReplies)
+      .set({ upvoteCount: sql`${communityReplies.upvoteCount} + 1` })
+      .where(eq(communityReplies.id, replyId));
+    return true;
+  }
+
+  async toggleBookmark(questionId: number, userId: string): Promise<boolean> {
+    const [existing] = await db.select().from(questionBookmarks)
+      .where(and(eq(questionBookmarks.questionId, questionId), eq(questionBookmarks.userId, userId)));
+    if (existing) {
+      await db.delete(questionBookmarks).where(eq(questionBookmarks.id, existing.id));
+      return false;
+    }
+    await db.insert(questionBookmarks).values({ questionId, userId });
+    return true;
+  }
+
+  async markBestAnswer(questionId: number, replyId: number, userId: string): Promise<boolean> {
+    const [q] = await db.select().from(communityQuestions).where(eq(communityQuestions.id, questionId));
+    if (!q || q.userId !== userId) return false;
+    const [reply] = await db.select().from(communityReplies)
+      .where(and(eq(communityReplies.id, replyId), eq(communityReplies.questionId, questionId)));
+    if (!reply) return false;
+    await db.update(communityReplies)
+      .set({ isBestAnswer: false })
+      .where(eq(communityReplies.questionId, questionId));
+    await db.update(communityReplies)
+      .set({ isBestAnswer: true })
+      .where(eq(communityReplies.id, replyId));
+    await db.update(communityQuestions)
+      .set({ isSolved: true, solvedReplyId: replyId })
+      .where(eq(communityQuestions.id, questionId));
+    return true;
+  }
+
+  async reportContent(data: { questionId?: number; replyId?: number; reporterId: string; reason?: string }): Promise<void> {
+    await db.insert(questionReports).values({
+      questionId: data.questionId || null,
+      replyId: data.replyId || null,
+      reporterId: data.reporterId,
+      reason: data.reason || null,
+    });
+  }
+
+  async getBookmarkedQuestions(userId: string): Promise<any[]> {
+    const bookmarks = await db.select().from(questionBookmarks)
+      .where(eq(questionBookmarks.userId, userId))
+      .orderBy(desc(questionBookmarks.createdAt));
+    const result = [];
+    for (const bk of bookmarks) {
+      const q = await this.getQuestionById(bk.questionId, userId);
+      if (q) result.push(q);
+    }
+    return result;
   }
 }
 
