@@ -36,8 +36,8 @@ export function WelcomeRedesign() {
   return (
     <div
       style={{
-        width: 390,
-        height: 844,
+        width: "100%",
+        minHeight: "100vh",
         background: "linear-gradient(160deg, #E8845C 0%, #F08C6A 30%, #D4784E 70%, #C06B42 100%)",
         display: "flex",
         flexDirection: "column",
@@ -48,7 +48,6 @@ export function WelcomeRedesign() {
         overflow: "hidden",
       }}
     >
-      {/* Subtle radial glow */}
       <div
         style={{
           position: "absolute",
@@ -62,10 +61,9 @@ export function WelcomeRedesign() {
         }}
       />
 
-      {/* Top animated line */}
       <div
         style={{
-          marginTop: 100,
+          marginTop: "12vh",
           width: 2,
           height: lineVisible ? 60 : 0,
           backgroundColor: "rgba(255,255,255,0.5)",
@@ -74,7 +72,8 @@ export function WelcomeRedesign() {
         }}
       />
 
-      {/* Center content */}
+      <div style={{ flex: 1 }} />
+
       <div
         style={{
           display: "flex",
@@ -100,22 +99,8 @@ export function WelcomeRedesign() {
         >
           Villago
         </h1>
-        <p
-          style={{
-            fontSize: 16,
-            fontWeight: 400,
-            color: "rgba(255,255,255,0.85)",
-            margin: "16px 0 0 0",
-            lineHeight: 1.5,
-            maxWidth: 280,
-          }}
-        >
-          Find trusted professionals and connect with people like you — all in
-          one place.
-        </p>
 
-        {/* Rotating words */}
-        <div style={{ marginTop: 28, height: 28 }}>
+        <div style={{ marginTop: 20, height: 28 }}>
           <span
             className={`transition-opacity duration-300 ${fadeClass}`}
             style={{
@@ -131,13 +116,15 @@ export function WelcomeRedesign() {
         </div>
       </div>
 
-      {/* Bottom section: Buttons + footer */}
+      <div style={{ flex: 1 }} />
+
       <div
         style={{
           width: "100%",
           paddingLeft: 32,
           paddingRight: 32,
-          paddingBottom: 50,
+          paddingBottom: "env(safe-area-inset-bottom, 40px)",
+          marginBottom: 40,
           display: "flex",
           flexDirection: "column",
           alignItems: "center",
@@ -147,7 +134,6 @@ export function WelcomeRedesign() {
           transition: "all 1s cubic-bezier(0.16, 1, 0.3, 1) 0.3s",
         }}
       >
-        {/* Create Account Button */}
         <button
           style={{
             width: "100%",
@@ -185,7 +171,6 @@ export function WelcomeRedesign() {
           Create Account
         </button>
 
-        {/* Sign In Link */}
         <button
           style={{
             background: "none",
@@ -201,39 +186,16 @@ export function WelcomeRedesign() {
           I already have an account
         </button>
 
-        {/* Bottom line + tagline */}
         <div
           style={{
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            gap: 10,
+            width: lineVisible ? 50 : 0,
+            height: 2,
+            backgroundColor: "rgba(255,255,255,0.4)",
+            transition: "width 0.6s ease-out 1s",
+            borderRadius: 1,
             marginTop: 8,
           }}
-        >
-          <div
-            style={{
-              width: lineVisible ? 50 : 0,
-              height: 2,
-              backgroundColor: "rgba(255,255,255,0.4)",
-              transition: "width 0.6s ease-out 1s",
-              borderRadius: 1,
-            }}
-          />
-          <span
-            style={{
-              fontSize: 11,
-              fontWeight: 500,
-              color: "rgba(255,255,255,0.45)",
-              letterSpacing: 3,
-              textTransform: "uppercase",
-              opacity: loaded ? 1 : 0,
-              transition: "opacity 0.8s ease 1.2s",
-            }}
-          >
-            Designing Experiences
-          </span>
-        </div>
+        />
       </div>
     </div>
   );
