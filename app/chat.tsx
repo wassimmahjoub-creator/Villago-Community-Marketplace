@@ -309,7 +309,7 @@ export default function ChatScreen() {
       setMessages(prev => [...prev, {
         id: generateUniqueId(),
         role: 'assistant',
-        content: "Please sign in to use Lynky AI. I can help you find trusted professionals from your community once you're logged in.",
+        content: "Please sign in to use VillaGo AI. I can help you find trusted professionals from your community once you're logged in.",
       }]);
       setIsStreaming(false);
       return;
@@ -602,7 +602,7 @@ export default function ChatScreen() {
         </Pressable>
         <View style={styles.topBarCenter}>
           <Text style={[styles.topBarTitle, { color: theme.text }]}>
-            {activeTab === 'ai' ? 'Lynky AI' : 'Messages'}
+            {activeTab === 'ai' ? 'VillaGo AI' : 'Messages'}
           </Text>
           {activeTab === 'ai' && (
             <View style={styles.onlineRow}>
@@ -805,7 +805,7 @@ export default function ChatScreen() {
                 <TextInput
                   ref={inputRef}
                   style={[styles.input, { color: theme.text }]}
-                  placeholder={isTranscribing ? "Transcribing..." : "Ask Lynky AI anything..."}
+                  placeholder={isTranscribing ? "Transcribing..." : "Ask VillaGo AI anything..."}
                   placeholderTextColor={theme.textTertiary}
                   value={input}
                   onChangeText={setInput}

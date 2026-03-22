@@ -177,7 +177,7 @@ export default function HomeScreen() {
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <View style={[styles.header, { paddingTop: insets.top + webTopInset + 8, backgroundColor: theme.surface, borderBottomColor: theme.border }]}>
         <View style={styles.headerLeft}>
-          <Text style={styles.logoText}>Lynky</Text>
+          <Text style={styles.logoText}>VillaGo</Text>
           <Text style={[styles.headerTitle, { color: theme.text }]}>Your kind of pro.</Text>
         </View>
         <Pressable style={[styles.headerIcon, { backgroundColor: theme.surfaceSecondary }]}>

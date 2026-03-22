@@ -393,7 +393,7 @@ export default function CreateEventScreen() {
                       <Text style={[s.feeValue, { color: theme.text }]}>${ticketPrice.toFixed(2)}</Text>
                     </View>
                     <View style={s.feeRow}>
-                      <Text style={[s.feeLabel, { color: theme.textSecondary }]}>Lynky platform fee ({PLATFORM_FEE}%)</Text>
+                      <Text style={[s.feeLabel, { color: theme.textSecondary }]}>VillaGo platform fee ({PLATFORM_FEE}%)</Text>
                       <Text style={[s.feeValue, { color: Colors.error }]}>-${platformFee.toFixed(2)}</Text>
                     </View>
                     <View style={[s.feeDivider, { backgroundColor: theme.border }]} />

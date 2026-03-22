@@ -2,7 +2,7 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import type { Request, Response, NextFunction } from "express";
 
-const JWT_SECRET = process.env.SESSION_SECRET || "konekt-dev-secret";
+const JWT_SECRET = process.env.SESSION_SECRET || "villago-dev-secret";
 
 export async function hashPassword(password: string): Promise<string> {
   return bcrypt.hash(password, 12);

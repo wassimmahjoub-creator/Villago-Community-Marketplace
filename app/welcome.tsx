@@ -55,12 +55,12 @@ export default function WelcomeScreen() {
             colors={[Colors.primary, Colors.primaryDark]}
             style={styles.logoGradient}
           >
-            <Feather name="link" size={40} color="#FFFFFF" />
+            <Feather name="home" size={40} color="#FFFFFF" />
           </LinearGradient>
         </RNAnimated.View>
 
         <RNAnimated.View style={[styles.textContainer, { opacity: contentFade }]}>
-          <Text style={styles.title}>Lynky</Text>
+          <Text style={styles.title}>VillaGo</Text>
           <Text style={styles.subtitle}>Find your people. Trust your services.</Text>
 
           <View style={styles.heroRow}>

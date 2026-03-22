@@ -476,7 +476,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
         return res.json({ attendee: updated });
       }
-      const ticketCode = `LNK-${eventId}-${Date.now().toString(36).toUpperCase()}`;
+      const ticketCode = `VGO-${eventId}-${Date.now().toString(36).toUpperCase()}`;
       const attendee = await storage.createEventAttendee({
         eventId,
         userId: req.userId!,
@@ -534,7 +534,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           paymentStatus: "completed" as any,
         });
       } else {
-        const ticketCode = `LNK-${eventId}-${Date.now().toString(36).toUpperCase()}`;
+        const ticketCode = `VGO-${eventId}-${Date.now().toString(36).toUpperCase()}`;
         attendee = await storage.createEventAttendee({
           eventId,
           userId: req.userId!,
@@ -627,7 +627,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           paymentIntentId: sessionId,
         });
       } else {
-        const ticketCode = `LNK-${eventId}-${Date.now().toString(36).toUpperCase()}`;
+        const ticketCode = `VGO-${eventId}-${Date.now().toString(36).toUpperCase()}`;
         attendee = await storage.createEventAttendee({
           eventId,
           userId: req.userId!,

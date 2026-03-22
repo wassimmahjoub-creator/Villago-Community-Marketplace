@@ -10,8 +10,8 @@ const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || "", {
 });
 
 const TIER_PRICES: Record<string, { amount: number; name: string }> = {
-  pro: { amount: 4900, name: "Lynky Pro" },
-  premium: { amount: 9900, name: "Lynky Premium" },
+  pro: { amount: 4900, name: "VillaGo Pro" },
+  premium: { amount: 9900, name: "VillaGo Premium" },
 };
 
 const PROMOTION_PRICES: Record<string, { amount: number; name: string; durationDays: number }> = {

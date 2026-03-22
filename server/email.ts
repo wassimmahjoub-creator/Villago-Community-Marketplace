@@ -67,7 +67,7 @@ export async function sendTicketConfirmationEmail(params: TicketEmailParams): Pr
     <div style="max-width:500px;margin:0 auto;padding:24px;">
       <div style="background-color:#ffffff;border-radius:20px;overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,0.08);">
         <div style="background:linear-gradient(135deg,#F08C6A,#e07856);padding:32px;text-align:center;">
-          <h1 style="margin:0;color:#ffffff;font-size:28px;font-weight:700;">Lynky</h1>
+          <h1 style="margin:0;color:#ffffff;font-size:28px;font-weight:700;">VillaGo</h1>
           <p style="margin:8px 0 0;color:rgba(255,255,255,0.9);font-size:14px;">${isRsvp ? "RSVP Confirmed" : "Ticket Confirmed"}</p>
         </div>
         <div style="padding:28px;">
@@ -90,11 +90,11 @@ export async function sendTicketConfirmationEmail(params: TicketEmailParams): Pr
           </div>
           ${receiptSection}
           <p style="color:#999;font-size:12px;line-height:1.6;margin:20px 0 0;text-align:center;">
-            Questions? Contact the event organizer directly from the event page in the Lynky app.
+            Questions? Contact the event organizer directly from the event page in the VillaGo app.
           </p>
         </div>
         <div style="background-color:#f8f8f8;padding:20px;text-align:center;">
-          <p style="margin:0;color:#999;font-size:12px;">&copy; ${new Date().getFullYear()} Lynky. All rights reserved.</p>
+          <p style="margin:0;color:#999;font-size:12px;">&copy; ${new Date().getFullYear()} VillaGo. All rights reserved.</p>
         </div>
       </div>
     </div>
@@ -114,7 +114,7 @@ export async function sendTicketConfirmationEmail(params: TicketEmailParams): Pr
         },
         body: JSON.stringify({
           personalizations: [{ to: [{ email: to }] }],
-          from: { email: process.env.SENDER_EMAIL || "noreply@lynky.app", name: "Lynky" },
+          from: { email: process.env.SENDER_EMAIL || "noreply@villago.io", name: "VillaGo" },
           subject,
           content: [{ type: "text/html", value: html }],
         }),

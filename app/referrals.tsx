@@ -45,7 +45,7 @@ export default function ReferralsScreen() {
     queryFn: async () => apiRequest('GET', '/api/user/referral'),
   });
 
-  const referralLink = data?.code ? `https://lynky.app/join?ref=${data.code}` : '';
+  const referralLink = data?.code ? `https://villago.io/join?ref=${data.code}` : '';
 
   const handleCopy = () => {
     if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -62,7 +62,7 @@ export default function ReferralsScreen() {
     if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     try {
       await Share.share({
-        message: `Join Lynky — find community-trusted professionals near you. Use my link: ${referralLink}`,
+        message: `Join VillaGo — find community-trusted professionals near you. Use my link: ${referralLink}`,
         url: referralLink,
       });
     } catch {}
@@ -87,7 +87,7 @@ export default function ReferralsScreen() {
             <Feather name="gift" size={28} color="#FFF" />
           </View>
           <Text style={styles.heroTitle}>Invite friends, earn rewards</Text>
-          <Text style={styles.heroSub}>Get $10 credit for every friend who joins Lynky through your link.</Text>
+          <Text style={styles.heroSub}>Get $10 credit for every friend who joins VillaGo through your link.</Text>
           <View style={styles.statsRow}>
             <View style={styles.statItem}>
               <Text style={styles.statNumber}>{completedCount}</Text>
@@ -135,7 +135,7 @@ export default function ReferralsScreen() {
           <Text style={[styles.sectionTitle, { color: theme.text }]}>How it works</Text>
           {[
             { icon: 'share-2', title: 'Share your link', desc: 'Send your unique referral link to friends or community members.' },
-            { icon: 'user-plus', title: 'They join Lynky', desc: 'Your contact signs up using your link and creates their account.' },
+            { icon: 'user-plus', title: 'They join VillaGo', desc: 'Your contact signs up using your link and creates their account.' },
             { icon: 'dollar-sign', title: 'You both earn', desc: 'You get $10 credit. They get $5 off their first booking.' },
           ].map((step, i) => (
             <View key={i} style={styles.step}>

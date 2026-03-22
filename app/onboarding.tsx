@@ -119,7 +119,7 @@ export default function OnboardingScreen() {
       await apiRequest('PUT', '/api/user/type', { type: userType });
       if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       await refreshUser();
-      showToast('Welcome to Lynky!', 'success');
+      showToast('Welcome to VillaGo!', 'success');
 
       if (userType === 'vendor') {
         router.replace('/vendor/setup');
@@ -248,7 +248,7 @@ export default function OnboardingScreen() {
       </View>
 
       <RNAnimated.View style={[styles.stepContent, { opacity: fadeAnim, transform: [{ translateY: slideAnim }] }]}>
-        <Text style={styles.stepTitle}>How will you use Lynky?</Text>
+        <Text style={styles.stepTitle}>How will you use VillaGo?</Text>
         <Text style={styles.stepSubtitle}>You can always change this later.</Text>
 
         <View style={styles.typeCards}>

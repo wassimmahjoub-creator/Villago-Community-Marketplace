@@ -70,7 +70,7 @@ export default function LoginScreen() {
         keyboardShouldPersistTaps="handled"
       >
         <Text style={styles.title}>Welcome back</Text>
-        <Text style={styles.subtitle}>Sign in to your Lynky account</Text>
+        <Text style={styles.subtitle}>Sign in to your VillaGo account</Text>
 
         <View style={styles.form}>
           <View style={styles.inputGroup}>

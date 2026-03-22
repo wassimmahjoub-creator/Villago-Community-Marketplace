@@ -84,7 +84,7 @@ export default function RegisterScreen() {
         keyboardShouldPersistTaps="handled"
       >
         <Text style={styles.title}>Create your account</Text>
-        <Text style={styles.subtitle}>Join Lynky to find trusted professionals in your community</Text>
+        <Text style={styles.subtitle}>Join VillaGo to find trusted professionals in your community</Text>
 
         <View style={styles.form}>
           <View style={styles.inputGroup}>

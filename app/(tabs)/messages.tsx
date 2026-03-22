@@ -106,7 +106,7 @@ export default function MessagesScreen() {
           onPress={() => router.push('/chat')}
         >
           <MaterialCommunityIcons name="creation" size={18} color={Colors.primary} />
-          <Text style={[styles.aiBtnText, { color: Colors.primary }]}>Lynky AI</Text>
+          <Text style={[styles.aiBtnText, { color: Colors.primary }]}>VillaGo AI</Text>
         </Pressable>
       </View>
 

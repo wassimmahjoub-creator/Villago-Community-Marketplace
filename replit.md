@@ -1,7 +1,7 @@
-# Lynky - Community Marketplace App
+# VillaGo - Community Marketplace App
 
 ## Overview
-Lynky is a mobile-first community marketplace app that connects diaspora communities with trusted professionals who understand their culture, language, and background.
+VillaGo (villago.io) is a mobile-first community marketplace app that connects diaspora communities with trusted professionals who understand their culture, language, and background.
 
 ## Tech Stack
 - **Frontend**: Expo React Native with Expo Router (file-based routing)
@@ -88,7 +88,7 @@ Lynky is a mobile-first community marketplace app that connects diaspora communi
 - `/vendor/dashboard` - Vendor dashboard (analytics, subscriptions, boosts)
 - `/vendor/pricing` - Subscription plans & pricing (Basic/Pro/Premium, monthly/yearly toggle)
 - `/booking` - Appointment booking
-- `/chat` - Lynky AI Assistant (real AI with streaming, vendor search, feedback)
+- `/chat` - VillaGo AI Assistant (real AI with streaming, vendor search, feedback)
 - `/referrals` - Referral rewards program
 - `/events/create` - Host an event form (subscription gated)
 - `/events/[id]` - Event detail (RSVP/Buy Ticket)
