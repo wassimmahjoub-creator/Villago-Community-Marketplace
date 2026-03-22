@@ -103,20 +103,7 @@ export function WelcomeRedesign() {
           filter: blur(0);
         }
         .title-shimmer {
-          background: linear-gradient(
-            90deg,
-            rgba(255,255,255,1) 0%,
-            rgba(255,255,255,1) 40%,
-            rgba(255,255,255,0.6) 50%,
-            rgba(255,255,255,1) 60%,
-            rgba(255,255,255,1) 100%
-          );
-          background-size: 200% 100%;
-          -webkit-background-clip: text;
-          background-clip: text;
-          -webkit-text-fill-color: transparent;
-          animation: shimmer 3s ease-in-out infinite;
-          animation-delay: 2s;
+          color: #FFFFFF;
         }
       `}</style>
 
