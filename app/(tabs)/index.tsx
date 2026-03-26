@@ -380,7 +380,7 @@ export default function HomeScreen() {
               }
             }}
           />
-          {searchText.length > 0 ? (
+          {searchText.length > 0 && (
             <Pressable
               style={styles.clearButton}
               onPress={() => setSearchText('')}
@@ -388,18 +388,6 @@ export default function HomeScreen() {
               <View style={[styles.clearIcon, { backgroundColor: theme.textTertiary }]}>
                 <Feather name="x" size={12} color={theme.isDark ? '#1C1C1E' : '#FFFFFF'} />
               </View>
-            </Pressable>
-          ) : (
-            <Pressable
-              style={styles.micButton}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-              onPress={() => {
-                Keyboard.dismiss();
-                if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                setTimeout(() => router.push('/chat'), 100);
-              }}
-            >
-              <Feather name="mic" size={20} color={theme.textTertiary} />
             </Pressable>
           )}
         </View>
