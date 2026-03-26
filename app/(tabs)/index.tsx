@@ -2,6 +2,7 @@ import React, { useRef, useEffect, useState, useCallback } from 'react';
 import {
   View,
   Text,
+  TextInput,
   StyleSheet,
   ScrollView,
   Pressable,
@@ -198,32 +199,9 @@ export default function HomeScreen() {
         </Pressable>
       </View>
 
-      <View style={[styles.floatingSearchWrap, { backgroundColor: theme.background }]}>
-        <Pressable
-          style={[styles.searchBar, { backgroundColor: theme.surfaceSecondary, borderColor: theme.border }]}
-          onPress={() => {
-            if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            router.push('/(tabs)/search');
-          }}
-        >
-          <Feather name="search" size={18} color={theme.textTertiary} />
-          <Text style={[styles.searchPlaceholder, { color: theme.textTertiary }]}>Search services, professionals...</Text>
-          <Pressable
-            style={styles.micButton}
-            onPress={(e) => {
-              e.stopPropagation();
-              if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              router.push('/chat');
-            }}
-          >
-            <Feather name="mic" size={18} color={Colors.primary} />
-          </Pressable>
-        </Pressable>
-      </View>
-
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={{ paddingTop: 62, paddingBottom: 100 }}
+        contentContainerStyle={{ paddingBottom: 140 }}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} tintColor={Colors.primary} colors={[Colors.primary]} />
@@ -360,17 +338,30 @@ export default function HomeScreen() {
         </View>
       </ScrollView>
 
-      <Pressable
-        style={({ pressed }) => [styles.fab, pressed && { transform: [{ scale: 0.95 }] }]}
-        onPress={() => {
-          if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-          router.push('/chat');
-        }}
-      >
-        <LinearGradient colors={[Colors.primary, Colors.primaryDark]} style={styles.fabGradient}>
-          <MaterialCommunityIcons name="creation" size={26} color="#FFFFFF" />
-        </LinearGradient>
-      </Pressable>
+      <View style={[styles.bottomSearchWrap, { paddingBottom: Platform.OS === 'web' ? 34 : Math.max(insets.bottom, 12) }]}>
+        <View style={[styles.searchBar, { backgroundColor: theme.isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.06)', borderColor: theme.isDark ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.08)' }]}>
+          <Feather name="search" size={18} color={theme.textTertiary} />
+          <TextInput
+            style={[styles.searchInput, { color: theme.text }]}
+            placeholder="Search"
+            placeholderTextColor={theme.textTertiary}
+            returnKeyType="search"
+            onSubmitEditing={(e) => {
+              const q = e.nativeEvent.text.trim();
+              if (q) router.push({ pathname: '/(tabs)/search', params: { q } });
+            }}
+          />
+          <Pressable
+            style={styles.micButton}
+            onPress={() => {
+              if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              router.push('/chat');
+            }}
+          >
+            <Feather name="mic" size={20} color={theme.textTertiary} />
+          </Pressable>
+        </View>
+      </View>
 
       <UpgradeModal visible={showUpgrade} onClose={() => setShowUpgrade(false)} />
     </View>
@@ -385,9 +376,9 @@ const styles = StyleSheet.create({
   headerTitle: { fontSize: 13, fontFamily: 'Inter_600SemiBold', letterSpacing: -0.1 },
   headerIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   scroll: { flex: 1 },
-  floatingSearchWrap: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 5, paddingBottom: 8, paddingTop: 8 },
-  searchBar: { flexDirection: 'row', alignItems: 'center', marginHorizontal: 16, paddingLeft: 14, paddingRight: 6, height: 48, borderRadius: 24, borderWidth: 1, gap: 10 },
-  searchPlaceholder: { fontSize: 14, fontFamily: 'Inter_400Regular', flex: 1 },
+  bottomSearchWrap: { position: 'absolute', bottom: 0, left: 0, right: 0, zIndex: 10, paddingHorizontal: 16, paddingTop: 10 },
+  searchBar: { flexDirection: 'row', alignItems: 'center', paddingLeft: 14, paddingRight: 6, height: 48, borderRadius: 24, borderWidth: 1, gap: 8 },
+  searchInput: { flex: 1, fontSize: 16, fontFamily: 'Inter_400Regular', height: 48, paddingVertical: 0 },
   micButton: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   heroSection: { paddingHorizontal: 20, paddingVertical: 28, marginBottom: 4 },
   heroTitle: { fontSize: 24, fontFamily: 'Inter_600SemiBold', lineHeight: 32 },
@@ -416,8 +407,6 @@ const styles = StyleSheet.create({
   emptyEvents: { marginHorizontal: 20, borderRadius: 16, borderWidth: 1, borderStyle: 'dashed', padding: 28, alignItems: 'center', gap: 8, marginBottom: 8 },
   emptyEventsTitle: { fontSize: 15, fontFamily: 'Inter_600SemiBold', marginTop: 4 },
   emptyEventsBody: { fontSize: 13, fontFamily: 'Inter_400Regular', textAlign: 'center', lineHeight: 20 },
-  fab: { position: 'absolute', bottom: 100, right: 20, zIndex: 10 },
-  fabGradient: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center', shadowColor: Colors.accent, shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.3, shadowRadius: 8, elevation: 5 },
 });
 
 const uStyles = StyleSheet.create({
