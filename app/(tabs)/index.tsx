@@ -392,9 +392,11 @@ export default function HomeScreen() {
           ) : (
             <Pressable
               style={styles.micButton}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               onPress={() => {
+                Keyboard.dismiss();
                 if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                router.push('/chat');
+                setTimeout(() => router.push('/chat'), 100);
               }}
             >
               <Feather name="mic" size={20} color={theme.textTertiary} />
@@ -419,7 +421,7 @@ const styles = StyleSheet.create({
   bottomSearchWrap: { position: 'absolute', left: 0, right: 0, zIndex: 10, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 4 },
   searchBar: { flexDirection: 'row', alignItems: 'center', paddingLeft: 14, paddingRight: 6, height: 48, borderRadius: 24, borderWidth: 1, gap: 8 },
   searchInput: { flex: 1, fontSize: 16, fontFamily: 'Inter_400Regular', height: 48, paddingVertical: 0 },
-  micButton: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  micButton: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
   clearButton: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   clearIcon: { width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   heroSection: { paddingHorizontal: 20, paddingVertical: 28, marginBottom: 4 },
