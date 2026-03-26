@@ -362,7 +362,7 @@ export default function HomeScreen() {
         </View>
       </ScrollView>
 
-      <RNAnimated.View style={[styles.bottomSearchWrap, { backgroundColor: keyboardVisible ? (theme.isDark ? '#1C1C1E' : '#E8E8EA') : 'transparent', bottom: searchBarAnim.interpolate({ inputRange: [0, 1], outputRange: [Platform.OS === 'web' ? 84 : 80, Platform.OS === 'web' ? 84 : 80] }), transform: [{ translateY: RNAnimated.multiply(searchBarAnim, -1) }] }]}>
+      <RNAnimated.View style={[styles.bottomSearchWrap, { backgroundColor: keyboardVisible ? (theme.isDark ? '#1C1C1E' : '#E8E8EA') : 'transparent', bottom: keyboardVisible ? searchBarAnim : (Platform.OS === 'web' ? 84 : 80) }]}>
         <View style={[styles.searchBar, { backgroundColor: keyboardVisible ? (theme.isDark ? '#2C2C2E' : '#FFFFFF') : (theme.isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.06)'), borderColor: keyboardVisible ? (theme.isDark ? '#3A3A3C' : '#D1D1D6') : (theme.isDark ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.08)') }]}>
           <Feather name="search" size={18} color={theme.textTertiary} />
           <TextInput
@@ -416,7 +416,7 @@ const styles = StyleSheet.create({
   headerTitle: { fontSize: 13, fontFamily: 'Inter_600SemiBold', letterSpacing: -0.1 },
   headerIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   scroll: { flex: 1 },
-  bottomSearchWrap: { position: 'absolute', left: 0, right: 0, zIndex: 10, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 8 },
+  bottomSearchWrap: { position: 'absolute', left: 0, right: 0, zIndex: 10, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 4 },
   searchBar: { flexDirection: 'row', alignItems: 'center', paddingLeft: 14, paddingRight: 6, height: 48, borderRadius: 24, borderWidth: 1, gap: 8 },
   searchInput: { flex: 1, fontSize: 16, fontFamily: 'Inter_400Regular', height: 48, paddingVertical: 0 },
   micButton: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
