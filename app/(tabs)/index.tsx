@@ -101,6 +101,8 @@ export default function HomeScreen() {
   const [subscription, setSubscription] = useState<SubscriptionInfo | null>(null);
   const [showUpgrade, setShowUpgrade] = useState(false);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
+  const [keyboardVisible, setKeyboardVisible] = useState(false);
+  const [searchText, setSearchText] = useState('');
   const wordFade = useRef(new RNAnimated.Value(1)).current;
   const headerWordFade = useRef(new RNAnimated.Value(1)).current;
   const searchBarAnim = useRef(new RNAnimated.Value(0)).current;
@@ -136,10 +138,12 @@ export default function HomeScreen() {
     const onShow = (e: any) => {
       const h = e.endCoordinates.height;
       setKeyboardHeight(h);
+      setKeyboardVisible(true);
       RNAnimated.spring(searchBarAnim, { toValue: h, useNativeDriver: false, friction: 10, tension: 80 }).start();
     };
     const onHide = () => {
       setKeyboardHeight(0);
+      setKeyboardVisible(false);
       RNAnimated.spring(searchBarAnim, { toValue: 0, useNativeDriver: false, friction: 10, tension: 80 }).start();
     };
     const sub1 = Keyboard.addListener(showEvent, onShow);
@@ -358,28 +362,44 @@ export default function HomeScreen() {
         </View>
       </ScrollView>
 
-      <RNAnimated.View style={[styles.bottomSearchWrap, { bottom: searchBarAnim.interpolate({ inputRange: [0, 1], outputRange: [Platform.OS === 'web' ? 84 : 80, Platform.OS === 'web' ? 84 : 80] }), transform: [{ translateY: RNAnimated.multiply(searchBarAnim, -1) }] }]}>
-        <View style={[styles.searchBar, { backgroundColor: theme.isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.06)', borderColor: theme.isDark ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.08)' }]}>
+      <RNAnimated.View style={[styles.bottomSearchWrap, { backgroundColor: keyboardVisible ? (theme.isDark ? '#1C1C1E' : '#E8E8EA') : 'transparent', bottom: searchBarAnim.interpolate({ inputRange: [0, 1], outputRange: [Platform.OS === 'web' ? 84 : 80, Platform.OS === 'web' ? 84 : 80] }), transform: [{ translateY: RNAnimated.multiply(searchBarAnim, -1) }] }]}>
+        <View style={[styles.searchBar, { backgroundColor: keyboardVisible ? (theme.isDark ? '#2C2C2E' : '#FFFFFF') : (theme.isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.06)'), borderColor: keyboardVisible ? (theme.isDark ? '#3A3A3C' : '#D1D1D6') : (theme.isDark ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.08)') }]}>
           <Feather name="search" size={18} color={theme.textTertiary} />
           <TextInput
             style={[styles.searchInput, { color: theme.text }]}
             placeholder="Search"
             placeholderTextColor={theme.textTertiary}
+            value={searchText}
+            onChangeText={setSearchText}
             returnKeyType="search"
-            onSubmitEditing={(e) => {
-              const q = e.nativeEvent.text.trim();
-              if (q) router.push({ pathname: '/(tabs)/search', params: { q } });
+            onSubmitEditing={() => {
+              const q = searchText.trim();
+              if (q) {
+                Keyboard.dismiss();
+                router.push({ pathname: '/(tabs)/search', params: { q } });
+              }
             }}
           />
-          <Pressable
-            style={styles.micButton}
-            onPress={() => {
-              if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              router.push('/chat');
-            }}
-          >
-            <Feather name="mic" size={20} color={theme.textTertiary} />
-          </Pressable>
+          {searchText.length > 0 ? (
+            <Pressable
+              style={styles.clearButton}
+              onPress={() => setSearchText('')}
+            >
+              <View style={[styles.clearIcon, { backgroundColor: theme.textTertiary }]}>
+                <Feather name="x" size={12} color={theme.isDark ? '#1C1C1E' : '#FFFFFF'} />
+              </View>
+            </Pressable>
+          ) : (
+            <Pressable
+              style={styles.micButton}
+              onPress={() => {
+                if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                router.push('/chat');
+              }}
+            >
+              <Feather name="mic" size={20} color={theme.textTertiary} />
+            </Pressable>
+          )}
         </View>
       </RNAnimated.View>
 
@@ -400,6 +420,8 @@ const styles = StyleSheet.create({
   searchBar: { flexDirection: 'row', alignItems: 'center', paddingLeft: 14, paddingRight: 6, height: 48, borderRadius: 24, borderWidth: 1, gap: 8 },
   searchInput: { flex: 1, fontSize: 16, fontFamily: 'Inter_400Regular', height: 48, paddingVertical: 0 },
   micButton: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  clearButton: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  clearIcon: { width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   heroSection: { paddingHorizontal: 20, paddingVertical: 28, marginBottom: 4 },
   heroTitle: { fontSize: 24, fontFamily: 'Inter_600SemiBold', lineHeight: 32 },
   heroHighlight: { fontSize: 26, fontFamily: 'Inter_700Bold', color: Colors.primary, marginTop: 4 },
