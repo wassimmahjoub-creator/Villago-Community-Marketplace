@@ -376,7 +376,7 @@ const styles = StyleSheet.create({
   headerTitle: { fontSize: 13, fontFamily: 'Inter_600SemiBold', letterSpacing: -0.1 },
   headerIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   scroll: { flex: 1 },
-  bottomSearchWrap: { position: 'absolute', bottom: 0, left: 0, right: 0, zIndex: 10, paddingHorizontal: 16, paddingTop: 10 },
+  bottomSearchWrap: { position: 'absolute', bottom: Platform.OS === 'web' ? 84 : 80, left: 0, right: 0, zIndex: 10, paddingHorizontal: 16, paddingTop: 10 },
   searchBar: { flexDirection: 'row', alignItems: 'center', paddingLeft: 14, paddingRight: 6, height: 48, borderRadius: 24, borderWidth: 1, gap: 8 },
   searchInput: { flex: 1, fontSize: 16, fontFamily: 'Inter_400Regular', height: 48, paddingVertical: 0 },
   micButton: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
