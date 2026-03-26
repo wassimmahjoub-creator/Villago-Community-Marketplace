@@ -198,14 +198,7 @@ export default function HomeScreen() {
         </Pressable>
       </View>
 
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={{ paddingBottom: 100 }}
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} tintColor={Colors.primary} colors={[Colors.primary]} />
-        }
-      >
+      <View style={[styles.floatingSearchWrap, { backgroundColor: theme.background }]}>
         <Pressable
           style={[styles.searchBar, { backgroundColor: theme.surfaceSecondary, borderColor: theme.border }]}
           onPress={() => {
@@ -215,8 +208,27 @@ export default function HomeScreen() {
         >
           <Feather name="search" size={18} color={theme.textTertiary} />
           <Text style={[styles.searchPlaceholder, { color: theme.textTertiary }]}>Search services, professionals...</Text>
+          <Pressable
+            style={styles.micButton}
+            onPress={(e) => {
+              e.stopPropagation();
+              if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              router.push('/chat');
+            }}
+          >
+            <Feather name="mic" size={18} color={Colors.primary} />
+          </Pressable>
         </Pressable>
+      </View>
 
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={{ paddingTop: 62, paddingBottom: 100 }}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} tintColor={Colors.primary} colors={[Colors.primary]} />
+        }
+      >
         <LinearGradient colors={[Colors.primary + '12', Colors.primary + '05', 'transparent']} style={styles.heroSection}>
           <Text style={[styles.heroTitle, { color: theme.text }]}>A trusted community and professionals you can rely on</Text>
         </LinearGradient>
@@ -373,8 +385,10 @@ const styles = StyleSheet.create({
   headerTitle: { fontSize: 13, fontFamily: 'Inter_600SemiBold', letterSpacing: -0.1 },
   headerIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   scroll: { flex: 1 },
-  searchBar: { flexDirection: 'row', alignItems: 'center', marginHorizontal: 20, marginTop: 16, marginBottom: 8, paddingHorizontal: 14, height: 46, borderRadius: 12, borderWidth: 1, gap: 10 },
-  searchPlaceholder: { fontSize: 14, fontFamily: 'Inter_400Regular' },
+  floatingSearchWrap: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 5, paddingBottom: 8, paddingTop: 8 },
+  searchBar: { flexDirection: 'row', alignItems: 'center', marginHorizontal: 16, paddingLeft: 14, paddingRight: 6, height: 48, borderRadius: 24, borderWidth: 1, gap: 10 },
+  searchPlaceholder: { fontSize: 14, fontFamily: 'Inter_400Regular', flex: 1 },
+  micButton: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   heroSection: { paddingHorizontal: 20, paddingVertical: 28, marginBottom: 4 },
   heroTitle: { fontSize: 24, fontFamily: 'Inter_600SemiBold', lineHeight: 32 },
   heroHighlight: { fontSize: 26, fontFamily: 'Inter_700Bold', color: Colors.primary, marginTop: 4 },
