@@ -11,6 +11,7 @@ import {
   RefreshControl,
   Animated as RNAnimated,
   Modal,
+  Keyboard,
 } from 'react-native';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -99,8 +100,10 @@ export default function HomeScreen() {
   const [upcomingEvents, setUpcomingEvents] = useState<CommunityEvent[]>([]);
   const [subscription, setSubscription] = useState<SubscriptionInfo | null>(null);
   const [showUpgrade, setShowUpgrade] = useState(false);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
   const wordFade = useRef(new RNAnimated.Value(1)).current;
   const headerWordFade = useRef(new RNAnimated.Value(1)).current;
+  const searchBarAnim = useRef(new RNAnimated.Value(0)).current;
 
   const hasPaidSub = subscription?.status === 'active' && (subscription.tier === 'pro' || subscription.tier === 'premium');
 
@@ -126,6 +129,23 @@ export default function HomeScreen() {
   }, [fetchEvents]);
 
   const webTopInset = Platform.OS === 'web' ? 67 : 0;
+
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const onShow = (e: any) => {
+      const h = e.endCoordinates.height;
+      setKeyboardHeight(h);
+      RNAnimated.spring(searchBarAnim, { toValue: h, useNativeDriver: false, friction: 10, tension: 80 }).start();
+    };
+    const onHide = () => {
+      setKeyboardHeight(0);
+      RNAnimated.spring(searchBarAnim, { toValue: 0, useNativeDriver: false, friction: 10, tension: 80 }).start();
+    };
+    const sub1 = Keyboard.addListener(showEvent, onShow);
+    const sub2 = Keyboard.addListener(hideEvent, onHide);
+    return () => { sub1.remove(); sub2.remove(); };
+  }, []);
 
   useEffect(() => {
     const timer = setTimeout(() => setIsLoading(false), 1200);
@@ -338,7 +358,7 @@ export default function HomeScreen() {
         </View>
       </ScrollView>
 
-      <View style={[styles.bottomSearchWrap, { paddingBottom: Platform.OS === 'web' ? 34 : Math.max(insets.bottom, 12) }]}>
+      <RNAnimated.View style={[styles.bottomSearchWrap, { bottom: searchBarAnim.interpolate({ inputRange: [0, 1], outputRange: [Platform.OS === 'web' ? 84 : 80, Platform.OS === 'web' ? 84 : 80] }), transform: [{ translateY: RNAnimated.multiply(searchBarAnim, -1) }] }]}>
         <View style={[styles.searchBar, { backgroundColor: theme.isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.06)', borderColor: theme.isDark ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.08)' }]}>
           <Feather name="search" size={18} color={theme.textTertiary} />
           <TextInput
@@ -361,7 +381,7 @@ export default function HomeScreen() {
             <Feather name="mic" size={20} color={theme.textTertiary} />
           </Pressable>
         </View>
-      </View>
+      </RNAnimated.View>
 
       <UpgradeModal visible={showUpgrade} onClose={() => setShowUpgrade(false)} />
     </View>
@@ -376,7 +396,7 @@ const styles = StyleSheet.create({
   headerTitle: { fontSize: 13, fontFamily: 'Inter_600SemiBold', letterSpacing: -0.1 },
   headerIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   scroll: { flex: 1 },
-  bottomSearchWrap: { position: 'absolute', bottom: Platform.OS === 'web' ? 84 : 80, left: 0, right: 0, zIndex: 10, paddingHorizontal: 16, paddingTop: 10 },
+  bottomSearchWrap: { position: 'absolute', left: 0, right: 0, zIndex: 10, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 8 },
   searchBar: { flexDirection: 'row', alignItems: 'center', paddingLeft: 14, paddingRight: 6, height: 48, borderRadius: 24, borderWidth: 1, gap: 8 },
   searchInput: { flex: 1, fontSize: 16, fontFamily: 'Inter_400Regular', height: 48, paddingVertical: 0 },
   micButton: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
