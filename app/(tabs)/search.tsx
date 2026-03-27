@@ -19,7 +19,7 @@ import { Image } from 'expo-image';
 import { Audio } from 'expo-av';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useTheme } from '@/lib/theme';
@@ -97,11 +97,13 @@ export default function SearchScreen() {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
   const { width } = useWindowDimensions();
+  const { q: initialQuery } = useLocalSearchParams<{ q?: string }>();
   const inputRef = useRef<TextInput>(null);
   const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const initializedRef = useRef(false);
 
-  const [query, setQuery] = useState('');
-  const [debouncedQuery, setDebouncedQuery] = useState('');
+  const [query, setQuery] = useState(initialQuery || '');
+  const [debouncedQuery, setDebouncedQuery] = useState(initialQuery || '');
   const [selectedCountries, setSelectedCountries] = useState<string[]>([]);
   const [selectedService, setSelectedService] = useState<string | null>(null);
   const [sortBy, setSortBy] = useState('best_match');
