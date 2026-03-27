@@ -1023,7 +1023,7 @@ export default function VendorSetupScreen() {
               {isSubmitting ? (
                 <ActivityIndicator color="#FFFFFF" size="small" />
               ) : (
-                <Text style={styles.submitText}>Create Profile</Text>
+                <Text style={styles.submitText}>{isEditing ? 'Save' : 'Save'}</Text>
               )}
             </Pressable>
           )}
