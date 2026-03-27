@@ -124,7 +124,7 @@ function UpgradeModal({ visible, onClose }: { visible: boolean; onClose: () => v
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
-  const { isAuthenticated } = useApp();
+  const { isAuthenticated, currentUser } = useApp();
   const [headerWordIndex, setHeaderWordIndex] = useState(0);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [upcomingEvents, setUpcomingEvents] = useState<CommunityEvent[]>([]);
