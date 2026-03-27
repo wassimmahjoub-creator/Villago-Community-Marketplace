@@ -702,75 +702,6 @@ export default function VendorSetupScreen() {
             </View>
 
             <View style={styles.section}>
-              <Text style={styles.label}>Describe your business</Text>
-              <Text style={styles.fieldHint}>Tell clients what you do, your experience, and what makes you unique</Text>
-
-              <Pressable
-                onPress={handleAiDescription}
-                disabled={aiDescLoading}
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 10,
-                  backgroundColor: '#FFF5F1',
-                  borderWidth: 1,
-                  borderColor: Colors.primary + '30',
-                  borderRadius: 12,
-                  padding: 14,
-                  marginBottom: 10,
-                }}
-              >
-                <View style={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: 18,
-                  backgroundColor: Colors.primary + '18',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}>
-                  {aiDescLoading ? (
-                    <ActivityIndicator size="small" color={Colors.primary} />
-                  ) : (
-                    <Feather name="zap" size={18} color={Colors.primary} />
-                  )}
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: 14, fontFamily: 'Inter_600SemiBold', color: '#1F2937' }}>
-                    {aiDescLoading ? 'Writing your description...' : 'Write with AI'}
-                  </Text>
-                  <Text style={{ fontSize: 11, fontFamily: 'Inter_400Regular', color: '#6B7280', marginTop: 1 }}>
-                    Generate a professional description based on your profile
-                  </Text>
-                </View>
-                <Feather name="chevron-right" size={16} color={Colors.primary} />
-              </Pressable>
-
-              <TextInput
-                style={{
-                  borderWidth: 1,
-                  borderColor: '#E5E7EB',
-                  borderRadius: 12,
-                  backgroundColor: '#FFFFFF',
-                  color: '#1F2937',
-                  padding: 14,
-                  fontSize: 14,
-                  fontFamily: 'Inter_400Regular',
-                  minHeight: 100,
-                  textAlignVertical: 'top',
-                }}
-                value={description}
-                onChangeText={setDescription}
-                placeholder="e.g., I'm a licensed immigration attorney with 10 years of experience helping families navigate the visa process..."
-                placeholderTextColor="#9CA3AF"
-                multiline
-                maxLength={500}
-              />
-              <Text style={{ fontSize: 11, fontFamily: 'Inter_400Regular', color: '#9CA3AF', marginTop: 4, textAlign: 'right' }}>
-                {description.length}/500
-              </Text>
-            </View>
-
-            <View style={styles.section}>
               <Text style={styles.label}>Phone number <Text style={styles.required}>*</Text></Text>
               <View style={styles.inputContainer}>
                 <Feather name="phone" size={16} color="#9CA3AF" />
@@ -947,6 +878,81 @@ export default function VendorSetupScreen() {
                   onChangeText={setLicenseNumber}
                 />
               </View>
+            </View>
+
+            <View style={styles.dividerRow}>
+              <View style={styles.dividerLine} />
+              <Text style={styles.dividerText}>Business description</Text>
+              <View style={styles.dividerLine} />
+            </View>
+
+            <View style={styles.section}>
+              <Text style={styles.label}>Describe your business</Text>
+              <Text style={styles.fieldHint}>Tell clients what you do, your experience, and what makes you unique</Text>
+
+              <Pressable
+                onPress={handleAiDescription}
+                disabled={aiDescLoading}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 10,
+                  backgroundColor: '#FFF5F1',
+                  borderWidth: 1,
+                  borderColor: Colors.primary + '30',
+                  borderRadius: 12,
+                  padding: 14,
+                  marginBottom: 10,
+                }}
+              >
+                <View style={{
+                  width: 36,
+                  height: 36,
+                  borderRadius: 18,
+                  backgroundColor: Colors.primary + '18',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}>
+                  {aiDescLoading ? (
+                    <ActivityIndicator size="small" color={Colors.primary} />
+                  ) : (
+                    <Feather name="zap" size={18} color={Colors.primary} />
+                  )}
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 14, fontFamily: 'Inter_600SemiBold', color: '#1F2937' }}>
+                    {aiDescLoading ? 'Writing your description...' : 'Write with AI'}
+                  </Text>
+                  <Text style={{ fontSize: 11, fontFamily: 'Inter_400Regular', color: '#6B7280', marginTop: 1 }}>
+                    Generate a professional description based on your profile
+                  </Text>
+                </View>
+                <Feather name="chevron-right" size={16} color={Colors.primary} />
+              </Pressable>
+
+              <TextInput
+                style={{
+                  borderWidth: 1,
+                  borderColor: '#E5E7EB',
+                  borderRadius: 12,
+                  backgroundColor: '#FFFFFF',
+                  color: '#1F2937',
+                  padding: 14,
+                  fontSize: 14,
+                  fontFamily: 'Inter_400Regular',
+                  minHeight: 100,
+                  textAlignVertical: 'top',
+                }}
+                value={description}
+                onChangeText={setDescription}
+                placeholder="e.g., I'm a licensed immigration attorney with 10 years of experience helping families navigate the visa process..."
+                placeholderTextColor="#9CA3AF"
+                multiline
+                maxLength={500}
+              />
+              <Text style={{ fontSize: 11, fontFamily: 'Inter_400Regular', color: '#9CA3AF', marginTop: 4, textAlign: 'right' }}>
+                {description.length}/500
+              </Text>
             </View>
 
             <View style={styles.section}>
