@@ -362,7 +362,7 @@ export default function HomeScreen() {
         </View>
       </ScrollView>
 
-      <RNAnimated.View style={[styles.bottomSearchWrap, { backgroundColor: keyboardVisible ? (theme.isDark ? '#1C1C1E' : '#E8E8EA') : 'transparent', bottom: keyboardVisible ? searchBarAnim : (Platform.OS === 'web' ? 84 : 80) }]}>
+      <RNAnimated.View style={[styles.bottomSearchWrap, { backgroundColor: keyboardVisible ? (theme.isDark ? '#1C1C1E' : '#E8E8EA') : 'transparent', bottom: keyboardVisible ? searchBarAnim : (Platform.OS === 'web' ? 84 : 80) }]} pointerEvents="box-none">
         <View style={[styles.searchBar, { backgroundColor: keyboardVisible ? (theme.isDark ? '#2C2C2E' : '#FFFFFF') : (theme.isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.06)'), borderColor: keyboardVisible ? (theme.isDark ? '#3A3A3C' : '#D1D1D6') : (theme.isDark ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.08)') }]}>
           <Feather name="search" size={18} color={theme.textTertiary} />
           <TextInput
