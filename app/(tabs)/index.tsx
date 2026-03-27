@@ -21,8 +21,6 @@ import { useApp } from '@/lib/store';
 import { VENDORS } from '@/lib/data';
 import { CategoryGrid } from '@/components/CategoryGrid';
 import { VendorCard } from '@/components/VendorCard';
-import { VendorCardSkeleton } from '@/components/Skeleton';
-import { AnimatedListItem } from '@/components/AnimatedList';
 import Colors from '@/constants/colors';
 import { getApiUrl, getAuthToken } from '@/lib/query-client';
 
@@ -321,17 +319,17 @@ export default function HomeScreen() {
             <Text style={styles.seeAll}>See all</Text>
           </Pressable>
         </View>
-        <View style={styles.topRatedList}>
-          {isLoading ? (
-            <>{[1, 2, 3].map(i => <VendorCardSkeleton key={i} />)}</>
-          ) : (
-            topProfessionals.map((vendor, index) => (
-              <AnimatedListItem key={vendor.id} index={index}>
-                <VendorCard vendor={vendor} onPress={() => router.push({ pathname: '/vendor/[id]', params: { id: vendor.id } })} />
-              </AnimatedListItem>
-            ))
+        <FlatList
+          data={topProfessionals}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.horizontalList}
+          scrollEnabled={topProfessionals.length > 0}
+          renderItem={({ item }) => (
+            <VendorCard vendor={item} variant="compact" onPress={() => router.push({ pathname: '/vendor/[id]', params: { id: item.id } })} />
           )}
-        </View>
+          keyExtractor={item => item.id}
+        />
 
         <View style={styles.sectionHeader}>
           <Text style={[styles.sectionTitle, { color: theme.text }]}>Community Activity</Text>
@@ -447,7 +445,6 @@ const styles = StyleSheet.create({
   addEventBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 20, borderWidth: 1 },
   addEventText: { fontSize: 12, fontFamily: 'Inter_600SemiBold' },
   horizontalList: { paddingHorizontal: 20, paddingBottom: 8 },
-  topRatedList: { paddingHorizontal: 20 },
   eventCard: { width: 220, borderRadius: 14, borderWidth: 1, padding: 14, marginRight: 10, flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
   eventDate: { width: 44, height: 52, borderRadius: 10, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
   eventMonth: { fontSize: 11, fontFamily: 'Inter_600SemiBold' },
