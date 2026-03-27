@@ -206,41 +206,7 @@ export default function HomeScreen() {
           <RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} tintColor={Colors.primary} colors={[Colors.primary]} />
         }
       >
-        <LinearGradient colors={[Colors.primary + '12', Colors.primary + '05', 'transparent']} style={styles.heroSection}>
-          <Text style={[styles.heroTitle, { color: theme.text }]}>A trusted community and professionals you can rely on</Text>
-        </LinearGradient>
-
-        <View style={styles.sectionHeader}>
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>Browse Services</Text>
-        </View>
-        <CategoryGrid onCategoryPress={handleCategoryPress} />
-
-        <View style={styles.sectionHeader}>
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>Featured Professionals</Text>
-          <Pressable onPress={() => router.push('/(tabs)/search')}>
-            <Text style={styles.seeAll}>See all</Text>
-          </Pressable>
-        </View>
-
-        {isLoading ? (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.horizontalList}>
-            {[1, 2, 3].map(i => <CompactCardSkeleton key={i} />)}
-          </ScrollView>
-        ) : (
-          <FlatList
-            data={featuredVendors}
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.horizontalList}
-            scrollEnabled={featuredVendors.length > 0}
-            renderItem={({ item }) => (
-              <VendorCard vendor={item} variant="compact" onPress={() => router.push({ pathname: '/vendor/[id]', params: { id: item.id } })} />
-            )}
-            keyExtractor={item => item.id}
-          />
-        )}
-
-        <View style={styles.sectionHeader}>
+        <View style={[styles.sectionHeader, { marginTop: 16 }]}>
           <Text style={[styles.sectionTitle, { color: theme.text }]}>Community Events</Text>
           <View style={styles.eventActions}>
             {isAuthenticated && (
@@ -318,6 +284,36 @@ export default function HomeScreen() {
                 </Pressable>
               );
             }}
+          />
+        )}
+
+        <View style={styles.sectionHeader}>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>Browse Services</Text>
+        </View>
+        <CategoryGrid onCategoryPress={handleCategoryPress} />
+
+        <View style={styles.sectionHeader}>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>Featured Professionals</Text>
+          <Pressable onPress={() => router.push('/(tabs)/search')}>
+            <Text style={styles.seeAll}>See all</Text>
+          </Pressable>
+        </View>
+
+        {isLoading ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.horizontalList}>
+            {[1, 2, 3].map(i => <CompactCardSkeleton key={i} />)}
+          </ScrollView>
+        ) : (
+          <FlatList
+            data={featuredVendors}
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.horizontalList}
+            scrollEnabled={featuredVendors.length > 0}
+            renderItem={({ item }) => (
+              <VendorCard vendor={item} variant="compact" onPress={() => router.push({ pathname: '/vendor/[id]', params: { id: item.id } })} />
+            )}
+            keyExtractor={item => item.id}
           />
         )}
 
