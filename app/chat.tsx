@@ -661,12 +661,8 @@ export default function ChatScreen() {
             </View>
             <Text style={[styles.emptyTitle, { color: theme.text }]}>No messages yet</Text>
             <Text style={[styles.emptySubtitle, { color: theme.textSecondary }]}>
-              Find a professional and tap "Message" to start a conversation
+              Your conversations with professionals will appear here. Tap "Message" on any vendor profile to get started.
             </Text>
-            <Pressable style={styles.dmDiscoverBtn} onPress={() => router.push('/(tabs)/search')}>
-              <Feather name="search" size={16} color="#FFF" />
-              <Text style={styles.dmDiscoverBtnText}>Find professionals</Text>
-            </Pressable>
           </View>
         ) : (
           <FlatList
