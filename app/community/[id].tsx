@@ -432,32 +432,40 @@ export default function QuestionDetailScreen() {
       {isAuthenticated && (
         <View style={[styles.inputBar, { backgroundColor: theme.surface, borderTopColor: theme.border, paddingBottom: insets.bottom + webBottomInset + 8 }]}>
           <Pressable
-            style={[styles.anonToggle, replyAnonymous && { backgroundColor: Colors.accent + '20' }]}
-            onPress={() => setReplyAnonymous(!replyAnonymous)}
+            style={[styles.anonPill, replyAnonymous ? { backgroundColor: Colors.accent + '15', borderColor: Colors.accent + '40' } : { backgroundColor: theme.surfaceSecondary, borderColor: theme.border }]}
+            onPress={() => {
+              if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              setReplyAnonymous(!replyAnonymous);
+            }}
           >
-            <Ionicons name={replyAnonymous ? 'eye-off' : 'eye-off-outline'} size={18} color={replyAnonymous ? Colors.accent : theme.textTertiary} />
+            <Ionicons name={replyAnonymous ? 'eye-off' : 'eye-outline'} size={14} color={replyAnonymous ? Colors.accent : theme.textTertiary} />
+            <Text style={[styles.anonPillText, { color: replyAnonymous ? Colors.accent : theme.textTertiary }]}>
+              {replyAnonymous ? 'Anonymous' : 'Public'}
+            </Text>
           </Pressable>
-          <TextInput
-            ref={inputRef}
-            style={[styles.replyInput, { color: theme.text, backgroundColor: theme.surfaceSecondary, borderColor: theme.border }]}
-            placeholder={replyAnonymous ? "Reply anonymously..." : "Write a reply..."}
-            placeholderTextColor={theme.textTertiary}
-            value={replyText}
-            onChangeText={setReplyText}
-            multiline
-            maxLength={2000}
-          />
-          <Pressable
-            style={[styles.sendBtn, { backgroundColor: replyText.trim() ? Colors.primary : theme.surfaceSecondary }]}
-            onPress={handleSendReply}
-            disabled={!replyText.trim() || isSending}
-          >
-            {isSending ? (
-              <ActivityIndicator size="small" color="#FFF" />
-            ) : (
-              <Ionicons name="send" size={18} color={replyText.trim() ? '#FFF' : theme.textTertiary} />
-            )}
-          </Pressable>
+          <View style={styles.inputRow}>
+            <TextInput
+              ref={inputRef}
+              style={[styles.replyInput, { color: theme.text, backgroundColor: theme.surfaceSecondary, borderColor: replyAnonymous ? Colors.accent + '40' : theme.border }]}
+              placeholder={replyAnonymous ? "Reply anonymously..." : "Write a reply..."}
+              placeholderTextColor={theme.textTertiary}
+              value={replyText}
+              onChangeText={setReplyText}
+              multiline
+              maxLength={2000}
+            />
+            <Pressable
+              style={[styles.sendBtn, { backgroundColor: replyText.trim() ? Colors.primary : theme.surfaceSecondary }]}
+              onPress={handleSendReply}
+              disabled={!replyText.trim() || isSending}
+            >
+              {isSending ? (
+                <ActivityIndicator size="small" color="#FFF" />
+              ) : (
+                <Ionicons name="send" size={18} color={replyText.trim() ? '#FFF' : theme.textTertiary} />
+              )}
+            </Pressable>
+          </View>
         </View>
       )}
     </KeyboardAvoidingView>
@@ -667,20 +675,29 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
+    paddingHorizontal: 12,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    gap: 6,
+  },
+  anonPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  anonPillText: {
+    fontSize: 12,
+    fontFamily: 'Inter_500Medium',
+  },
+  inputRow: {
     flexDirection: 'row',
     alignItems: 'flex-end',
-    paddingHorizontal: 12,
-    paddingTop: 10,
-    borderTopWidth: 1,
     gap: 8,
-  },
-  anonToggle: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 2,
   },
   replyInput: {
     flex: 1,
