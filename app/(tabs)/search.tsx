@@ -567,15 +567,6 @@ export default function SearchScreen() {
         </>
       )}
 
-      <View style={[styles.discoveryPromo, { backgroundColor: Colors.primary + '08', borderColor: Colors.primary + '20' }]}>
-        <View style={[styles.discoveryPromoIcon, { backgroundColor: Colors.primary + '15' }]}>
-          <Feather name="mic" size={20} color={Colors.primary} />
-        </View>
-        <View style={styles.discoveryPromoContent}>
-          <Text style={[styles.discoveryPromoTitle, { color: theme.text }]}>Try voice search</Text>
-          <Text style={[styles.discoveryPromoSub, { color: theme.textSecondary }]}>Tap the mic icon to search in any language</Text>
-        </View>
-      </View>
     </ScrollView>
   );
 
@@ -1311,35 +1302,6 @@ const styles = StyleSheet.create({
   recentVendorRatingText: {
     fontSize: 13,
     fontFamily: 'Inter_600SemiBold',
-  },
-  discoveryPromo: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginHorizontal: 20,
-    marginTop: 24,
-    padding: 16,
-    borderRadius: 14,
-    borderWidth: 1,
-    gap: 12,
-  },
-  discoveryPromoIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  discoveryPromoContent: {
-    flex: 1,
-    gap: 2,
-  },
-  discoveryPromoTitle: {
-    fontSize: 14,
-    fontFamily: 'Inter_600SemiBold',
-  },
-  discoveryPromoSub: {
-    fontSize: 13,
-    fontFamily: 'Inter_400Regular',
   },
   modalOverlay: {
     flex: 1,
