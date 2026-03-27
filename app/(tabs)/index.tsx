@@ -21,7 +21,7 @@ import { useApp } from '@/lib/store';
 import { VENDORS } from '@/lib/data';
 import { CategoryGrid } from '@/components/CategoryGrid';
 import { VendorCard } from '@/components/VendorCard';
-import { VendorCardSkeleton, CompactCardSkeleton } from '@/components/Skeleton';
+import { VendorCardSkeleton } from '@/components/Skeleton';
 import { AnimatedListItem } from '@/components/AnimatedList';
 import Colors from '@/constants/colors';
 import { getApiUrl, getAuthToken } from '@/lib/query-client';
@@ -45,8 +45,31 @@ interface SubscriptionInfo {
   status: 'active' | 'canceled' | 'past_due' | 'trialing';
 }
 
-const HERO_WORDS = ['your culture', 'your language', 'your journey'];
+interface CommunityQuestion {
+  id: number;
+  title: string;
+  body: string;
+  category: string | null;
+  authorName: string;
+  upvoteCount: number;
+  replyCount: number;
+  createdAt: string;
+}
+
 const HEADER_WORDS = ['your community', 'your culture', 'your language'];
+
+function getTimeAgo(dateStr: string): string {
+  const now = Date.now();
+  const diff = now - new Date(dateStr).getTime();
+  const mins = Math.floor(diff / 60000);
+  if (mins < 1) return 'just now';
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  const days = Math.floor(hrs / 24);
+  if (days < 7) return `${days}d ago`;
+  return `${Math.floor(days / 7)}w ago`;
+}
 
 function UpgradeModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const theme = useTheme();
@@ -91,14 +114,13 @@ export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
   const { currentUser, isAuthenticated } = useApp();
-  const [wordIndex, setWordIndex] = useState(0);
   const [headerWordIndex, setHeaderWordIndex] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [upcomingEvents, setUpcomingEvents] = useState<CommunityEvent[]>([]);
+  const [recentQuestions, setRecentQuestions] = useState<CommunityQuestion[]>([]);
   const [subscription, setSubscription] = useState<SubscriptionInfo | null>(null);
   const [showUpgrade, setShowUpgrade] = useState(false);
-  const wordFade = useRef(new RNAnimated.Value(1)).current;
   const headerWordFade = useRef(new RNAnimated.Value(1)).current;
 
   const hasPaidSub = subscription?.status === 'active' && (subscription.tier === 'pro' || subscription.tier === 'premium');
@@ -118,11 +140,23 @@ export default function HomeScreen() {
     } catch {}
   }, []);
 
+  const fetchQuestions = useCallback(async () => {
+    try {
+      const base = getApiUrl();
+      const url = new URL('/api/community/questions?sort=recent', base);
+      const res = await fetch(url.toString());
+      if (res.ok) {
+        const json = await res.json();
+        if (Array.isArray(json)) setRecentQuestions(json.slice(0, 3));
+      }
+    } catch {}
+  }, []);
+
   const handleRefresh = useCallback(() => {
     if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setIsRefreshing(true);
-    fetchEvents().finally(() => setIsRefreshing(false));
-  }, [fetchEvents]);
+    Promise.all([fetchEvents(), fetchQuestions()]).finally(() => setIsRefreshing(false));
+  }, [fetchEvents, fetchQuestions]);
 
   const webTopInset = Platform.OS === 'web' ? 67 : 0;
 
@@ -141,17 +175,7 @@ export default function HomeScreen() {
     return () => clearInterval(interval);
   }, []);
 
-  useEffect(() => {
-    const interval = setInterval(() => {
-      RNAnimated.timing(wordFade, { toValue: 0, duration: 250, useNativeDriver: true }).start(() => {
-        setWordIndex(prev => (prev + 1) % HERO_WORDS.length);
-        RNAnimated.timing(wordFade, { toValue: 1, duration: 250, useNativeDriver: true }).start();
-      });
-    }, 3000);
-    return () => clearInterval(interval);
-  }, []);
-
-  useEffect(() => { fetchEvents(); }, [fetchEvents]);
+  useEffect(() => { fetchEvents(); fetchQuestions(); }, [fetchEvents, fetchQuestions]);
 
   useEffect(() => {
     const fetchSub = async () => {
@@ -170,8 +194,7 @@ export default function HomeScreen() {
     fetchSub();
   }, []);
 
-  const featuredVendors = VENDORS.filter(v => v.isVerified).slice(0, 4);
-  const topRated = [...VENDORS].sort((a, b) => b.rating - a.rating).slice(0, 3);
+  const topProfessionals = [...VENDORS].sort((a, b) => b.rating - a.rating).slice(0, 5);
 
   const handleCategoryPress = (name: string) => {
     router.push({ pathname: '/(tabs)/search', params: { category: name } });
@@ -293,44 +316,83 @@ export default function HomeScreen() {
         <CategoryGrid onCategoryPress={handleCategoryPress} />
 
         <View style={styles.sectionHeader}>
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>Featured Professionals</Text>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>Top Professionals</Text>
           <Pressable onPress={() => router.push('/(tabs)/search')}>
             <Text style={styles.seeAll}>See all</Text>
           </Pressable>
-        </View>
-
-        {isLoading ? (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.horizontalList}>
-            {[1, 2, 3].map(i => <CompactCardSkeleton key={i} />)}
-          </ScrollView>
-        ) : (
-          <FlatList
-            data={featuredVendors}
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.horizontalList}
-            scrollEnabled={featuredVendors.length > 0}
-            renderItem={({ item }) => (
-              <VendorCard vendor={item} variant="compact" onPress={() => router.push({ pathname: '/vendor/[id]', params: { id: item.id } })} />
-            )}
-            keyExtractor={item => item.id}
-          />
-        )}
-
-        <View style={styles.sectionHeader}>
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>Top Rated in Your Community</Text>
         </View>
         <View style={styles.topRatedList}>
           {isLoading ? (
             <>{[1, 2, 3].map(i => <VendorCardSkeleton key={i} />)}</>
           ) : (
-            topRated.map((vendor, index) => (
+            topProfessionals.map((vendor, index) => (
               <AnimatedListItem key={vendor.id} index={index}>
                 <VendorCard vendor={vendor} onPress={() => router.push({ pathname: '/vendor/[id]', params: { id: vendor.id } })} />
               </AnimatedListItem>
             ))
           )}
         </View>
+
+        <View style={styles.sectionHeader}>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>Community Activity</Text>
+          <Pressable onPress={() => router.push('/(tabs)/community')}>
+            <Text style={styles.seeAll}>See all</Text>
+          </Pressable>
+        </View>
+        {recentQuestions.length === 0 ? (
+          <Pressable
+            onPress={() => router.push('/(tabs)/community')}
+            style={[styles.emptyActivity, { backgroundColor: theme.surfaceSecondary, borderColor: theme.border }]}
+          >
+            <Feather name="message-circle" size={28} color={Colors.secondary + '80'} />
+            <Text style={[styles.emptyEventsTitle, { color: theme.text }]}>Join the conversation</Text>
+            <Text style={[styles.emptyEventsBody, { color: theme.textSecondary }]}>
+              Ask questions, share advice, and connect with your community.
+            </Text>
+          </Pressable>
+        ) : (
+          <View style={styles.activityList}>
+            {recentQuestions.map((q) => {
+              const timeAgo = getTimeAgo(q.createdAt);
+              return (
+                <Pressable
+                  key={q.id}
+                  style={[styles.activityCard, { backgroundColor: theme.surface, borderColor: theme.border }]}
+                  onPress={() => {
+                    if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    router.push({ pathname: '/community/[id]', params: { id: q.id } });
+                  }}
+                >
+                  <View style={styles.activityTop}>
+                    <View style={[styles.activityAvatar, { backgroundColor: Colors.secondary + '18' }]}>
+                      <Text style={styles.activityAvatarText}>{q.authorName?.charAt(0)?.toUpperCase() || '?'}</Text>
+                    </View>
+                    <View style={styles.activityMeta}>
+                      <Text style={[styles.activityAuthor, { color: theme.text }]}>{q.authorName}</Text>
+                      <Text style={[styles.activityTime, { color: theme.textTertiary }]}>{timeAgo}</Text>
+                    </View>
+                    {q.category && (
+                      <View style={[styles.activityCatBadge, { backgroundColor: Colors.accent + '12' }]}>
+                        <Text style={[styles.activityCatText, { color: Colors.accent }]}>{q.category}</Text>
+                      </View>
+                    )}
+                  </View>
+                  <Text style={[styles.activityTitle, { color: theme.text }]} numberOfLines={2}>{q.title}</Text>
+                  <View style={styles.activityStats}>
+                    <View style={styles.activityStat}>
+                      <Feather name="arrow-up" size={13} color={theme.textTertiary} />
+                      <Text style={[styles.activityStatText, { color: theme.textSecondary }]}>{q.upvoteCount || 0}</Text>
+                    </View>
+                    <View style={styles.activityStat}>
+                      <Feather name="message-circle" size={13} color={theme.textTertiary} />
+                      <Text style={[styles.activityStatText, { color: theme.textSecondary }]}>{q.replyCount || 0} replies</Text>
+                    </View>
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
       </ScrollView>
 
       <View style={[styles.bottomSearchWrap, { bottom: Platform.OS === 'web' ? 84 : 80 }]}>
@@ -362,9 +424,21 @@ const styles = StyleSheet.create({
   bottomSearchWrap: { position: 'absolute', left: 0, right: 0, zIndex: 10, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 4 },
   searchBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, height: 48, borderRadius: 24, borderWidth: 1, gap: 10 },
   searchPlaceholder: { fontSize: 16, fontFamily: 'Inter_400Regular' },
-  heroSection: { paddingHorizontal: 20, paddingVertical: 28, marginBottom: 4 },
-  heroTitle: { fontSize: 24, fontFamily: 'Inter_600SemiBold', lineHeight: 32 },
-  heroHighlight: { fontSize: 26, fontFamily: 'Inter_700Bold', color: Colors.primary, marginTop: 4 },
+  emptyActivity: { marginHorizontal: 20, borderRadius: 16, borderWidth: 1, borderStyle: 'dashed' as const, padding: 28, alignItems: 'center' as const, gap: 8, marginBottom: 8 },
+  activityList: { paddingHorizontal: 20, gap: 10, marginBottom: 8 },
+  activityCard: { borderRadius: 14, borderWidth: 1, padding: 14, gap: 10 },
+  activityTop: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 10 },
+  activityAvatar: { width: 32, height: 32, borderRadius: 16, alignItems: 'center' as const, justifyContent: 'center' as const },
+  activityAvatarText: { fontSize: 14, fontFamily: 'Inter_600SemiBold', color: Colors.secondary },
+  activityMeta: { flex: 1 },
+  activityAuthor: { fontSize: 13, fontFamily: 'Inter_600SemiBold' },
+  activityTime: { fontSize: 11, fontFamily: 'Inter_400Regular' },
+  activityCatBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
+  activityCatText: { fontSize: 11, fontFamily: 'Inter_500Medium' },
+  activityTitle: { fontSize: 14, fontFamily: 'Inter_500Medium', lineHeight: 20 },
+  activityStats: { flexDirection: 'row' as const, gap: 16 },
+  activityStat: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 4 },
+  activityStatText: { fontSize: 12, fontFamily: 'Inter_400Regular' },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, marginBottom: 14, marginTop: 8 },
   sectionTitle: { fontSize: 18, fontFamily: 'Inter_600SemiBold' },
   seeAll: { fontSize: 14, fontFamily: 'Inter_500Medium', color: Colors.primary },
