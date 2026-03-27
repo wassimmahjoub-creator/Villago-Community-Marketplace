@@ -357,54 +357,59 @@ export default function HomeScreen() {
           />
         )}
 
-        {announcements.length > 0 ? (
-          <FlatList
-            data={announcements}
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={[styles.horizontalList, { marginTop: 12 }]}
-            keyExtractor={item => item.id.toString()}
-            scrollEnabled={announcements.length > 0}
-            renderItem={({ item }) => (
+        {announcements.length > 0 && (
+          <View style={styles.sponsoredSection}>
+            {announcements.map((item) => (
               <Pressable
-                style={[styles.promoCard, { backgroundColor: theme.surface, borderColor: theme.border }]}
+                key={item.id}
+                style={[styles.sponsoredCard, { borderColor: theme.border }]}
                 onPress={() => {
                   if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
                   router.push({ pathname: '/vendor/[id]', params: { id: item.vendorId } });
                 }}
               >
-                <View style={styles.promoTopRow}>
-                  <View style={styles.promoTop}>
-                    <View style={[styles.promoAvatar, { backgroundColor: Colors.primary + '15' }]}>
-                      <Text style={styles.promoAvatarText}>{item.businessName?.charAt(0)?.toUpperCase() || 'V'}</Text>
+                <LinearGradient
+                  colors={[Colors.primary + '08', 'transparent']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={styles.sponsoredGradient}
+                />
+                <View style={styles.sponsoredAccent} />
+                <View style={styles.sponsoredContent}>
+                  <View style={styles.sponsoredHeader}>
+                    <View style={[styles.sponsoredAvatar, { backgroundColor: Colors.primary + '15' }]}>
+                      <Text style={styles.sponsoredAvatarText}>{item.businessName?.charAt(0)?.toUpperCase() || 'V'}</Text>
                     </View>
-                    <View style={styles.promoMeta}>
-                      <Text style={[styles.promoBusinessName, { color: theme.text }]} numberOfLines={1}>{item.businessName || 'Business'}</Text>
-                      <View style={[styles.promoBadge, { backgroundColor: item.type === 'offer' ? Colors.success + '12' : Colors.accent + '12' }]}>
-                        <Text style={[styles.promoBadgeText, { color: item.type === 'offer' ? Colors.success : Colors.accent }]}>
-                          {item.type === 'offer' ? 'Offer' : item.type === 'promotion' ? 'Promo' : 'Update'}
-                        </Text>
+                    <View style={styles.sponsoredMeta}>
+                      <View style={styles.sponsoredNameRow}>
+                        <Text style={[styles.sponsoredBizName, { color: theme.text }]} numberOfLines={1}>{item.businessName || 'Business'}</Text>
+                        <View style={[styles.sponsoredPill, { backgroundColor: theme.isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.04)' }]}>
+                          <Text style={[styles.sponsoredPillText, { color: theme.textTertiary }]}>Sponsored</Text>
+                        </View>
+                      </View>
+                      <View style={styles.sponsoredTypeRow}>
+                        <View style={[styles.sponsoredTypeBadge, { backgroundColor: item.type === 'offer' ? Colors.success + '12' : item.type === 'promotion' ? Colors.accent + '12' : Colors.secondary + '12' }]}>
+                          <Feather name={item.type === 'offer' ? 'tag' : item.type === 'promotion' ? 'trending-up' : 'info'} size={10} color={item.type === 'offer' ? Colors.success : item.type === 'promotion' ? Colors.accent : Colors.secondary} />
+                          <Text style={[styles.sponsoredTypeText, { color: item.type === 'offer' ? Colors.success : item.type === 'promotion' ? Colors.accent : Colors.secondary }]}>
+                            {item.type === 'offer' ? 'Special Offer' : item.type === 'promotion' ? 'Promotion' : 'Business Update'}
+                          </Text>
+                        </View>
                       </View>
                     </View>
                   </View>
-                  <Text style={[styles.promoSponsorTag, { color: theme.textTertiary }]}>Sponsored</Text>
+                  <Text style={[styles.sponsoredTitle, { color: theme.text }]} numberOfLines={2}>{item.title}</Text>
+                  <Text style={[styles.sponsoredBody, { color: theme.textSecondary }]} numberOfLines={2}>{item.body}</Text>
+                  <View style={styles.sponsoredAction}>
+                    <Text style={styles.sponsoredActionText}>View Business</Text>
+                    <Feather name="arrow-right" size={12} color={Colors.primary} />
+                  </View>
                 </View>
-                <Text style={[styles.promoTitle, { color: theme.text }]} numberOfLines={2}>{item.title}</Text>
-                <Text style={[styles.promoBody, { color: theme.textSecondary }]} numberOfLines={2}>{item.body}</Text>
               </Pressable>
-            )}
-            ListFooterComponent={
-              <Pressable
-                style={[styles.promoAdCard, { backgroundColor: theme.surfaceSecondary, borderColor: theme.border }]}
-                onPress={() => router.push('/vendor/dashboard')}
-              >
-                <Feather name="briefcase" size={24} color={Colors.primary} />
-                <Text style={[styles.promoAdText, { color: Colors.primary }]}>Promote your business</Text>
-                <Text style={[styles.promoAdSub, { color: theme.textSecondary }]}>Reach your community</Text>
-              </Pressable>
-            }
-          />
-        ) : (
+            ))}
+          </View>
+        )}
+
+        {announcements.length === 0 && (
           <Pressable
             style={[styles.promoEmptyCard, { backgroundColor: theme.surfaceSecondary, borderColor: theme.border }]}
             onPress={() => router.push('/vendor/dashboard')}
@@ -568,21 +573,46 @@ const styles = StyleSheet.create({
   topSearchWrap: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 6 },
   searchBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, height: 48, borderRadius: 24, borderWidth: 1, gap: 10 },
   searchPlaceholder: { fontSize: 16, fontFamily: 'Inter_400Regular' },
-  promoCard: { width: 220, borderRadius: 14, borderWidth: 1, padding: 14, marginRight: 10, gap: 8 },
-  promoTopRow: { flexDirection: 'row' as const, alignItems: 'flex-start' as const, justifyContent: 'space-between' as const },
-  promoTop: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 10, flex: 1 },
-  promoSponsorTag: { fontSize: 10, fontFamily: 'Inter_500Medium', marginTop: 2 },
-  promoAvatar: { width: 32, height: 32, borderRadius: 16, alignItems: 'center' as const, justifyContent: 'center' as const },
-  promoAvatarText: { fontSize: 14, fontFamily: 'Inter_700Bold', color: Colors.primary },
-  promoMeta: { flex: 1, gap: 2 },
-  promoBusinessName: { fontSize: 13, fontFamily: 'Inter_600SemiBold' },
-  promoBadge: { alignSelf: 'flex-start' as const, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 },
-  promoBadgeText: { fontSize: 10, fontFamily: 'Inter_500Medium' },
-  promoTitle: { fontSize: 14, fontFamily: 'Inter_600SemiBold', lineHeight: 19 },
-  promoBody: { fontSize: 12, fontFamily: 'Inter_400Regular', lineHeight: 17 },
-  promoAdCard: { width: 140, borderRadius: 14, borderWidth: 1, borderStyle: 'dashed' as const, padding: 20, alignItems: 'center' as const, justifyContent: 'center' as const, gap: 6 },
-  promoAdText: { fontSize: 13, fontFamily: 'Inter_600SemiBold', textAlign: 'center' as const },
-  promoAdSub: { fontSize: 11, fontFamily: 'Inter_400Regular', textAlign: 'center' as const },
+  sponsoredSection: { paddingHorizontal: 16, marginTop: 12, gap: 10 },
+  sponsoredCard: {
+    borderRadius: 16,
+    borderWidth: 1,
+    overflow: 'hidden' as const,
+    position: 'relative' as const,
+  },
+  sponsoredGradient: {
+    position: 'absolute' as const,
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderRadius: 16,
+  },
+  sponsoredAccent: {
+    position: 'absolute' as const,
+    left: 0,
+    top: 8,
+    bottom: 8,
+    width: 3,
+    borderRadius: 2,
+    backgroundColor: Colors.primary,
+  },
+  sponsoredContent: { paddingLeft: 16, paddingRight: 14, paddingVertical: 14, gap: 8 },
+  sponsoredHeader: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 10 },
+  sponsoredAvatar: { width: 38, height: 38, borderRadius: 19, alignItems: 'center' as const, justifyContent: 'center' as const },
+  sponsoredAvatarText: { fontSize: 16, fontFamily: 'Inter_700Bold', color: Colors.primary },
+  sponsoredMeta: { flex: 1, gap: 3 },
+  sponsoredNameRow: { flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'space-between' as const },
+  sponsoredBizName: { fontSize: 14, fontFamily: 'Inter_600SemiBold', flex: 1, marginRight: 8 },
+  sponsoredPill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10 },
+  sponsoredPillText: { fontSize: 10, fontFamily: 'Inter_500Medium' },
+  sponsoredTypeRow: { flexDirection: 'row' as const },
+  sponsoredTypeBadge: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 4, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6 },
+  sponsoredTypeText: { fontSize: 10, fontFamily: 'Inter_500Medium' },
+  sponsoredTitle: { fontSize: 15, fontFamily: 'Inter_600SemiBold', lineHeight: 20 },
+  sponsoredBody: { fontSize: 13, fontFamily: 'Inter_400Regular', lineHeight: 18 },
+  sponsoredAction: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 4, marginTop: 2 },
+  sponsoredActionText: { fontSize: 12, fontFamily: 'Inter_600SemiBold', color: Colors.primary },
   promoEmptyCard: {
     marginHorizontal: 16,
     borderWidth: 1,
