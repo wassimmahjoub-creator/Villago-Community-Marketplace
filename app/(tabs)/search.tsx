@@ -21,10 +21,12 @@ import { Feather, Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useTheme } from '@/lib/theme';
 import { VendorSearchCard } from '@/components/VendorCard';
 import { AnimatedListItem } from '@/components/AnimatedList';
+import { CategoryGrid } from '@/components/CategoryGrid';
+import { SERVICE_CATEGORIES } from '@/lib/data';
 import Colors from '@/constants/colors';
 import { apiRequest, getApiUrl, getAuthToken } from '@/lib/query-client';
 
@@ -123,7 +125,6 @@ export default function SearchScreen() {
   const webChunksRef = useRef<Blob[]>([]);
   const pulseAnim = useRef(new RNAnimated.Value(1)).current;
 
-  // Swipe mode
   const [viewMode, setViewMode] = useState<'list' | 'swipe'>('list');
   const [swipeIndex, setSwipeIndex] = useState(0);
   const swipeX = useRef(new RNAnimated.Value(0)).current;
@@ -154,6 +155,8 @@ export default function SearchScreen() {
 
   const webTopInset = Platform.OS === 'web' ? 67 : 0;
   const numColumns = Platform.OS === 'web' && width >= 900 ? 3 : Platform.OS === 'web' && width >= 600 ? 2 : 1;
+
+  const isSearchActive = !!(debouncedQuery || selectedCountries.length > 0 || selectedService || hasVideo || newcomerFriendly || nearMe);
 
   const handleQueryChange = useCallback((text: string) => {
     setQuery(text);
@@ -312,11 +315,33 @@ export default function SearchScreen() {
     },
     initialPageParam: 1,
     getNextPageParam: (lastPage) => lastPage.hasMore ? lastPage.page + 1 : undefined,
+    enabled: isSearchActive,
+  });
+
+  const { data: featuredData, isLoading: featuredLoading } = useQuery<{ vendors: SearchVendor[] }>({
+    queryKey: ['/api/search', 'featured-top-rated'],
+    queryFn: async () => {
+      const res = await apiRequest('GET', '/api/search?sort=highest_rated&limit=8');
+      return res.json();
+    },
+    enabled: !isSearchActive,
+  });
+
+  const { data: recentData, isLoading: recentLoading } = useQuery<{ vendors: SearchVendor[] }>({
+    queryKey: ['/api/search', 'recent-vendors'],
+    queryFn: async () => {
+      const res = await apiRequest('GET', '/api/search?sort=most_reviewed&limit=6');
+      return res.json();
+    },
+    enabled: !isSearchActive,
   });
 
   const vendors = useMemo(() => {
     return data?.pages.flatMap(p => p.vendors) || [];
   }, [data]);
+
+  const featuredVendors = featuredData?.vendors || [];
+  const recentVendors = recentData?.vendors || [];
 
   const totalResults = data?.pages[0]?.total || 0;
 
@@ -359,6 +384,24 @@ export default function SearchScreen() {
     );
   };
 
+  const handleCategoryPress = (name: string) => {
+    if (Platform.OS !== 'web') Haptics.selectionAsync();
+    setQuery(name);
+    setDebouncedQuery(name);
+  };
+
+  const clearSearch = () => {
+    setQuery('');
+    setDebouncedQuery('');
+    setSelectedCountries([]);
+    setSelectedService(null);
+    setSortBy('best_match');
+    setHasVideo(false);
+    setNewcomerFriendly(false);
+    setNearMe(false);
+    setUserLocation(null);
+  };
+
   const getEmptyMessage = () => {
     const parts: string[] = [];
     if (debouncedQuery) parts.push(`"${debouncedQuery}"`);
@@ -384,9 +427,169 @@ export default function SearchScreen() {
     </View>
   ), [numColumns, nearMe]);
 
+  const renderFeaturedCard = (vendor: SearchVendor) => {
+    const rating = vendor.rating || 0;
+    const reviewCount = vendor.reviewCount || 0;
+    return (
+      <Pressable
+        key={vendor.userId}
+        style={[styles.featuredCard, { backgroundColor: theme.surface, borderColor: theme.border }]}
+        onPress={() => router.push({ pathname: '/vendor/[id]', params: { id: vendor.userId } })}
+      >
+        {vendor.photoUrl || vendor.userAvatar ? (
+          <Image
+            source={{ uri: vendor.photoUrl || vendor.userAvatar || '' }}
+            style={styles.featuredCardImage}
+            contentFit="cover"
+          />
+        ) : (
+          <View style={[styles.featuredCardImagePlaceholder, { backgroundColor: Colors.primary + '12' }]}>
+            <Feather name="user" size={28} color={Colors.primary} />
+          </View>
+        )}
+        <View style={styles.featuredCardBody}>
+          <View style={styles.featuredNameRow}>
+            <Text style={[styles.featuredCardName, { color: theme.text }]} numberOfLines={1}>
+              {vendor.businessName || vendor.userName}
+            </Text>
+            {vendor.isVerified && (
+              <Feather name="check-circle" size={13} color={Colors.primary} />
+            )}
+          </View>
+          {vendor.services && vendor.services.length > 0 && (
+            <Text style={[styles.featuredCardServices, { color: theme.textSecondary }]} numberOfLines={1}>
+              {vendor.services.slice(0, 2).join(' · ')}
+            </Text>
+          )}
+          {rating > 0 && (
+            <View style={styles.featuredCardRating}>
+              <Feather name="star" size={12} color="#F59E0B" />
+              <Text style={[styles.featuredCardRatingText, { color: theme.text }]}>{rating.toFixed(1)}</Text>
+              <Text style={[styles.featuredCardReviewCount, { color: theme.textTertiary }]}>({reviewCount})</Text>
+            </View>
+          )}
+          {vendor.locationAddress && (
+            <View style={styles.featuredCardLocation}>
+              <Feather name="map-pin" size={11} color={theme.textTertiary} />
+              <Text style={[styles.featuredCardLocationText, { color: theme.textTertiary }]} numberOfLines={1}>
+                {vendor.locationAddress}
+              </Text>
+            </View>
+          )}
+        </View>
+      </Pressable>
+    );
+  };
+
+  const renderDiscoveryView = () => (
+    <ScrollView
+      style={styles.discoveryContainer}
+      contentContainerStyle={[styles.discoveryContent, { paddingBottom: Platform.OS === 'web' ? 34 : insets.bottom + 20 }]}
+      showsVerticalScrollIndicator={false}
+    >
+      <View style={styles.discoverySectionHeader}>
+        <Text style={[styles.discoverySectionTitle, { color: theme.text }]}>Browse by Category</Text>
+      </View>
+      <CategoryGrid onCategoryPress={handleCategoryPress} />
+
+      <View style={styles.discoverySectionHeader}>
+        <Text style={[styles.discoverySectionTitle, { color: theme.text }]}>Featured Professionals</Text>
+        <Pressable onPress={() => { setSortBy('highest_rated'); setQuery(' '); setDebouncedQuery(' '); }}>
+          <Text style={styles.seeAllText}>See all</Text>
+        </Pressable>
+      </View>
+      {featuredLoading ? (
+        <View style={styles.featuredLoading}>
+          <ActivityIndicator size="small" color={Colors.primary} />
+        </View>
+      ) : featuredVendors.length > 0 ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.featuredScroll}
+        >
+          {featuredVendors.map(renderFeaturedCard)}
+        </ScrollView>
+      ) : (
+        <View style={styles.featuredEmpty}>
+          <Text style={[styles.featuredEmptyText, { color: theme.textTertiary }]}>No professionals available yet</Text>
+        </View>
+      )}
+
+      {recentVendors.length > 0 && (
+        <>
+          <View style={styles.discoverySectionHeader}>
+            <Text style={[styles.discoverySectionTitle, { color: theme.text }]}>Most Reviewed</Text>
+          </View>
+          <View style={styles.recentVendorsList}>
+            {recentVendors.map((vendor) => (
+              <Pressable
+                key={vendor.userId}
+                style={[styles.recentVendorRow, { borderBottomColor: theme.border }]}
+                onPress={() => router.push({ pathname: '/vendor/[id]', params: { id: vendor.userId } })}
+              >
+                {vendor.photoUrl || vendor.userAvatar ? (
+                  <Image
+                    source={{ uri: vendor.photoUrl || vendor.userAvatar || '' }}
+                    style={styles.recentVendorAvatar}
+                    contentFit="cover"
+                  />
+                ) : (
+                  <View style={[styles.recentVendorAvatarPlaceholder, { backgroundColor: Colors.primary + '12' }]}>
+                    <Feather name="user" size={18} color={Colors.primary} />
+                  </View>
+                )}
+                <View style={styles.recentVendorInfo}>
+                  <View style={styles.recentVendorNameRow}>
+                    <Text style={[styles.recentVendorName, { color: theme.text }]} numberOfLines={1}>
+                      {vendor.businessName || vendor.userName}
+                    </Text>
+                    {vendor.isVerified && (
+                      <Feather name="check-circle" size={12} color={Colors.primary} />
+                    )}
+                  </View>
+                  {vendor.services && vendor.services.length > 0 && (
+                    <Text style={[styles.recentVendorServices, { color: theme.textSecondary }]} numberOfLines={1}>
+                      {vendor.services.slice(0, 3).join(' · ')}
+                    </Text>
+                  )}
+                </View>
+                {(vendor.rating || 0) > 0 && (
+                  <View style={styles.recentVendorRating}>
+                    <Feather name="star" size={12} color="#F59E0B" />
+                    <Text style={[styles.recentVendorRatingText, { color: theme.text }]}>{(vendor.rating || 0).toFixed(1)}</Text>
+                  </View>
+                )}
+                <Feather name="chevron-right" size={16} color={theme.textTertiary} />
+              </Pressable>
+            ))}
+          </View>
+        </>
+      )}
+
+      <View style={[styles.discoveryPromo, { backgroundColor: Colors.primary + '08', borderColor: Colors.primary + '20' }]}>
+        <View style={[styles.discoveryPromoIcon, { backgroundColor: Colors.primary + '15' }]}>
+          <Feather name="mic" size={20} color={Colors.primary} />
+        </View>
+        <View style={styles.discoveryPromoContent}>
+          <Text style={[styles.discoveryPromoTitle, { color: theme.text }]}>Try voice search</Text>
+          <Text style={[styles.discoveryPromoSub, { color: theme.textSecondary }]}>Tap the mic icon to search in any language</Text>
+        </View>
+      </View>
+    </ScrollView>
+  );
+
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <View style={[styles.header, { paddingTop: insets.top + webTopInset + 8, backgroundColor: theme.surface, borderBottomColor: theme.border }]}>
+        <View style={styles.headerTitleRow}>
+          <Text style={[styles.headerTitle, { color: theme.text }]}>Explore</Text>
+          {isSearchActive && (
+            <Pressable onPress={clearSearch} style={styles.clearAllBtn}>
+              <Text style={styles.clearAllText}>Clear all</Text>
+            </Pressable>
+          )}
+        </View>
         <View style={[styles.searchBar, { backgroundColor: theme.surfaceSecondary, borderColor: theme.border }, isRecording && { borderColor: Colors.error }]}>
           <Feather name="search" size={18} color={theme.textTertiary} />
           <TextInput
@@ -421,275 +624,284 @@ export default function SearchScreen() {
         </View>
       </View>
 
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.filtersScroll}
-        contentContainerStyle={styles.filtersContent}
-      >
-        <Pressable
-          style={[
-            styles.filterChip,
-            { backgroundColor: theme.surface, borderColor: theme.border },
-            selectedCountries.length > 0 && styles.filterChipActive,
-          ]}
-          onPress={() => setShowCountryModal(true)}
-          testID="country-filter"
-        >
-          <Feather name="globe" size={14} color={selectedCountries.length > 0 ? '#FFF' : theme.text} />
-          <Text style={[
-            styles.filterChipText,
-            { color: theme.text },
-            selectedCountries.length > 0 && styles.filterChipTextActive,
-          ]}>
-            {selectedCountries.length > 0 ? `Country (${selectedCountries.length})` : 'Country of origin'}
-          </Text>
-          <Feather name="chevron-down" size={14} color={selectedCountries.length > 0 ? '#FFF' : theme.textTertiary} />
-        </Pressable>
-
-        <Pressable
-          style={[
-            styles.filterChip,
-            { backgroundColor: theme.surface, borderColor: theme.border },
-            !!selectedService && styles.filterChipActive,
-          ]}
-          onPress={() => setShowServiceModal(true)}
-          testID="service-filter"
-        >
-          <Feather name="briefcase" size={14} color={selectedService ? '#FFF' : theme.text} />
-          <Text style={[
-            styles.filterChipText,
-            { color: theme.text },
-            !!selectedService && styles.filterChipTextActive,
-          ]}>
-            {selectedService || 'Service'}
-          </Text>
-          <Feather name="chevron-down" size={14} color={selectedService ? '#FFF' : theme.textTertiary} />
-        </Pressable>
-
-        <Pressable
-          style={[
-            styles.filterChip,
-            { backgroundColor: theme.surface, borderColor: theme.border },
-            nearMe && styles.filterChipActive,
-          ]}
-          onPress={handleNearMe}
-          testID="near-me-filter"
-        >
-          <Feather name="map-pin" size={14} color={nearMe ? '#FFF' : theme.text} />
-          <Text style={[
-            styles.filterChipText,
-            { color: theme.text },
-            nearMe && styles.filterChipTextActive,
-          ]}>Near me</Text>
-        </Pressable>
-
-        <Pressable
-          style={[
-            styles.filterChip,
-            { backgroundColor: theme.surface, borderColor: theme.border },
-            hasVideo && styles.filterChipActive,
-          ]}
-          onPress={() => {
-            setHasVideo(v => !v);
-            if (Platform.OS !== 'web') Haptics.selectionAsync();
-          }}
-        >
-          <Feather name="video" size={14} color={hasVideo ? '#FFF' : theme.text} />
-          <Text style={[
-            styles.filterChipText,
-            { color: theme.text },
-            hasVideo && styles.filterChipTextActive,
-          ]}>Has video</Text>
-        </Pressable>
-
-        <Pressable
-          style={[
-            styles.filterChip,
-            { backgroundColor: theme.surface, borderColor: theme.border },
-            newcomerFriendly && styles.filterChipActive,
-          ]}
-          onPress={() => {
-            setNewcomerFriendly(v => !v);
-            if (Platform.OS !== 'web') Haptics.selectionAsync();
-          }}
-        >
-          <Feather name="compass" size={14} color={newcomerFriendly ? '#FFF' : theme.text} />
-          <Text style={[
-            styles.filterChipText,
-            { color: theme.text },
-            newcomerFriendly && styles.filterChipTextActive,
-          ]}>Newcomer-friendly</Text>
-        </Pressable>
-      </ScrollView>
-
-      <View style={[styles.resultsHeader, { borderBottomColor: theme.border }]}>
-        <Text style={[styles.resultsCount, { color: theme.textSecondary }]}>
-          {isLoading ? 'Searching...' : `${totalResults} result${totalResults !== 1 ? 's' : ''}`}
-        </Text>
-        <View style={styles.resultsActions}>
-          <Pressable
-            style={[styles.viewToggleBtn, viewMode === 'list' && { backgroundColor: Colors.primary + '18' }]}
-            onPress={() => { setViewMode('list'); setSwipeIndex(0); }}
+      {isSearchActive ? (
+        <>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.filtersScroll}
+            contentContainerStyle={styles.filtersContent}
           >
-            <Feather name="list" size={16} color={viewMode === 'list' ? Colors.primary : theme.textSecondary} />
-          </Pressable>
-          <Pressable
-            style={[styles.viewToggleBtn, viewMode === 'swipe' && { backgroundColor: Colors.primary + '18' }]}
-            onPress={() => { setViewMode('swipe'); setSwipeIndex(0); }}
-          >
-            <Feather name="layers" size={16} color={viewMode === 'swipe' ? Colors.primary : theme.textSecondary} />
-          </Pressable>
-          <Pressable style={styles.sortButton} onPress={() => setShowSortModal(true)}>
-            <Feather name="sliders" size={16} color={theme.textSecondary} />
-            <Text style={[styles.sortText, { color: theme.textSecondary }]}>
-              {SORT_OPTIONS.find(s => s.key === sortBy)?.label || 'Sort'}
-            </Text>
-          </Pressable>
-        </View>
-      </View>
-
-      {isLoading ? (
-        <View style={styles.loadingState}>
-          <ActivityIndicator size="large" color={Colors.primary} />
-        </View>
-      ) : vendors.length > 0 && viewMode === 'swipe' ? (
-        (() => {
-          const currentVendor = vendors[swipeIndex % vendors.length];
-          const rotate = swipeX.interpolate({ inputRange: [-300, 0, 300], outputRange: ['-18deg', '0deg', '18deg'] });
-          const likeOpacity = swipeX.interpolate({ inputRange: [0, 80], outputRange: [0, 1], extrapolate: 'clamp' });
-          const passOpacity = swipeX.interpolate({ inputRange: [-80, 0], outputRange: [1, 0], extrapolate: 'clamp' });
-          return (
-            <View style={styles.swipeContainer}>
-              <Text style={[styles.swipeHint, { color: theme.textTertiary }]}>
-                {swipeIndex + 1} / {vendors.length} — Swipe to discover
+            <Pressable
+              style={[
+                styles.filterChip,
+                { backgroundColor: theme.surface, borderColor: theme.border },
+                selectedCountries.length > 0 && styles.filterChipActive,
+              ]}
+              onPress={() => setShowCountryModal(true)}
+              testID="country-filter"
+            >
+              <Feather name="globe" size={14} color={selectedCountries.length > 0 ? '#FFF' : theme.text} />
+              <Text style={[
+                styles.filterChipText,
+                { color: theme.text },
+                selectedCountries.length > 0 && styles.filterChipTextActive,
+              ]}>
+                {selectedCountries.length > 0 ? `Country (${selectedCountries.length})` : 'Country of origin'}
               </Text>
-              <RNAnimated.View
-                style={[styles.swipeCard, { backgroundColor: theme.surface, borderColor: theme.border, transform: [{ translateX: swipeX }, { translateY: swipeY }, { rotate }] }]}
-                {...swipePanResponder.panHandlers}
+              <Feather name="chevron-down" size={14} color={selectedCountries.length > 0 ? '#FFF' : theme.textTertiary} />
+            </Pressable>
+
+            <Pressable
+              style={[
+                styles.filterChip,
+                { backgroundColor: theme.surface, borderColor: theme.border },
+                !!selectedService && styles.filterChipActive,
+              ]}
+              onPress={() => setShowServiceModal(true)}
+              testID="service-filter"
+            >
+              <Feather name="briefcase" size={14} color={selectedService ? '#FFF' : theme.text} />
+              <Text style={[
+                styles.filterChipText,
+                { color: theme.text },
+                !!selectedService && styles.filterChipTextActive,
+              ]}>
+                {selectedService || 'Service'}
+              </Text>
+              <Feather name="chevron-down" size={14} color={selectedService ? '#FFF' : theme.textTertiary} />
+            </Pressable>
+
+            <Pressable
+              style={[
+                styles.filterChip,
+                { backgroundColor: theme.surface, borderColor: theme.border },
+                nearMe && styles.filterChipActive,
+              ]}
+              onPress={handleNearMe}
+              testID="near-me-filter"
+            >
+              <Feather name="map-pin" size={14} color={nearMe ? '#FFF' : theme.text} />
+              <Text style={[
+                styles.filterChipText,
+                { color: theme.text },
+                nearMe && styles.filterChipTextActive,
+              ]}>Near me</Text>
+            </Pressable>
+
+            <Pressable
+              style={[
+                styles.filterChip,
+                { backgroundColor: theme.surface, borderColor: theme.border },
+                hasVideo && styles.filterChipActive,
+              ]}
+              onPress={() => {
+                setHasVideo(v => !v);
+                if (Platform.OS !== 'web') Haptics.selectionAsync();
+              }}
+            >
+              <Feather name="video" size={14} color={hasVideo ? '#FFF' : theme.text} />
+              <Text style={[
+                styles.filterChipText,
+                { color: theme.text },
+                hasVideo && styles.filterChipTextActive,
+              ]}>Has video</Text>
+            </Pressable>
+
+            <Pressable
+              style={[
+                styles.filterChip,
+                { backgroundColor: theme.surface, borderColor: theme.border },
+                newcomerFriendly && styles.filterChipActive,
+              ]}
+              onPress={() => {
+                setNewcomerFriendly(v => !v);
+                if (Platform.OS !== 'web') Haptics.selectionAsync();
+              }}
+            >
+              <Feather name="compass" size={14} color={newcomerFriendly ? '#FFF' : theme.text} />
+              <Text style={[
+                styles.filterChipText,
+                { color: theme.text },
+                newcomerFriendly && styles.filterChipTextActive,
+              ]}>Newcomer-friendly</Text>
+            </Pressable>
+          </ScrollView>
+
+          <View style={[styles.resultsHeader, { borderBottomColor: theme.border }]}>
+            <Text style={[styles.resultsCount, { color: theme.textSecondary }]}>
+              {isLoading ? 'Searching...' : `${totalResults} result${totalResults !== 1 ? 's' : ''}`}
+            </Text>
+            <View style={styles.resultsActions}>
+              <Pressable
+                style={[styles.viewToggleBtn, viewMode === 'list' && { backgroundColor: Colors.primary + '18' }]}
+                onPress={() => { setViewMode('list'); setSwipeIndex(0); }}
               >
-                <RNAnimated.View style={[styles.swipeLabel, styles.swipeLabelLike, { opacity: likeOpacity }]}>
-                  <Text style={styles.swipeLabelText}>SAVE</Text>
-                </RNAnimated.View>
-                <RNAnimated.View style={[styles.swipeLabel, styles.swipeLabelPass, { opacity: passOpacity }]}>
-                  <Text style={styles.swipeLabelText}>SKIP</Text>
-                </RNAnimated.View>
-                {currentVendor.photoUrl ? (
-                  <Image source={{ uri: currentVendor.photoUrl }} style={styles.swipeCardImage} contentFit="cover" />
-                ) : (
-                  <View style={[styles.swipeCardImagePlaceholder, { backgroundColor: Colors.primary + '15' }]}>
-                    <Feather name="user" size={48} color={Colors.primary} />
-                  </View>
-                )}
-                <View style={styles.swipeCardBody}>
-                  <View style={styles.swipeCardNameRow}>
-                    <Text style={[styles.swipeCardName, { color: theme.text }]} numberOfLines={1}>
-                      {currentVendor.businessName || currentVendor.userName}
-                    </Text>
-                    {currentVendor.isVerified && (
-                      <View style={[styles.verifiedBadge, { backgroundColor: Colors.primary + '18' }]}>
-                        <Feather name="check-circle" size={12} color={Colors.primary} />
-                        <Text style={[styles.verifiedText, { color: Colors.primary }]}>Verified</Text>
+                <Feather name="list" size={16} color={viewMode === 'list' ? Colors.primary : theme.textSecondary} />
+              </Pressable>
+              <Pressable
+                style={[styles.viewToggleBtn, viewMode === 'swipe' && { backgroundColor: Colors.primary + '18' }]}
+                onPress={() => { setViewMode('swipe'); setSwipeIndex(0); }}
+              >
+                <Feather name="layers" size={16} color={viewMode === 'swipe' ? Colors.primary : theme.textSecondary} />
+              </Pressable>
+              <Pressable style={styles.sortButton} onPress={() => setShowSortModal(true)}>
+                <Feather name="sliders" size={16} color={theme.textSecondary} />
+                <Text style={[styles.sortText, { color: theme.textSecondary }]}>
+                  {SORT_OPTIONS.find(s => s.key === sortBy)?.label || 'Sort'}
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+
+          {isLoading ? (
+            <View style={styles.loadingState}>
+              <ActivityIndicator size="large" color={Colors.primary} />
+            </View>
+          ) : vendors.length > 0 && viewMode === 'swipe' ? (
+            (() => {
+              const currentVendor = vendors[swipeIndex % vendors.length];
+              const rotate = swipeX.interpolate({ inputRange: [-300, 0, 300], outputRange: ['-18deg', '0deg', '18deg'] });
+              const likeOpacity = swipeX.interpolate({ inputRange: [0, 80], outputRange: [0, 1], extrapolate: 'clamp' });
+              const passOpacity = swipeX.interpolate({ inputRange: [-80, 0], outputRange: [1, 0], extrapolate: 'clamp' });
+              return (
+                <View style={styles.swipeContainer}>
+                  <Text style={[styles.swipeHint, { color: theme.textTertiary }]}>
+                    {swipeIndex + 1} / {vendors.length} — Swipe to discover
+                  </Text>
+                  <RNAnimated.View
+                    style={[styles.swipeCard, { backgroundColor: theme.surface, borderColor: theme.border, transform: [{ translateX: swipeX }, { translateY: swipeY }, { rotate }] }]}
+                    {...swipePanResponder.panHandlers}
+                  >
+                    <RNAnimated.View style={[styles.swipeLabel, styles.swipeLabelLike, { opacity: likeOpacity }]}>
+                      <Text style={styles.swipeLabelText}>SAVE</Text>
+                    </RNAnimated.View>
+                    <RNAnimated.View style={[styles.swipeLabel, styles.swipeLabelPass, { opacity: passOpacity }]}>
+                      <Text style={styles.swipeLabelText}>SKIP</Text>
+                    </RNAnimated.View>
+                    {currentVendor.photoUrl ? (
+                      <Image source={{ uri: currentVendor.photoUrl }} style={styles.swipeCardImage} contentFit="cover" />
+                    ) : (
+                      <View style={[styles.swipeCardImagePlaceholder, { backgroundColor: Colors.primary + '15' }]}>
+                        <Feather name="user" size={48} color={Colors.primary} />
                       </View>
                     )}
+                    <View style={styles.swipeCardBody}>
+                      <View style={styles.swipeCardNameRow}>
+                        <Text style={[styles.swipeCardName, { color: theme.text }]} numberOfLines={1}>
+                          {currentVendor.businessName || currentVendor.userName}
+                        </Text>
+                        {currentVendor.isVerified && (
+                          <View style={[styles.verifiedBadge, { backgroundColor: Colors.primary + '18' }]}>
+                            <Feather name="check-circle" size={12} color={Colors.primary} />
+                            <Text style={[styles.verifiedText, { color: Colors.primary }]}>Verified</Text>
+                          </View>
+                        )}
+                      </View>
+                      {currentVendor.services && currentVendor.services.length > 0 && (
+                        <Text style={[styles.swipeCardServices, { color: theme.textSecondary }]} numberOfLines={1}>
+                          {currentVendor.services.slice(0, 3).join(' · ')}
+                        </Text>
+                      )}
+                      {currentVendor.languages && currentVendor.languages.length > 0 && (
+                        <View style={styles.swipeCardLangs}>
+                          <Feather name="globe" size={12} color={Colors.primary} />
+                          <Text style={[styles.swipeCardLangText, { color: theme.textSecondary }]}>
+                            {currentVendor.languages.join(', ')}
+                            {currentVendor.dialects && currentVendor.dialects.length > 0 ? ` (${currentVendor.dialects[0]})` : ''}
+                          </Text>
+                        </View>
+                      )}
+                      {currentVendor.rating && (
+                        <View style={styles.swipeCardRating}>
+                          <Feather name="star" size={13} color="#F59E0B" />
+                          <Text style={[styles.swipeCardRatingText, { color: theme.text }]}>{currentVendor.rating.toFixed(1)}</Text>
+                          <Text style={[styles.swipeCardReviews, { color: theme.textTertiary }]}>({currentVendor.reviewCount || 0})</Text>
+                        </View>
+                      )}
+                      {currentVendor.locationAddress && (
+                        <View style={styles.swipeCardLocation}>
+                          <Feather name="map-pin" size={12} color={theme.textTertiary} />
+                          <Text style={[styles.swipeCardLocationText, { color: theme.textSecondary }]} numberOfLines={1}>
+                            {currentVendor.locationAddress}
+                          </Text>
+                        </View>
+                      )}
+                    </View>
+                  </RNAnimated.View>
+                  <View style={styles.swipeActions}>
+                    <Pressable
+                      style={[styles.swipeActionBtn, { backgroundColor: theme.surface, borderColor: theme.border }]}
+                      onPress={() => setSwipeIndex(prev => prev + 1)}
+                    >
+                      <Feather name="x" size={24} color={Colors.error} />
+                    </Pressable>
+                    <Pressable
+                      style={[styles.swipeActionBtn, styles.swipeActionBtnView, { backgroundColor: Colors.primary }]}
+                      onPress={() => router.push({ pathname: '/vendor/[id]', params: { id: currentVendor.userId } })}
+                    >
+                      <Feather name="eye" size={20} color="#FFF" />
+                    </Pressable>
+                    <Pressable
+                      style={[styles.swipeActionBtn, { backgroundColor: theme.surface, borderColor: theme.border }]}
+                      onPress={() => setSwipeIndex(prev => prev + 1)}
+                    >
+                      <Feather name="bookmark" size={22} color={Colors.success} />
+                    </Pressable>
                   </View>
-                  {currentVendor.services && currentVendor.services.length > 0 && (
-                    <Text style={[styles.swipeCardServices, { color: theme.textSecondary }]} numberOfLines={1}>
-                      {currentVendor.services.slice(0, 3).join(' · ')}
-                    </Text>
-                  )}
-                  {currentVendor.languages && currentVendor.languages.length > 0 && (
-                    <View style={styles.swipeCardLangs}>
-                      <Feather name="globe" size={12} color={Colors.primary} />
-                      <Text style={[styles.swipeCardLangText, { color: theme.textSecondary }]}>
-                        {currentVendor.languages.join(', ')}
-                        {currentVendor.dialects && currentVendor.dialects.length > 0 ? ` (${currentVendor.dialects[0]})` : ''}
-                      </Text>
-                    </View>
-                  )}
-                  {currentVendor.rating && (
-                    <View style={styles.swipeCardRating}>
-                      <Feather name="star" size={13} color="#F59E0B" />
-                      <Text style={[styles.swipeCardRatingText, { color: theme.text }]}>{currentVendor.rating.toFixed(1)}</Text>
-                      <Text style={[styles.swipeCardReviews, { color: theme.textTertiary }]}>({currentVendor.reviewCount || 0})</Text>
-                    </View>
-                  )}
-                  {currentVendor.locationAddress && (
-                    <View style={styles.swipeCardLocation}>
-                      <Feather name="map-pin" size={12} color={theme.textTertiary} />
-                      <Text style={[styles.swipeCardLocationText, { color: theme.textSecondary }]} numberOfLines={1}>
-                        {currentVendor.locationAddress}
-                      </Text>
-                    </View>
-                  )}
                 </View>
-              </RNAnimated.View>
-              <View style={styles.swipeActions}>
-                <Pressable
-                  style={[styles.swipeActionBtn, { backgroundColor: theme.surface, borderColor: theme.border }]}
-                  onPress={() => setSwipeIndex(prev => prev + 1)}
-                >
-                  <Feather name="x" size={24} color={Colors.error} />
-                </Pressable>
-                <Pressable
-                  style={[styles.swipeActionBtn, styles.swipeActionBtnView, { backgroundColor: Colors.primary }]}
-                  onPress={() => router.push({ pathname: '/vendor/[id]', params: { id: currentVendor.userId } })}
-                >
-                  <Feather name="eye" size={20} color="#FFF" />
-                </Pressable>
-                <Pressable
-                  style={[styles.swipeActionBtn, { backgroundColor: theme.surface, borderColor: theme.border }]}
-                  onPress={() => setSwipeIndex(prev => prev + 1)}
-                >
-                  <Feather name="bookmark" size={22} color={Colors.success} />
-                </Pressable>
-              </View>
-            </View>
-          );
-        })()
-      ) : vendors.length > 0 ? (
-        <FlatList
-          data={vendors}
-          key={numColumns}
-          numColumns={numColumns}
-          contentContainerStyle={styles.resultsList}
-          showsVerticalScrollIndicator={false}
-          scrollEnabled={vendors.length > 0}
-          keyExtractor={item => item.userId}
-          renderItem={renderVendor}
-          refreshControl={
-            <RefreshControl
-              refreshing={isRefetching && !isFetchingNextPage}
-              onRefresh={() => {
-                if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                refetch();
+              );
+            })()
+          ) : vendors.length > 0 ? (
+            <FlatList
+              data={vendors}
+              key={numColumns}
+              numColumns={numColumns}
+              contentContainerStyle={styles.resultsList}
+              showsVerticalScrollIndicator={false}
+              scrollEnabled={vendors.length > 0}
+              keyExtractor={item => item.userId}
+              renderItem={renderVendor}
+              refreshControl={
+                <RefreshControl
+                  refreshing={isRefetching && !isFetchingNextPage}
+                  onRefresh={() => {
+                    if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    refetch();
+                  }}
+                  tintColor={Colors.primary}
+                  colors={[Colors.primary]}
+                />
+              }
+              onEndReached={() => {
+                if (hasNextPage && !isFetchingNextPage) fetchNextPage();
               }}
-              tintColor={Colors.primary}
-              colors={[Colors.primary]}
+              onEndReachedThreshold={0.5}
+              ListFooterComponent={
+                isFetchingNextPage ? (
+                  <View style={styles.loadingMore}>
+                    <ActivityIndicator size="small" color={Colors.primary} />
+                    <Text style={[styles.loadingMoreText, { color: theme.textSecondary }]}>Loading more...</Text>
+                  </View>
+                ) : null
+              }
+              testID="search-results"
             />
-          }
-          onEndReached={() => {
-            if (hasNextPage && !isFetchingNextPage) fetchNextPage();
-          }}
-          onEndReachedThreshold={0.5}
-          ListFooterComponent={
-            isFetchingNextPage ? (
-              <View style={styles.loadingMore}>
-                <ActivityIndicator size="small" color={Colors.primary} />
-                <Text style={[styles.loadingMoreText, { color: theme.textSecondary }]}>Loading more...</Text>
-              </View>
-            ) : null
-          }
-          testID="search-results"
-        />
+          ) : (
+            <View style={styles.emptyState}>
+              <Feather name="search" size={48} color={theme.textTertiary} />
+              <Text style={[styles.emptyTitle, { color: theme.text }]}>No results found</Text>
+              <Text style={[styles.emptySubtitle, { color: theme.textSecondary }]}>
+                {getEmptyMessage()}
+              </Text>
+              <Pressable style={styles.clearSearchBtn} onPress={clearSearch}>
+                <Text style={styles.clearSearchBtnText}>Clear search</Text>
+              </Pressable>
+            </View>
+          )}
+        </>
       ) : (
-        <View style={styles.emptyState}>
-          <Feather name="search" size={48} color={theme.textTertiary} />
-          <Text style={[styles.emptyTitle, { color: theme.text }]}>No results found</Text>
-          <Text style={[styles.emptySubtitle, { color: theme.textSecondary }]}>
-            {getEmptyMessage()}
-          </Text>
-        </View>
+        renderDiscoveryView()
       )}
 
       <Modal visible={showCountryModal} transparent animationType="slide">
@@ -809,6 +1021,27 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
     borderBottomWidth: 1,
   },
+  headerTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  headerTitle: {
+    fontSize: 24,
+    fontFamily: 'Inter_700Bold',
+  },
+  clearAllBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+    backgroundColor: Colors.primary + '12',
+  },
+  clearAllText: {
+    fontSize: 13,
+    fontFamily: 'Inter_500Medium',
+    color: Colors.primary,
+  },
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -918,6 +1151,195 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter_400Regular',
     textAlign: 'center',
     lineHeight: 20,
+  },
+  clearSearchBtn: {
+    marginTop: 8,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 20,
+    backgroundColor: Colors.primary,
+  },
+  clearSearchBtnText: {
+    fontSize: 14,
+    fontFamily: 'Inter_600SemiBold',
+    color: '#FFFFFF',
+  },
+  discoveryContainer: {
+    flex: 1,
+  },
+  discoveryContent: {
+    paddingTop: 8,
+  },
+  discoverySectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    paddingBottom: 12,
+  },
+  discoverySectionTitle: {
+    fontSize: 18,
+    fontFamily: 'Inter_600SemiBold',
+  },
+  seeAllText: {
+    fontSize: 14,
+    fontFamily: 'Inter_500Medium',
+    color: Colors.primary,
+  },
+  featuredScroll: {
+    paddingHorizontal: 20,
+    gap: 12,
+  },
+  featuredCard: {
+    width: 200,
+    borderRadius: 14,
+    borderWidth: 1,
+    overflow: 'hidden',
+    marginRight: 12,
+  },
+  featuredCardImage: {
+    width: '100%',
+    height: 120,
+  },
+  featuredCardImagePlaceholder: {
+    width: '100%',
+    height: 120,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  featuredCardBody: {
+    padding: 12,
+    gap: 4,
+  },
+  featuredNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  featuredCardName: {
+    fontSize: 14,
+    fontFamily: 'Inter_600SemiBold',
+    flex: 1,
+  },
+  featuredCardServices: {
+    fontSize: 12,
+    fontFamily: 'Inter_400Regular',
+  },
+  featuredCardRating: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    marginTop: 2,
+  },
+  featuredCardRatingText: {
+    fontSize: 12,
+    fontFamily: 'Inter_600SemiBold',
+  },
+  featuredCardReviewCount: {
+    fontSize: 11,
+    fontFamily: 'Inter_400Regular',
+  },
+  featuredCardLocation: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    marginTop: 1,
+  },
+  featuredCardLocationText: {
+    fontSize: 11,
+    fontFamily: 'Inter_400Regular',
+    flex: 1,
+  },
+  featuredLoading: {
+    paddingVertical: 40,
+    alignItems: 'center',
+  },
+  featuredEmpty: {
+    paddingVertical: 30,
+    alignItems: 'center',
+  },
+  featuredEmptyText: {
+    fontSize: 14,
+    fontFamily: 'Inter_400Regular',
+  },
+  recentVendorsList: {
+    paddingHorizontal: 20,
+  },
+  recentVendorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    gap: 12,
+  },
+  recentVendorAvatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+  },
+  recentVendorAvatarPlaceholder: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  recentVendorInfo: {
+    flex: 1,
+    gap: 2,
+  },
+  recentVendorNameRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  recentVendorName: {
+    fontSize: 15,
+    fontFamily: 'Inter_600SemiBold',
+  },
+  recentVendorServices: {
+    fontSize: 13,
+    fontFamily: 'Inter_400Regular',
+  },
+  recentVendorRating: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    marginRight: 4,
+  },
+  recentVendorRatingText: {
+    fontSize: 13,
+    fontFamily: 'Inter_600SemiBold',
+  },
+  discoveryPromo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginHorizontal: 20,
+    marginTop: 24,
+    padding: 16,
+    borderRadius: 14,
+    borderWidth: 1,
+    gap: 12,
+  },
+  discoveryPromoIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  discoveryPromoContent: {
+    flex: 1,
+    gap: 2,
+  },
+  discoveryPromoTitle: {
+    fontSize: 14,
+    fontFamily: 'Inter_600SemiBold',
+  },
+  discoveryPromoSub: {
+    fontSize: 13,
+    fontFamily: 'Inter_400Regular',
   },
   modalOverlay: {
     flex: 1,

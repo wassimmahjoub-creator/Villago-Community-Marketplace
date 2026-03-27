@@ -136,6 +136,7 @@ VillaGo (villago.io) is a mobile-first community marketplace app that connects d
 - **Event Management** (`/events/manage/[id]`): 3-tab view — Overview (stats, revenue breakdown with 8% fee), Attendees (list with check-in), Edit (inline form)
 - **Event Attendee Preview**: Stacked avatar circles showing first 5 attendees on event detail pages
 - **Community Events feed**: Horizontal scrollable event cards on home screen (date badge, location, price/free badge) navigating to detail
+- **Explore page (discovery-first)**: Browse by Category grid + Featured Professionals horizontal scroll + Most Reviewed list when no search is active. Transitions to filtered search results when typing or applying filters. "Clear all" button resets to discovery mode. Voice search promo banner.
 - Search with API-backed filtering, infinite scroll, community/service dropdowns, sort options, has-video & newcomer-friendly toggles, responsive multi-column layout
 - **Swipe discovery mode**: Toggle between list view and swipe/Tinder-style discovery cards on search screen. Cards support PanResponder drag with SAVE/SKIP indicators, action buttons (skip, view, save)
 - **Verified professional badges**: check-decagram icon (secondary blue) on vendor search cards and swipe cards for isVerified=true vendors
