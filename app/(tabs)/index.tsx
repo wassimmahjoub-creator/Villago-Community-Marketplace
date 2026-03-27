@@ -67,11 +67,6 @@ interface VendorAnnouncement {
 
 const HEADER_WORDS = ['your community', 'your culture', 'your language'];
 
-const PROMPT_CARDS = [
-  { text: 'Looking for a trusted professional?', action: 'Ask the community', icon: 'help-circle' as const, route: '/(tabs)/community' },
-  { text: 'Know a great local business?', action: 'Recommend them', icon: 'thumbs-up' as const, route: '/(tabs)/community' },
-  { text: 'Need advice from people who get it?', action: 'Start a discussion', icon: 'message-circle' as const, route: '/(tabs)/community' },
-];
 
 function getTimeAgo(dateStr: string): string {
   const now = Date.now();
@@ -134,11 +129,9 @@ export default function HomeScreen() {
   const [upcomingEvents, setUpcomingEvents] = useState<CommunityEvent[]>([]);
   const [recentQuestions, setRecentQuestions] = useState<CommunityQuestion[]>([]);
   const [announcements, setAnnouncements] = useState<VendorAnnouncement[]>([]);
-  const [promptIndex, setPromptIndex] = useState(0);
   const [subscription, setSubscription] = useState<SubscriptionInfo | null>(null);
   const [showUpgrade, setShowUpgrade] = useState(false);
   const headerWordFade = useRef(new RNAnimated.Value(1)).current;
-  const promptFade = useRef(new RNAnimated.Value(1)).current;
 
   const hasPaidSub = subscription?.status === 'active' && (subscription.tier === 'pro' || subscription.tier === 'premium');
 
@@ -196,16 +189,6 @@ export default function HomeScreen() {
         RNAnimated.timing(headerWordFade, { toValue: 1, duration: 250, useNativeDriver: true }).start();
       });
     }, 2500);
-    return () => clearInterval(interval);
-  }, []);
-
-  useEffect(() => {
-    const interval = setInterval(() => {
-      RNAnimated.timing(promptFade, { toValue: 0, duration: 200, useNativeDriver: true }).start(() => {
-        setPromptIndex(prev => (prev + 1) % PROMPT_CARDS.length);
-        RNAnimated.timing(promptFade, { toValue: 1, duration: 200, useNativeDriver: true }).start();
-      });
-    }, 4000);
     return () => clearInterval(interval);
   }, []);
 
@@ -448,23 +431,6 @@ export default function HomeScreen() {
           keyExtractor={item => item.id}
         />
 
-        <Pressable
-          style={[styles.promptCard, { backgroundColor: Colors.secondary + '10', borderColor: Colors.secondary + '20' }]}
-          onPress={() => {
-            if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            router.push(PROMPT_CARDS[promptIndex].route as any);
-          }}
-        >
-          <View style={[styles.promptIcon, { backgroundColor: Colors.secondary + '18' }]}>
-            <Feather name={PROMPT_CARDS[promptIndex].icon} size={18} color={Colors.secondary} />
-          </View>
-          <RNAnimated.View style={[styles.promptContent, { opacity: promptFade }]}>
-            <Text style={[styles.promptText, { color: theme.text }]}>{PROMPT_CARDS[promptIndex].text}</Text>
-            <Text style={[styles.promptAction, { color: Colors.secondary }]}>{PROMPT_CARDS[promptIndex].action}</Text>
-          </RNAnimated.View>
-          <Feather name="chevron-right" size={18} color={Colors.secondary} />
-        </Pressable>
-
         <View style={styles.sectionHeader}>
           <Text style={[styles.sectionTitle, { color: theme.text }]}>Community Activity</Text>
           <Pressable onPress={() => router.push('/(tabs)/community')}>
@@ -627,11 +593,6 @@ const styles = StyleSheet.create({
   promoEmptyTitle: { fontSize: 15, fontFamily: 'Inter_600SemiBold', marginBottom: 2 },
   promoEmptySub: { fontSize: 13, fontFamily: 'Inter_400Regular', lineHeight: 18 },
   activityAnnoBody: { fontSize: 13, fontFamily: 'Inter_400Regular', lineHeight: 18, marginTop: 4 },
-  promptCard: { flexDirection: 'row' as const, alignItems: 'center' as const, marginHorizontal: 20, marginTop: 12, marginBottom: 4, padding: 14, borderRadius: 14, borderWidth: 1, gap: 12 },
-  promptIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center' as const, justifyContent: 'center' as const },
-  promptContent: { flex: 1 },
-  promptText: { fontSize: 13, fontFamily: 'Inter_500Medium', lineHeight: 18 },
-  promptAction: { fontSize: 12, fontFamily: 'Inter_600SemiBold', marginTop: 2 },
   emptyActivity: { marginHorizontal: 20, borderRadius: 16, borderWidth: 1, borderStyle: 'dashed' as const, padding: 28, alignItems: 'center' as const, gap: 8, marginBottom: 8 },
   activityList: { paddingHorizontal: 20, gap: 10, marginBottom: 8 },
   activityCard: { borderRadius: 14, borderWidth: 1, padding: 14, gap: 10 },
