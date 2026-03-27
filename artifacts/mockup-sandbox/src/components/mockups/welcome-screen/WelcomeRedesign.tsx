@@ -36,7 +36,7 @@ export function WelcomeRedesign() {
     return () => clearInterval(interval);
   }, []);
 
-  const titleLetters = "Villago".split("");
+  const titleLetters = "VillaGo".split("");
 
   return (
     <div

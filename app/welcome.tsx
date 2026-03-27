@@ -29,7 +29,7 @@ export default function WelcomeScreen() {
   const bottomLineWidth = useRef(new RNAnimated.Value(0)).current;
 
   const letterAnims = useRef(
-    'Villago'.split('').map(() => ({
+    'VillaGo'.split('').map(() => ({
       opacity: new RNAnimated.Value(0),
       translateY: new RNAnimated.Value(20),
     }))
@@ -96,7 +96,7 @@ export default function WelcomeScreen() {
     return () => clearInterval(interval);
   }, []);
 
-  const titleLetters = 'Villago'.split('');
+  const titleLetters = 'VillaGo'.split('');
 
   return (
     <View style={styles.container}>
