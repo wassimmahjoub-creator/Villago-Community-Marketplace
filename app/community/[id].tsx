@@ -434,7 +434,7 @@ export default function QuestionDetailScreen() {
         <View style={[styles.inputBar, { backgroundColor: theme.surface, borderTopColor: theme.border, paddingBottom: insets.bottom + webBottomInset + 8 }]}>
           <View style={styles.anonymousRow}>
             <View>
-              <Text style={[styles.anonymousLabel, { color: theme.text }]}>Post anonymously</Text>
+              <Text style={[styles.anonymousLabel, { color: theme.text }]}>Reply anonymously</Text>
               <Text style={[styles.anonymousDesc, { color: theme.textSecondary }]}>Your name won't be shown</Text>
             </View>
             <Switch
