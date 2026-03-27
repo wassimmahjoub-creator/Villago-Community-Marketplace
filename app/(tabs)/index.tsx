@@ -321,8 +321,8 @@ export default function HomeScreen() {
             router.push('/chat');
           }}
         >
-          <Feather name="search" size={18} color={theme.textTertiary} />
-          <Text style={[styles.searchPlaceholder, { color: theme.textTertiary }]}>Ask AI or search...</Text>
+          <Feather name="message-circle" size={18} color={theme.textTertiary} />
+          <Text style={[styles.searchPlaceholder, { color: theme.textTertiary }]}>Ask VillaGo AI anything...</Text>
         </Pressable>
       </View>
 

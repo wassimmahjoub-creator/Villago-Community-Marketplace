@@ -97,13 +97,13 @@ export default function SearchScreen() {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
   const { width } = useWindowDimensions();
-  const { q: initialQuery } = useLocalSearchParams<{ q?: string }>();
+  const { q: initialQuery, category: initialCategory } = useLocalSearchParams<{ q?: string; category?: string }>();
   const inputRef = useRef<TextInput>(null);
   const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const initializedRef = useRef(false);
 
-  const [query, setQuery] = useState(initialQuery || '');
-  const [debouncedQuery, setDebouncedQuery] = useState(initialQuery || '');
+  const [query, setQuery] = useState(initialQuery || initialCategory || '');
+  const [debouncedQuery, setDebouncedQuery] = useState(initialQuery || initialCategory || '');
   const [selectedCountries, setSelectedCountries] = useState<string[]>([]);
   const [selectedService, setSelectedService] = useState<string | null>(null);
   const [sortBy, setSortBy] = useState('best_match');
