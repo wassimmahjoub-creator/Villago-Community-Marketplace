@@ -1256,6 +1256,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/community/questions/personalized", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const feed = await storage.getPersonalizedFeed(req.userId!);
+      return res.json(feed);
+    } catch (err) {
+      console.error("Personalized feed error:", err);
+      return res.status(500).json({ message: "Failed to fetch personalized feed" });
+    }
+  });
+
   app.get("/api/community/questions", async (req, res) => {
     try {
       const { category, communityId, sort } = req.query;

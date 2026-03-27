@@ -52,6 +52,7 @@ interface CommunityQuestion {
   upvoteCount: number;
   replyCount: number;
   createdAt: string;
+  feedReason?: string | null;
 }
 
 interface VendorAnnouncement {
@@ -131,6 +132,7 @@ export default function HomeScreen() {
   const [announcements, setAnnouncements] = useState<VendorAnnouncement[]>([]);
   const [subscription, setSubscription] = useState<SubscriptionInfo | null>(null);
   const [showUpgrade, setShowUpgrade] = useState(false);
+  const [feedMode, setFeedMode] = useState<'foryou' | 'recent'>('foryou');
   const headerWordFade = useRef(new RNAnimated.Value(1)).current;
 
   const hasPaidSub = subscription?.status === 'active' && (subscription.tier === 'pro' || subscription.tier === 'premium');
@@ -153,14 +155,26 @@ export default function HomeScreen() {
   const fetchQuestions = useCallback(async () => {
     try {
       const base = getApiUrl();
-      const url = new URL('/api/community/questions?sort=recent', base);
-      const res = await fetch(url.toString());
-      if (res.ok) {
-        const json = await res.json();
-        if (Array.isArray(json)) setRecentQuestions(json.slice(0, 3));
+      const token = await getAuthToken();
+      if (feedMode === 'foryou' && token) {
+        const url = new URL('/api/community/questions/personalized', base);
+        const res = await globalThis.fetch(url.toString(), {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (res.ok) {
+          const json = await res.json();
+          if (Array.isArray(json)) setRecentQuestions(json.slice(0, 5));
+        }
+      } else {
+        const url = new URL('/api/community/questions?sort=recent', base);
+        const res = await globalThis.fetch(url.toString());
+        if (res.ok) {
+          const json = await res.json();
+          if (Array.isArray(json)) setRecentQuestions(json.slice(0, 5));
+        }
       }
     } catch {}
-  }, []);
+  }, [feedMode]);
 
   const fetchAnnouncements = useCallback(async () => {
     try {
@@ -437,6 +451,24 @@ export default function HomeScreen() {
             <Text style={styles.seeAll}>See all</Text>
           </Pressable>
         </View>
+        {isAuthenticated && (
+          <View style={styles.feedToggleRow}>
+            <Pressable
+              style={[styles.feedToggle, feedMode === 'foryou' && styles.feedToggleActive]}
+              onPress={() => setFeedMode('foryou')}
+            >
+              <Feather name="star" size={13} color={feedMode === 'foryou' ? '#FFF' : theme.textSecondary} />
+              <Text style={[styles.feedToggleText, { color: feedMode === 'foryou' ? '#FFF' : theme.textSecondary }]}>For You</Text>
+            </Pressable>
+            <Pressable
+              style={[styles.feedToggle, feedMode === 'recent' && styles.feedToggleActive]}
+              onPress={() => setFeedMode('recent')}
+            >
+              <Feather name="clock" size={13} color={feedMode === 'recent' ? '#FFF' : theme.textSecondary} />
+              <Text style={[styles.feedToggleText, { color: feedMode === 'recent' ? '#FFF' : theme.textSecondary }]}>Recent</Text>
+            </Pressable>
+          </View>
+        )}
         {recentQuestions.length === 0 && announcements.length === 0 ? (
           <Pressable
             onPress={() => router.push('/(tabs)/community')}
@@ -506,6 +538,16 @@ export default function HomeScreen() {
                     )}
                   </View>
                   <Text style={[styles.activityTitle, { color: theme.text }]} numberOfLines={2}>{q.title}</Text>
+                  {feedMode === 'foryou' && q.feedReason && (
+                    <View style={[styles.feedReasonTag, { backgroundColor: Colors.primary + '10' }]}>
+                      <Feather
+                        name={q.feedReason === 'From your community' ? 'users' : q.feedReason === 'Based on your interests' ? 'heart' : q.feedReason === 'Trending' ? 'trending-up' : 'help-circle'}
+                        size={11}
+                        color={Colors.primary}
+                      />
+                      <Text style={[styles.feedReasonText, { color: Colors.primary }]}>{q.feedReason}</Text>
+                    </View>
+                  )}
                   <View style={styles.activityStats}>
                     <View style={styles.activityStat}>
                       <Feather name="arrow-up" size={13} color={theme.textTertiary} />
@@ -593,6 +635,12 @@ const styles = StyleSheet.create({
   promoEmptyTitle: { fontSize: 15, fontFamily: 'Inter_600SemiBold', marginBottom: 2 },
   promoEmptySub: { fontSize: 13, fontFamily: 'Inter_400Regular', lineHeight: 18 },
   activityAnnoBody: { fontSize: 13, fontFamily: 'Inter_400Regular', lineHeight: 18, marginTop: 4 },
+  feedToggleRow: { flexDirection: 'row' as const, marginHorizontal: 20, gap: 8, marginBottom: 10 },
+  feedToggle: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 5, paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20, backgroundColor: 'transparent' },
+  feedToggleActive: { backgroundColor: Colors.primary },
+  feedToggleText: { fontSize: 13, fontFamily: 'Inter_500Medium' },
+  feedReasonTag: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, alignSelf: 'flex-start' as const, marginTop: 2 },
+  feedReasonText: { fontSize: 11, fontFamily: 'Inter_500Medium' },
   emptyActivity: { marginHorizontal: 20, borderRadius: 16, borderWidth: 1, borderStyle: 'dashed' as const, padding: 28, alignItems: 'center' as const, gap: 8, marginBottom: 8 },
   activityList: { paddingHorizontal: 20, gap: 10, marginBottom: 8 },
   activityCard: { borderRadius: 14, borderWidth: 1, padding: 14, gap: 10 },

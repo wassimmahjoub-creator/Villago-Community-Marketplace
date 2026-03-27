@@ -907,6 +907,85 @@ export class DatabaseStorage implements IStorage {
     return enriched;
   }
 
+  async getPersonalizedFeed(userId: string): Promise<any[]> {
+    const userComms = await db.select({ communityId: userCommunities.communityId })
+      .from(userCommunities).where(eq(userCommunities.userId, userId));
+    const userCommunityIds = userComms.map(c => c.communityId);
+
+    const upvotedQuestionIds = await db.select({ questionId: questionUpvotes.questionId })
+      .from(questionUpvotes).where(eq(questionUpvotes.userId, userId));
+    const repliedQuestionIds = await db.select({ questionId: communityReplies.questionId })
+      .from(communityReplies).where(eq(communityReplies.userId, userId));
+
+    const interactedIds = [...upvotedQuestionIds.map(u => u.questionId), ...repliedQuestionIds.map(r => r.questionId)];
+    const uniqueInteractedIds = [...new Set(interactedIds)];
+
+    const categoryCounts: Record<string, number> = {};
+    if (uniqueInteractedIds.length > 0) {
+      const interactedQuestions = await db.select({ category: communityQuestions.category })
+        .from(communityQuestions).where(inArray(communityQuestions.id, uniqueInteractedIds));
+      for (const q of interactedQuestions) {
+        if (q.category) categoryCounts[q.category] = (categoryCounts[q.category] || 0) + 1;
+      }
+    }
+    const preferredCategories = Object.entries(categoryCounts)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 3)
+      .map(([cat]) => cat);
+
+    const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const allQuestions = await db.select().from(communityQuestions)
+      .orderBy(desc(communityQuestions.createdAt)).limit(50);
+
+    const enriched = [];
+    for (const q of allQuestions) {
+      const [author] = await db.select({ name: users.name, reputationScore: users.reputationScore, bestAnswerCount: users.bestAnswerCount })
+        .from(users).where(eq(users.id, q.userId));
+      const [community] = q.communityId
+        ? await db.select({ name: communities.name }).from(communities).where(eq(communities.id, q.communityId))
+        : [null];
+
+      const [uv] = await db.select().from(questionUpvotes)
+        .where(and(eq(questionUpvotes.questionId, q.id), eq(questionUpvotes.userId, userId)));
+      const [bk] = await db.select().from(questionBookmarks)
+        .where(and(eq(questionBookmarks.questionId, q.id), eq(questionBookmarks.userId, userId)));
+
+      const isFromMyCommunity = q.communityId ? userCommunityIds.includes(q.communityId) : false;
+      const isPreferredCategory = q.category ? preferredCategories.includes(q.category) : false;
+      const isTrending = (q.upvoteCount || 0) >= 3 || (q.replyCount || 0) >= 2;
+      const isUnanswered = (q.replyCount || 0) === 0;
+      const isRecent = q.createdAt && new Date(q.createdAt) > oneDayAgo;
+
+      let score = 0;
+      if (isFromMyCommunity) score += 50;
+      if (isPreferredCategory) score += 30;
+      if (isTrending) score += 20;
+      if (isUnanswered && isFromMyCommunity) score += 15;
+      if (isRecent) score += 10;
+
+      let feedReason: string | null = null;
+      if (isFromMyCommunity) feedReason = 'From your community';
+      else if (isPreferredCategory) feedReason = 'Based on your interests';
+      else if (isTrending) feedReason = 'Trending';
+      else if (isUnanswered) feedReason = 'Needs your help';
+
+      enriched.push({
+        ...q,
+        authorName: q.isAnonymous ? 'Anonymous' : (author?.name || 'Unknown'),
+        authorReputation: q.isAnonymous ? 0 : (author?.reputationScore || 0),
+        authorBestAnswers: q.isAnonymous ? 0 : (author?.bestAnswerCount || 0),
+        communityName: community?.name || null,
+        hasUpvoted: !!uv,
+        hasBookmarked: !!bk,
+        score,
+        feedReason,
+      });
+    }
+
+    enriched.sort((a, b) => b.score - a.score || new Date(b.createdAt!).getTime() - new Date(a.createdAt!).getTime());
+    return enriched.slice(0, 20);
+  }
+
   async getQuestionById(id: number, userId?: string): Promise<any | null> {
     const [q] = await db.select().from(communityQuestions).where(eq(communityQuestions.id, id));
     if (!q) return null;
