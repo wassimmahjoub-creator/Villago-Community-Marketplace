@@ -10,8 +10,8 @@ import { createCheckoutSession, createPromotionCheckout, createCustomerPortalSes
 import { streamAIChat } from "./ai-chat";
 import { sendTicketConfirmationEmail } from "./email";
 import { db } from "./db";
-import { conversations, messages, savedVendors, users } from "@shared/schema";
-import { eq, desc, and } from "drizzle-orm";
+import { conversations, messages, savedVendors, users, vendorAnnouncements, vendorProfiles } from "@shared/schema";
+import { eq, desc, and, isNull, or, gte } from "drizzle-orm";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   await seedCommunities();
@@ -935,6 +935,109 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (err: any) {
       console.error("Webhook error:", err.message);
       return res.status(400).json({ message: `Webhook error: ${err.message}` });
+    }
+  });
+
+  app.get("/api/vendor/announcements", async (_req, res) => {
+    try {
+      const now = new Date();
+      const announcements = await db
+        .select({
+          id: vendorAnnouncements.id,
+          vendorId: vendorAnnouncements.vendorId,
+          title: vendorAnnouncements.title,
+          body: vendorAnnouncements.body,
+          type: vendorAnnouncements.type,
+          imageUrl: vendorAnnouncements.imageUrl,
+          linkUrl: vendorAnnouncements.linkUrl,
+          impressions: vendorAnnouncements.impressions,
+          clicks: vendorAnnouncements.clicks,
+          createdAt: vendorAnnouncements.createdAt,
+          businessName: vendorProfiles.businessName,
+          photoUrl: vendorProfiles.photoUrl,
+        })
+        .from(vendorAnnouncements)
+        .leftJoin(vendorProfiles, eq(vendorAnnouncements.vendorId, vendorProfiles.userId))
+        .where(
+          and(
+            eq(vendorAnnouncements.isActive, true),
+            or(isNull(vendorAnnouncements.expiresAt), gte(vendorAnnouncements.expiresAt, now))
+          )
+        )
+        .orderBy(desc(vendorAnnouncements.createdAt))
+        .limit(10);
+      return res.json(announcements);
+    } catch (err) {
+      console.error("Get announcements error:", err);
+      return res.status(500).json({ message: "Failed to fetch announcements" });
+    }
+  });
+
+  app.get("/api/vendor/announcements/mine", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const announcements = await db
+        .select()
+        .from(vendorAnnouncements)
+        .where(eq(vendorAnnouncements.vendorId, req.userId!))
+        .orderBy(desc(vendorAnnouncements.createdAt));
+      return res.json(announcements);
+    } catch (err) {
+      console.error("Get my announcements error:", err);
+      return res.status(500).json({ message: "Failed to fetch announcements" });
+    }
+  });
+
+  app.post("/api/vendor/announcements", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const { title, body, type, expiresAt } = req.body;
+      if (!title || !body) {
+        return res.status(400).json({ message: "Title and body are required" });
+      }
+      if (typeof title !== 'string' || title.length > 80) {
+        return res.status(400).json({ message: "Title must be 80 characters or fewer" });
+      }
+      if (typeof body !== 'string' || body.length > 280) {
+        return res.status(400).json({ message: "Body must be 280 characters or fewer" });
+      }
+      const allowedTypes = ['update', 'promotion', 'offer'];
+      if (type && !allowedTypes.includes(type)) {
+        return res.status(400).json({ message: "Invalid announcement type" });
+      }
+      const profile = await storage.getVendorProfile(req.userId!);
+      if (!profile) {
+        return res.status(403).json({ message: "Vendor profile required" });
+      }
+      const user = await storage.getUser(req.userId!);
+      if (!user || user.type !== 'vendor') {
+        return res.status(403).json({ message: "Only vendors can post announcements" });
+      }
+      const [announcement] = await db
+        .insert(vendorAnnouncements)
+        .values({
+          vendorId: req.userId!,
+          title: title.trim(),
+          body: body.trim(),
+          type: type || "update",
+          expiresAt: expiresAt ? new Date(expiresAt) : null,
+        })
+        .returning();
+      return res.json(announcement);
+    } catch (err) {
+      console.error("Create announcement error:", err);
+      return res.status(500).json({ message: "Failed to create announcement" });
+    }
+  });
+
+  app.delete("/api/vendor/announcements/:id", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await db
+        .delete(vendorAnnouncements)
+        .where(and(eq(vendorAnnouncements.id, id), eq(vendorAnnouncements.vendorId, req.userId!)));
+      return res.json({ success: true });
+    } catch (err) {
+      console.error("Delete announcement error:", err);
+      return res.status(500).json({ message: "Failed to delete announcement" });
     }
   });
 

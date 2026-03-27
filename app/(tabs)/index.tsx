@@ -54,7 +54,24 @@ interface CommunityQuestion {
   createdAt: string;
 }
 
+interface VendorAnnouncement {
+  id: number;
+  vendorId: string;
+  title: string;
+  body: string;
+  type: string;
+  businessName: string | null;
+  photoUrl: string | null;
+  createdAt: string;
+}
+
 const HEADER_WORDS = ['your community', 'your culture', 'your language'];
+
+const PROMPT_CARDS = [
+  { text: 'Looking for a trusted professional?', action: 'Ask the community', icon: 'help-circle' as const, route: '/(tabs)/community' },
+  { text: 'Know a great local business?', action: 'Recommend them', icon: 'thumbs-up' as const, route: '/(tabs)/community' },
+  { text: 'Need advice from people who get it?', action: 'Start a discussion', icon: 'message-circle' as const, route: '/(tabs)/community' },
+];
 
 function getTimeAgo(dateStr: string): string {
   const now = Date.now();
@@ -111,15 +128,17 @@ function UpgradeModal({ visible, onClose }: { visible: boolean; onClose: () => v
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
-  const { currentUser, isAuthenticated } = useApp();
+  const { isAuthenticated } = useApp();
   const [headerWordIndex, setHeaderWordIndex] = useState(0);
-  const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [upcomingEvents, setUpcomingEvents] = useState<CommunityEvent[]>([]);
   const [recentQuestions, setRecentQuestions] = useState<CommunityQuestion[]>([]);
+  const [announcements, setAnnouncements] = useState<VendorAnnouncement[]>([]);
+  const [promptIndex, setPromptIndex] = useState(0);
   const [subscription, setSubscription] = useState<SubscriptionInfo | null>(null);
   const [showUpgrade, setShowUpgrade] = useState(false);
   const headerWordFade = useRef(new RNAnimated.Value(1)).current;
+  const promptFade = useRef(new RNAnimated.Value(1)).current;
 
   const hasPaidSub = subscription?.status === 'active' && (subscription.tier === 'pro' || subscription.tier === 'premium');
 
@@ -150,18 +169,25 @@ export default function HomeScreen() {
     } catch {}
   }, []);
 
+  const fetchAnnouncements = useCallback(async () => {
+    try {
+      const base = getApiUrl();
+      const url = new URL('/api/vendor/announcements', base);
+      const res = await fetch(url.toString());
+      if (res.ok) {
+        const json = await res.json();
+        if (Array.isArray(json)) setAnnouncements(json.slice(0, 5));
+      }
+    } catch {}
+  }, []);
+
   const handleRefresh = useCallback(() => {
     if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setIsRefreshing(true);
-    Promise.all([fetchEvents(), fetchQuestions()]).finally(() => setIsRefreshing(false));
-  }, [fetchEvents, fetchQuestions]);
+    Promise.all([fetchEvents(), fetchQuestions(), fetchAnnouncements()]).finally(() => setIsRefreshing(false));
+  }, [fetchEvents, fetchQuestions, fetchAnnouncements]);
 
   const webTopInset = Platform.OS === 'web' ? 67 : 0;
-
-  useEffect(() => {
-    const timer = setTimeout(() => setIsLoading(false), 1200);
-    return () => clearTimeout(timer);
-  }, []);
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -173,7 +199,17 @@ export default function HomeScreen() {
     return () => clearInterval(interval);
   }, []);
 
-  useEffect(() => { fetchEvents(); fetchQuestions(); }, [fetchEvents, fetchQuestions]);
+  useEffect(() => {
+    const interval = setInterval(() => {
+      RNAnimated.timing(promptFade, { toValue: 0, duration: 200, useNativeDriver: true }).start(() => {
+        setPromptIndex(prev => (prev + 1) % PROMPT_CARDS.length);
+        RNAnimated.timing(promptFade, { toValue: 1, duration: 200, useNativeDriver: true }).start();
+      });
+    }, 4000);
+    return () => clearInterval(interval);
+  }, []);
+
+  useEffect(() => { fetchEvents(); fetchQuestions(); fetchAnnouncements(); }, [fetchEvents, fetchQuestions, fetchAnnouncements]);
 
   useEffect(() => {
     const fetchSub = async () => {
@@ -308,6 +344,57 @@ export default function HomeScreen() {
           />
         )}
 
+        {announcements.length > 0 && (
+          <>
+            <View style={styles.sectionHeader}>
+              <Text style={[styles.sectionTitle, { color: theme.text }]}>Promoted</Text>
+            </View>
+            <FlatList
+              data={announcements}
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.horizontalList}
+              keyExtractor={item => item.id.toString()}
+              renderItem={({ item }) => (
+                <Pressable
+                  style={[styles.promoCard, { backgroundColor: theme.surface, borderColor: theme.border }]}
+                  onPress={() => {
+                    if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    router.push({ pathname: '/vendor/[id]', params: { id: item.vendorId } });
+                  }}
+                >
+                  <View style={styles.promoTop}>
+                    <View style={[styles.promoAvatar, { backgroundColor: Colors.primary + '15' }]}>
+                      <Text style={styles.promoAvatarText}>{item.businessName?.charAt(0)?.toUpperCase() || 'V'}</Text>
+                    </View>
+                    <View style={styles.promoMeta}>
+                      <Text style={[styles.promoBusinessName, { color: theme.text }]} numberOfLines={1}>{item.businessName || 'Business'}</Text>
+                      <View style={[styles.promoBadge, { backgroundColor: item.type === 'offer' ? Colors.success + '12' : Colors.accent + '12' }]}>
+                        <Text style={[styles.promoBadgeText, { color: item.type === 'offer' ? Colors.success : Colors.accent }]}>
+                          {item.type === 'offer' ? 'Offer' : item.type === 'promotion' ? 'Promo' : 'Update'}
+                        </Text>
+                      </View>
+                    </View>
+                  </View>
+                  <Text style={[styles.promoTitle, { color: theme.text }]} numberOfLines={2}>{item.title}</Text>
+                  <Text style={[styles.promoBody, { color: theme.textSecondary }]} numberOfLines={2}>{item.body}</Text>
+                  <Text style={[styles.promoSponsor, { color: theme.textTertiary }]}>Sponsored</Text>
+                </Pressable>
+              )}
+              ListFooterComponent={
+                <Pressable
+                  style={[styles.promoAdCard, { backgroundColor: theme.surfaceSecondary, borderColor: theme.border }]}
+                  onPress={() => router.push('/vendor/dashboard')}
+                >
+                  <Feather name="plus-circle" size={24} color={Colors.primary} />
+                  <Text style={[styles.promoAdText, { color: Colors.primary }]}>Advertise here</Text>
+                  <Text style={[styles.promoAdSub, { color: theme.textSecondary }]}>Reach your community</Text>
+                </Pressable>
+              }
+            />
+          </>
+        )}
+
         <View style={styles.sectionHeader}>
           <Text style={[styles.sectionTitle, { color: theme.text }]}>Browse Services</Text>
         </View>
@@ -330,6 +417,23 @@ export default function HomeScreen() {
           )}
           keyExtractor={item => item.id}
         />
+
+        <Pressable
+          style={[styles.promptCard, { backgroundColor: Colors.secondary + '10', borderColor: Colors.secondary + '20' }]}
+          onPress={() => {
+            if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            router.push(PROMPT_CARDS[promptIndex].route as any);
+          }}
+        >
+          <View style={[styles.promptIcon, { backgroundColor: Colors.secondary + '18' }]}>
+            <Feather name={PROMPT_CARDS[promptIndex].icon} size={18} color={Colors.secondary} />
+          </View>
+          <RNAnimated.View style={[styles.promptContent, { opacity: promptFade }]}>
+            <Text style={[styles.promptText, { color: theme.text }]}>{PROMPT_CARDS[promptIndex].text}</Text>
+            <Text style={[styles.promptAction, { color: Colors.secondary }]}>{PROMPT_CARDS[promptIndex].action}</Text>
+          </RNAnimated.View>
+          <Feather name="chevron-right" size={18} color={Colors.secondary} />
+        </Pressable>
 
         <View style={styles.sectionHeader}>
           <Text style={[styles.sectionTitle, { color: theme.text }]}>Community Activity</Text>
@@ -422,6 +526,25 @@ const styles = StyleSheet.create({
   bottomSearchWrap: { position: 'absolute', left: 0, right: 0, zIndex: 10, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 4 },
   searchBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, height: 48, borderRadius: 24, borderWidth: 1, gap: 10 },
   searchPlaceholder: { fontSize: 16, fontFamily: 'Inter_400Regular' },
+  promoCard: { width: 220, borderRadius: 14, borderWidth: 1, padding: 14, marginRight: 10, gap: 8 },
+  promoTop: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 10 },
+  promoAvatar: { width: 32, height: 32, borderRadius: 16, alignItems: 'center' as const, justifyContent: 'center' as const },
+  promoAvatarText: { fontSize: 14, fontFamily: 'Inter_700Bold', color: Colors.primary },
+  promoMeta: { flex: 1, gap: 2 },
+  promoBusinessName: { fontSize: 13, fontFamily: 'Inter_600SemiBold' },
+  promoBadge: { alignSelf: 'flex-start' as const, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 },
+  promoBadgeText: { fontSize: 10, fontFamily: 'Inter_500Medium' },
+  promoTitle: { fontSize: 14, fontFamily: 'Inter_600SemiBold', lineHeight: 19 },
+  promoBody: { fontSize: 12, fontFamily: 'Inter_400Regular', lineHeight: 17 },
+  promoSponsor: { fontSize: 10, fontFamily: 'Inter_400Regular', marginTop: 2 },
+  promoAdCard: { width: 140, borderRadius: 14, borderWidth: 1, borderStyle: 'dashed' as const, padding: 20, alignItems: 'center' as const, justifyContent: 'center' as const, gap: 6 },
+  promoAdText: { fontSize: 13, fontFamily: 'Inter_600SemiBold', textAlign: 'center' as const },
+  promoAdSub: { fontSize: 11, fontFamily: 'Inter_400Regular', textAlign: 'center' as const },
+  promptCard: { flexDirection: 'row' as const, alignItems: 'center' as const, marginHorizontal: 20, marginTop: 12, marginBottom: 4, padding: 14, borderRadius: 14, borderWidth: 1, gap: 12 },
+  promptIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center' as const, justifyContent: 'center' as const },
+  promptContent: { flex: 1 },
+  promptText: { fontSize: 13, fontFamily: 'Inter_500Medium', lineHeight: 18 },
+  promptAction: { fontSize: 12, fontFamily: 'Inter_600SemiBold', marginTop: 2 },
   emptyActivity: { marginHorizontal: 20, borderRadius: 16, borderWidth: 1, borderStyle: 'dashed' as const, padding: 28, alignItems: 'center' as const, gap: 8, marginBottom: 8 },
   activityList: { paddingHorizontal: 20, gap: 10, marginBottom: 8 },
   activityCard: { borderRadius: 14, borderWidth: 1, padding: 14, gap: 10 },

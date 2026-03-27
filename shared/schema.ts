@@ -301,6 +301,23 @@ export const questionReports = pgTable("question_reports", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+export const vendorAnnouncements = pgTable("vendor_announcements", {
+  id: serial("id").primaryKey(),
+  vendorId: varchar("vendor_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  body: text("body").notNull(),
+  type: text("type").$type<"promotion" | "update" | "offer">().default("update"),
+  imageUrl: text("image_url"),
+  linkUrl: text("link_url"),
+  isActive: boolean("is_active").default(true),
+  expiresAt: timestamp("expires_at"),
+  impressions: integer("impressions").default(0),
+  clicks: integer("clicks").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export type VendorAnnouncement = typeof vendorAnnouncements.$inferSelect;
+
 export type CommunityQuestion = typeof communityQuestions.$inferSelect;
 export type CommunityReply = typeof communityReplies.$inferSelect;
 export type QuestionUpvote = typeof questionUpvotes.$inferSelect;

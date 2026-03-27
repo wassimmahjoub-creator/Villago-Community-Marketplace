@@ -2,14 +2,16 @@ import React, { useState } from 'react';
 import {
   View,
   Text,
+  TextInput,
   StyleSheet,
   ScrollView,
   Pressable,
   Platform,
   ActivityIndicator,
   Linking,
+  Alert,
 } from 'react-native';
-import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
+import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
@@ -63,6 +65,10 @@ export default function DashboardScreen() {
   const { currentUser } = useApp();
   const webTopInset = Platform.OS === 'web' ? 67 : 0;
   const [activeTab, setActiveTab] = useState<TabKey>('overview');
+  const [annoTitle, setAnnoTitle] = useState('');
+  const [annoBody, setAnnoBody] = useState('');
+  const [annoType, setAnnoType] = useState<'update' | 'promotion' | 'offer'>('update');
+  const [annoPosting, setAnnoPosting] = useState(false);
 
   const { data, isLoading } = useQuery<DashboardData>({
     queryKey: ['/api/vendor/dashboard'],
@@ -78,6 +84,37 @@ export default function DashboardScreen() {
       }
     } catch (err) {
       console.error('Stripe action failed:', err);
+    }
+  };
+
+  const handlePostAnnouncement = async () => {
+    if (!annoTitle.trim() || !annoBody.trim()) {
+      Alert.alert('Missing Info', 'Please add a title and description for your announcement.');
+      return;
+    }
+    setAnnoPosting(true);
+    try {
+      const token = await getAuthToken();
+      const base = getApiUrl();
+      const url = new URL('/api/vendor/announcements', base);
+      const res = await fetch(url.toString(), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ title: annoTitle.trim(), body: annoBody.trim(), type: annoType }),
+      });
+      if (res.ok) {
+        setAnnoTitle('');
+        setAnnoBody('');
+        setAnnoType('update');
+        Alert.alert('Posted', 'Your announcement is now live on the home feed.');
+      } else {
+        const err = await res.json();
+        Alert.alert('Error', err.message || 'Failed to post announcement');
+      }
+    } catch {
+      Alert.alert('Error', 'Something went wrong. Please try again.');
+    } finally {
+      setAnnoPosting(false);
     }
   };
 
@@ -383,6 +420,53 @@ export default function DashboardScreen() {
 
         {activeTab === 'boost' && (
           <View>
+            <View style={styles.sectionPad}>
+              <Text style={[styles.sectionTitle, { color: theme.text }]}>Post an Announcement</Text>
+              <Text style={[styles.sectionSubtext, { color: theme.textSecondary }]}>
+                Share news, offers, or updates with the community
+              </Text>
+              <View style={[styles.announceCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+                <TextInput
+                  style={[styles.announceInput, { color: theme.text, backgroundColor: theme.surfaceSecondary, borderColor: theme.border }]}
+                  placeholder="Headline (e.g. 20% off this week!)"
+                  placeholderTextColor={theme.textTertiary}
+                  value={annoTitle}
+                  onChangeText={setAnnoTitle}
+                  maxLength={80}
+                />
+                <TextInput
+                  style={[styles.announceInput, styles.announceBodyInput, { color: theme.text, backgroundColor: theme.surfaceSecondary, borderColor: theme.border }]}
+                  placeholder="Tell the community more..."
+                  placeholderTextColor={theme.textTertiary}
+                  value={annoBody}
+                  onChangeText={setAnnoBody}
+                  multiline
+                  maxLength={280}
+                />
+                <View style={styles.announceTypeRow}>
+                  {(['update', 'promotion', 'offer'] as const).map(t => (
+                    <Pressable
+                      key={t}
+                      style={[styles.announceTypeBtn, annoType === t && { backgroundColor: Colors.primary + '15', borderColor: Colors.primary }]}
+                      onPress={() => setAnnoType(t)}
+                    >
+                      <Text style={[styles.announceTypeBtnText, { color: annoType === t ? Colors.primary : theme.textSecondary }]}>
+                        {t.charAt(0).toUpperCase() + t.slice(1)}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+                <Pressable
+                  style={[styles.announcePostBtn, { opacity: annoPosting ? 0.6 : 1 }]}
+                  onPress={handlePostAnnouncement}
+                  disabled={annoPosting}
+                >
+                  <Feather name="send" size={16} color="#FFF" />
+                  <Text style={styles.announcePostText}>{annoPosting ? 'Posting...' : 'Post Announcement'}</Text>
+                </Pressable>
+              </View>
+            </View>
+
             <View style={styles.sectionPad}>
               <Text style={[styles.sectionTitle, { color: theme.text }]}>Boost Your Visibility</Text>
               <Text style={[styles.sectionSubtext, { color: theme.textSecondary }]}>
@@ -837,5 +921,52 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontFamily: 'Inter_400Regular',
     marginLeft: 24,
+  },
+  announceCard: {
+    borderWidth: 1,
+    borderRadius: 14,
+    padding: 16,
+    gap: 12,
+  },
+  announceInput: {
+    fontSize: 14,
+    fontFamily: 'Inter_400Regular',
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  announceBodyInput: {
+    minHeight: 80,
+    textAlignVertical: 'top' as const,
+  },
+  announceTypeRow: {
+    flexDirection: 'row' as const,
+    gap: 8,
+  },
+  announceTypeBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(0,0,0,0.1)',
+  },
+  announceTypeBtnText: {
+    fontSize: 13,
+    fontFamily: 'Inter_500Medium',
+  },
+  announcePostBtn: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    gap: 8,
+    backgroundColor: Colors.primary,
+    height: 46,
+    borderRadius: 12,
+  },
+  announcePostText: {
+    fontSize: 15,
+    fontFamily: 'Inter_600SemiBold',
+    color: '#FFFFFF',
   },
 });
