@@ -357,18 +357,12 @@ export default function HomeScreen() {
           />
         )}
 
-        <View style={styles.sectionHeader}>
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>Promoted</Text>
-          <View style={[styles.promotedLabel, { backgroundColor: Colors.primary + '10' }]}>
-            <Text style={[styles.promotedLabelText, { color: Colors.primary }]}>Promoted</Text>
-          </View>
-        </View>
         {announcements.length > 0 ? (
           <FlatList
             data={announcements}
             horizontal
             showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.horizontalList}
+            contentContainerStyle={[styles.horizontalList, { marginTop: 12 }]}
             keyExtractor={item => item.id.toString()}
             scrollEnabled={announcements.length > 0}
             renderItem={({ item }) => (
@@ -379,22 +373,24 @@ export default function HomeScreen() {
                   router.push({ pathname: '/vendor/[id]', params: { id: item.vendorId } });
                 }}
               >
-                <View style={styles.promoTop}>
-                  <View style={[styles.promoAvatar, { backgroundColor: Colors.primary + '15' }]}>
-                    <Text style={styles.promoAvatarText}>{item.businessName?.charAt(0)?.toUpperCase() || 'V'}</Text>
-                  </View>
-                  <View style={styles.promoMeta}>
-                    <Text style={[styles.promoBusinessName, { color: theme.text }]} numberOfLines={1}>{item.businessName || 'Business'}</Text>
-                    <View style={[styles.promoBadge, { backgroundColor: item.type === 'offer' ? Colors.success + '12' : Colors.accent + '12' }]}>
-                      <Text style={[styles.promoBadgeText, { color: item.type === 'offer' ? Colors.success : Colors.accent }]}>
-                        {item.type === 'offer' ? 'Offer' : item.type === 'promotion' ? 'Promo' : 'Update'}
-                      </Text>
+                <View style={styles.promoTopRow}>
+                  <View style={styles.promoTop}>
+                    <View style={[styles.promoAvatar, { backgroundColor: Colors.primary + '15' }]}>
+                      <Text style={styles.promoAvatarText}>{item.businessName?.charAt(0)?.toUpperCase() || 'V'}</Text>
+                    </View>
+                    <View style={styles.promoMeta}>
+                      <Text style={[styles.promoBusinessName, { color: theme.text }]} numberOfLines={1}>{item.businessName || 'Business'}</Text>
+                      <View style={[styles.promoBadge, { backgroundColor: item.type === 'offer' ? Colors.success + '12' : Colors.accent + '12' }]}>
+                        <Text style={[styles.promoBadgeText, { color: item.type === 'offer' ? Colors.success : Colors.accent }]}>
+                          {item.type === 'offer' ? 'Offer' : item.type === 'promotion' ? 'Promo' : 'Update'}
+                        </Text>
+                      </View>
                     </View>
                   </View>
+                  <Text style={[styles.promoSponsorTag, { color: theme.textTertiary }]}>Sponsored</Text>
                 </View>
                 <Text style={[styles.promoTitle, { color: theme.text }]} numberOfLines={2}>{item.title}</Text>
                 <Text style={[styles.promoBody, { color: theme.textSecondary }]} numberOfLines={2}>{item.body}</Text>
-                <Text style={[styles.promoSponsor, { color: theme.textTertiary }]}>Sponsored</Text>
               </Pressable>
             )}
             ListFooterComponent={
@@ -573,7 +569,9 @@ const styles = StyleSheet.create({
   searchBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, height: 48, borderRadius: 24, borderWidth: 1, gap: 10 },
   searchPlaceholder: { fontSize: 16, fontFamily: 'Inter_400Regular' },
   promoCard: { width: 220, borderRadius: 14, borderWidth: 1, padding: 14, marginRight: 10, gap: 8 },
-  promoTop: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 10 },
+  promoTopRow: { flexDirection: 'row' as const, alignItems: 'flex-start' as const, justifyContent: 'space-between' as const },
+  promoTop: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 10, flex: 1 },
+  promoSponsorTag: { fontSize: 10, fontFamily: 'Inter_500Medium', marginTop: 2 },
   promoAvatar: { width: 32, height: 32, borderRadius: 16, alignItems: 'center' as const, justifyContent: 'center' as const },
   promoAvatarText: { fontSize: 14, fontFamily: 'Inter_700Bold', color: Colors.primary },
   promoMeta: { flex: 1, gap: 2 },
@@ -582,12 +580,9 @@ const styles = StyleSheet.create({
   promoBadgeText: { fontSize: 10, fontFamily: 'Inter_500Medium' },
   promoTitle: { fontSize: 14, fontFamily: 'Inter_600SemiBold', lineHeight: 19 },
   promoBody: { fontSize: 12, fontFamily: 'Inter_400Regular', lineHeight: 17 },
-  promoSponsor: { fontSize: 10, fontFamily: 'Inter_400Regular', marginTop: 2 },
   promoAdCard: { width: 140, borderRadius: 14, borderWidth: 1, borderStyle: 'dashed' as const, padding: 20, alignItems: 'center' as const, justifyContent: 'center' as const, gap: 6 },
   promoAdText: { fontSize: 13, fontFamily: 'Inter_600SemiBold', textAlign: 'center' as const },
   promoAdSub: { fontSize: 11, fontFamily: 'Inter_400Regular', textAlign: 'center' as const },
-  promotedLabel: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 },
-  promotedLabelText: { fontSize: 11, fontFamily: 'Inter_500Medium' },
   promoEmptyCard: {
     marginHorizontal: 16,
     borderWidth: 1,
