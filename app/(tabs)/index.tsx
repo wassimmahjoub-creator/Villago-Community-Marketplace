@@ -233,20 +233,36 @@ export default function HomeScreen() {
         const token = await getAuthToken();
         if (!token) return;
         const base = getApiUrl();
-        const res = await globalThis.fetch(new URL('/api/dm/conversations', base).toString(), {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (res.ok) {
-          const data = await res.json();
-          const total = (data.conversations || []).reduce((sum: number, c: any) => sum + (c.unreadCount || 0), 0);
-          setUnreadCount(total);
+        const [dmRes, qRes] = await Promise.all([
+          globalThis.fetch(new URL('/api/dm/conversations', base).toString(), {
+            headers: { Authorization: `Bearer ${token}` },
+          }),
+          globalThis.fetch(new URL('/api/community/questions?sort=recent', base).toString(), {
+            headers: { Authorization: `Bearer ${token}` },
+          }),
+        ]);
+        let total = 0;
+        if (dmRes.ok) {
+          const data = await dmRes.json();
+          total += (data.conversations || []).reduce((sum: number, c: any) => sum + (c.unreadCount || 0), 0);
         }
+        if (qRes.ok) {
+          const questions = await qRes.json();
+          if (Array.isArray(questions)) {
+            const myQs = questions.filter((q: any) => q.userId === currentUser?.id);
+            for (const q of myQs) {
+              if (q.replyCount > 0) total++;
+              if (q.upvoteCount > 0) total++;
+            }
+          }
+        }
+        setUnreadCount(total);
       } catch {}
     };
     fetchUnread();
     const interval = setInterval(fetchUnread, 30000);
     return () => clearInterval(interval);
-  }, [isAuthenticated]);
+  }, [isAuthenticated, currentUser?.id]);
 
   const topProfessionals = [...VENDORS].sort((a, b) => b.rating - a.rating).slice(0, 5);
 
@@ -271,13 +287,13 @@ export default function HomeScreen() {
           <RNAnimated.Text style={[styles.headerTitle, { color: theme.textSecondary, opacity: headerWordFade }]}>{HEADER_WORDS[headerWordIndex]}</RNAnimated.Text>
         </View>
         <Pressable
-          style={[styles.headerIcon, { backgroundColor: theme.surfaceSecondary }]}
+          style={[styles.headerIcon, { backgroundColor: unreadCount > 0 ? Colors.primary + '15' : theme.surfaceSecondary }]}
           onPress={() => {
             if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
             router.push('/(tabs)/messages');
           }}
         >
-          <Feather name="bell" size={20} color={theme.textSecondary} />
+          <Feather name="bell" size={20} color={unreadCount > 0 ? Colors.primary : theme.textSecondary} />
           {unreadCount > 0 && (
             <View style={styles.bellBadge}>
               <Text style={styles.bellBadgeText}>{unreadCount > 9 ? '9+' : unreadCount}</Text>
