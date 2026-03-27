@@ -709,6 +709,47 @@ export default function DashboardScreen() {
               <Text style={[styles.sectionSubtext, { color: theme.textSecondary }]}>
                 Share news, offers, or updates with the community
               </Text>
+
+              <Pressable
+                onPress={handleAiDraftAnnouncement}
+                disabled={aiCopilotLoading}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 12,
+                  backgroundColor: theme.isDark ? 'rgba(240,140,106,0.12)' : '#FFF5F1',
+                  borderWidth: 1,
+                  borderColor: Colors.primary + '30',
+                  borderRadius: 14,
+                  padding: 16,
+                  marginBottom: 12,
+                }}
+              >
+                <View style={{
+                  width: 44,
+                  height: 44,
+                  borderRadius: 22,
+                  backgroundColor: Colors.primary + '18',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}>
+                  {aiCopilotLoading ? (
+                    <ActivityIndicator size="small" color={Colors.primary} />
+                  ) : (
+                    <Feather name="zap" size={22} color={Colors.primary} />
+                  )}
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontSize: 15, fontFamily: 'Inter_600SemiBold', color: theme.text }}>
+                    {aiCopilotLoading ? 'Writing your announcement...' : 'Let AI write it for you'}
+                  </Text>
+                  <Text style={{ fontSize: 12, fontFamily: 'Inter_400Regular', color: theme.textSecondary, marginTop: 2 }}>
+                    Generate a ready-to-post announcement instantly
+                  </Text>
+                </View>
+                <Feather name="chevron-right" size={18} color={Colors.primary} />
+              </Pressable>
+
               <View style={[styles.announceCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
                 <TextInput
                   style={[styles.announceInput, { color: theme.text, backgroundColor: theme.surfaceSecondary, borderColor: theme.border }]}
@@ -768,28 +809,14 @@ export default function DashboardScreen() {
                     </Pressable>
                   ))}
                 </View>
-                <View style={{ flexDirection: 'row', gap: 10 }}>
-                  <Pressable
-                    style={[styles.announcePostBtn, { flex: 0, paddingHorizontal: 16, backgroundColor: theme.isDark ? 'rgba(240,140,106,0.15)' : Colors.primary + '10', opacity: aiCopilotLoading ? 0.6 : 1 }]}
-                    onPress={handleAiDraftAnnouncement}
-                    disabled={aiCopilotLoading}
-                  >
-                    {aiCopilotLoading ? (
-                      <ActivityIndicator size="small" color={Colors.primary} />
-                    ) : (
-                      <Feather name="zap" size={16} color={Colors.primary} />
-                    )}
-                    <Text style={[styles.announcePostText, { color: Colors.primary }]}>AI Draft</Text>
-                  </Pressable>
-                  <Pressable
-                    style={[styles.announcePostBtn, { flex: 1, opacity: annoPosting ? 0.6 : 1 }]}
-                    onPress={handlePostAnnouncement}
-                    disabled={annoPosting}
-                  >
-                    <Feather name="send" size={16} color="#FFF" />
-                    <Text style={styles.announcePostText}>{annoPosting ? 'Posting...' : 'Post Announcement'}</Text>
-                  </Pressable>
-                </View>
+                <Pressable
+                  style={[styles.announcePostBtn, { opacity: annoPosting ? 0.6 : 1 }]}
+                  onPress={handlePostAnnouncement}
+                  disabled={annoPosting}
+                >
+                  <Feather name="send" size={16} color="#FFF" />
+                  <Text style={styles.announcePostText}>{annoPosting ? 'Posting...' : 'Post Announcement'}</Text>
+                </Pressable>
               </View>
             </View>
 
