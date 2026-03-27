@@ -226,6 +226,8 @@ export default function HomeScreen() {
     fetchSub();
   }, []);
 
+  const userId = currentUser ? currentUser.id : null;
+
   useEffect(() => {
     if (!isAuthenticated) return;
     const fetchUnread = async () => {
@@ -233,28 +235,13 @@ export default function HomeScreen() {
         const token = await getAuthToken();
         if (!token) return;
         const base = getApiUrl();
-        const [dmRes, qRes] = await Promise.all([
-          globalThis.fetch(new URL('/api/dm/conversations', base).toString(), {
-            headers: { Authorization: `Bearer ${token}` },
-          }),
-          globalThis.fetch(new URL('/api/community/questions?sort=recent', base).toString(), {
-            headers: { Authorization: `Bearer ${token}` },
-          }),
-        ]);
+        const dmRes = await globalThis.fetch(new URL('/api/dm/conversations', base).toString(), {
+          headers: { Authorization: `Bearer ${token}` },
+        });
         let total = 0;
         if (dmRes.ok) {
           const data = await dmRes.json();
           total += (data.conversations || []).reduce((sum: number, c: any) => sum + (c.unreadCount || 0), 0);
-        }
-        if (qRes.ok) {
-          const questions = await qRes.json();
-          if (Array.isArray(questions)) {
-            const myQs = questions.filter((q: any) => q.userId === currentUser?.id);
-            for (const q of myQs) {
-              if (q.replyCount > 0) total++;
-              if (q.upvoteCount > 0) total++;
-            }
-          }
         }
         setUnreadCount(total);
       } catch {}
@@ -262,7 +249,7 @@ export default function HomeScreen() {
     fetchUnread();
     const interval = setInterval(fetchUnread, 30000);
     return () => clearInterval(interval);
-  }, [isAuthenticated, currentUser?.id]);
+  }, [isAuthenticated, userId]);
 
   const topProfessionals = [...VENDORS].sort((a, b) => b.rating - a.rating).slice(0, 5);
 
