@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -9,6 +9,8 @@ import {
   ActivityIndicator,
   Alert,
   Image,
+  Share,
+  Modal,
 } from 'react-native';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -33,6 +35,9 @@ export default function EventDetailScreen() {
   const [attendeePreview, setAttendeePreview] = useState<Array<{ name: string; avatar: string | null }>>([]);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
+  const [showVendorPrompt, setShowVendorPrompt] = useState(false);
+  const [justRegistered, setJustRegistered] = useState(false);
+  const vendorPromptTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const webTop = Platform.OS === 'web' ? 67 : 0;
   const isOwner = event?.creatorUserId === currentUser?.id;
@@ -64,6 +69,12 @@ export default function EventDetailScreen() {
 
   useEffect(() => { fetchEvent(); }, [fetchEvent]);
 
+  useEffect(() => {
+    return () => {
+      if (vendorPromptTimer.current) clearTimeout(vendorPromptTimer.current);
+    };
+  }, []);
+
   const handleRsvp = async () => {
     setActionLoading(true);
     try {
@@ -85,6 +96,9 @@ export default function EventDetailScreen() {
           setAttendeeCount(prev => prev + 1);
         }
         await fetchEvent();
+        setJustRegistered(true);
+        if (vendorPromptTimer.current) clearTimeout(vendorPromptTimer.current);
+        vendorPromptTimer.current = setTimeout(() => setShowVendorPrompt(true), 1500);
       } else {
         const json = await res.json();
         Alert.alert('RSVP Failed', json.message || 'Could not RSVP.');
@@ -156,6 +170,44 @@ export default function EventDetailScreen() {
     ]);
   };
 
+  const handleShare = async () => {
+    if (!event) return;
+    const dateStr = new Date(event.date).toLocaleDateString('en-CA', { weekday: 'short', month: 'short', day: 'numeric' });
+    const message = `${event.title} - ${dateStr}${event.location ? ` at ${event.location}` : ''}${isFree ? ' (Free)' : ` ($${event.price})`}`;
+    try {
+      if (Platform.OS === 'web') {
+        if (navigator.share) {
+          await navigator.share({ title: event.title, text: message });
+        } else if (navigator.clipboard) {
+          await navigator.clipboard.writeText(message);
+          Alert.alert('Copied', 'Event details copied to clipboard');
+        }
+      } else {
+        await Share.share({ message });
+      }
+      if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    } catch {}
+  };
+
+  const vendorCategories: Record<string, string> = {
+    'food-drink': 'Catering',
+    'music-entertainment': 'Entertainment',
+    'wellness': 'Wellness',
+    'education': 'Education',
+    'networking': 'Business',
+    'cultural': 'Cultural Services',
+    'sports': 'Sports & Fitness',
+    'family': 'Family Services',
+    'other': 'Services',
+  };
+
+  const getVendorSuggestionText = () => {
+    if (!event) return '';
+    const cat = event.category || 'other';
+    const vendorType = vendorCategories[cat] || 'Services';
+    return `Need ${vendorType.toLowerCase()} for your next event? Browse trusted vendors in your community.`;
+  };
+
   if (loading) {
     return (
       <View style={[s.loadWrap, { backgroundColor: theme.background }]}>
@@ -190,11 +242,16 @@ export default function EventDetailScreen() {
           <Feather name="arrow-left" size={22} color={theme.text} />
         </Pressable>
         <Text style={[s.headerTitle, { color: theme.text }]} numberOfLines={1}>Event Details</Text>
-        {isOwner && (
-          <Pressable onPress={() => router.push({ pathname: '/events/manage/[id]' as any, params: { id: event.id } })}>
-            <Feather name="settings" size={20} color={theme.textSecondary} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Pressable onPress={handleShare} hitSlop={8}>
+            <Feather name="share" size={20} color={theme.textSecondary} />
           </Pressable>
-        )}
+          {isOwner && (
+            <Pressable onPress={() => router.push({ pathname: '/events/manage/[id]' as any, params: { id: event.id } })}>
+              <Feather name="settings" size={20} color={theme.textSecondary} />
+            </Pressable>
+          )}
+        </View>
       </View>
 
       <ScrollView style={{ flex: 1 }} contentContainerStyle={[s.content, { paddingBottom: insets.bottom + 100 }]} showsVerticalScrollIndicator={false}>
@@ -365,6 +422,31 @@ export default function EventDetailScreen() {
           )}
         </View>
       )}
+
+      <Modal visible={showVendorPrompt} transparent animationType="fade" onRequestClose={() => setShowVendorPrompt(false)}>
+        <Pressable style={s.modalOverlay} onPress={() => setShowVendorPrompt(false)}>
+          <View style={[s.vendorPromptCard, { backgroundColor: theme.surface }]}>
+            <View style={[s.vendorPromptIcon, { backgroundColor: Colors.primary + '15' }]}>
+              <MaterialCommunityIcons name="store-search" size={32} color={Colors.primary} />
+            </View>
+            <Text style={[s.vendorPromptTitle, { color: theme.text }]}>Find Vendors for Your Event</Text>
+            <Text style={[s.vendorPromptDesc, { color: theme.textSecondary }]}>{getVendorSuggestionText()}</Text>
+            <Pressable
+              onPress={() => {
+                setShowVendorPrompt(false);
+                router.push('/(tabs)/search' as any);
+              }}
+              style={[s.vendorPromptBtn, { backgroundColor: Colors.primary }]}
+            >
+              <Feather name="search" size={16} color="#fff" />
+              <Text style={s.vendorPromptBtnText}>Browse Vendors</Text>
+            </Pressable>
+            <Pressable onPress={() => setShowVendorPrompt(false)} style={s.vendorPromptDismiss}>
+              <Text style={[s.vendorPromptDismissText, { color: theme.textTertiary }]}>Maybe Later</Text>
+            </Pressable>
+          </View>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
@@ -415,4 +497,13 @@ const s = StyleSheet.create({
   attendeeImg: { width: 22, height: 22, borderRadius: 11 },
   attendeeInitial: { fontSize: 10, fontFamily: 'Inter_600SemiBold', color: Colors.primary },
   attendeeMore: { fontSize: 11, fontFamily: 'Inter_400Regular' },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center', padding: 24 },
+  vendorPromptCard: { borderRadius: 20, padding: 28, width: '100%', maxWidth: 360, alignItems: 'center', gap: 10 },
+  vendorPromptIcon: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
+  vendorPromptTitle: { fontSize: 18, fontFamily: 'Inter_700Bold', textAlign: 'center' },
+  vendorPromptDesc: { fontSize: 14, fontFamily: 'Inter_400Regular', textAlign: 'center', lineHeight: 20, marginBottom: 4 },
+  vendorPromptBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 48, borderRadius: 14, width: '100%' },
+  vendorPromptBtnText: { fontSize: 15, fontFamily: 'Inter_600SemiBold', color: '#fff' },
+  vendorPromptDismiss: { paddingVertical: 10 },
+  vendorPromptDismissText: { fontSize: 13, fontFamily: 'Inter_500Medium' },
 });
