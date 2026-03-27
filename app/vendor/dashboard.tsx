@@ -382,40 +382,64 @@ export default function DashboardScreen() {
             <View style={styles.sectionPad}>
               <Text style={[styles.sectionTitle, { color: theme.text }]}>Actionable Insights</Text>
               {(dashboard?.analytics?.views30d || 0) > 0 && (dashboard?.analytics?.views30d || 0) < 20 && (
-                <View style={[styles.insightCard, { backgroundColor: Colors.primary + '08', borderColor: Colors.primary + '20' }]}>
+                <Pressable
+                  style={[styles.insightCard, { backgroundColor: Colors.primary + '08', borderColor: Colors.primary + '20' }]}
+                  onPress={() => setActiveTab('boost')}
+                >
                   <Feather name="trending-up" size={16} color={Colors.primary} />
                   <View style={styles.insightText}>
                     <Text style={[styles.insightTitle, { color: theme.text }]}>Post an announcement to boost views</Text>
                     <Text style={[styles.insightSub, { color: theme.textSecondary }]}>Vendors who post weekly get 3x more profile visits</Text>
                   </View>
-                </View>
+                  <Feather name="chevron-right" size={16} color={Colors.primary} />
+                </Pressable>
               )}
               {(dashboard?.analytics?.reviewCount || 0) < 5 && (
-                <View style={[styles.insightCard, { backgroundColor: '#F59E0B08', borderColor: '#F59E0B20' }]}>
+                <Pressable
+                  style={[styles.insightCard, { backgroundColor: '#F59E0B08', borderColor: '#F59E0B20' }]}
+                  onPress={() => {
+                    if (currentUser?.id) {
+                      router.push({ pathname: '/vendor/[id]' as any, params: { id: currentUser.id } });
+                    }
+                  }}
+                >
                   <Feather name="star" size={16} color="#F59E0B" />
                   <View style={styles.insightText}>
                     <Text style={[styles.insightTitle, { color: theme.text }]}>Ask clients to leave reviews</Text>
                     <Text style={[styles.insightSub, { color: theme.textSecondary }]}>Vendors with 5+ reviews get 40% more bookings</Text>
                   </View>
-                </View>
+                  <Feather name="chevron-right" size={16} color="#F59E0B" />
+                </Pressable>
               )}
               {(dashboard?.analytics?.confirmations || 0) < 3 && (
-                <View style={[styles.insightCard, { backgroundColor: Colors.success + '08', borderColor: Colors.success + '20' }]}>
+                <Pressable
+                  style={[styles.insightCard, { backgroundColor: Colors.success + '08', borderColor: Colors.success + '20' }]}
+                  onPress={() => {
+                    if (currentUser?.id) {
+                      router.push({ pathname: '/vendor/[id]' as any, params: { id: currentUser.id } });
+                    }
+                  }}
+                >
                   <Feather name="users" size={16} color={Colors.success} />
                   <View style={styles.insightText}>
                     <Text style={[styles.insightTitle, { color: theme.text }]}>Get community confirmations</Text>
                     <Text style={[styles.insightSub, { color: theme.textSecondary }]}>Share your profile link — confirmations build trust</Text>
                   </View>
-                </View>
+                  <Feather name="chevron-right" size={16} color={Colors.success} />
+                </Pressable>
               )}
               {!dashboard?.analytics?.rating && (
-                <View style={[styles.insightCard, { backgroundColor: Colors.accent + '08', borderColor: Colors.accent + '20' }]}>
+                <Pressable
+                  style={[styles.insightCard, { backgroundColor: Colors.accent + '08', borderColor: Colors.accent + '20' }]}
+                  onPress={() => router.push('/vendor/setup' as any)}
+                >
                   <Feather name="video" size={16} color={Colors.accent} />
                   <View style={styles.insightText}>
                     <Text style={[styles.insightTitle, { color: theme.text }]}>Add a video introduction</Text>
                     <Text style={[styles.insightSub, { color: theme.textSecondary }]}>Profiles with video get 2x more engagement</Text>
                   </View>
-                </View>
+                  <Feather name="chevron-right" size={16} color={Colors.accent} />
+                </Pressable>
               )}
             </View>
 
@@ -894,7 +918,7 @@ const styles = StyleSheet.create({
   },
   insightCard: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     gap: 12,
     padding: 14,
     borderRadius: 12,
