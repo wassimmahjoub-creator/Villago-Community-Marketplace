@@ -12,6 +12,7 @@ import {
   Alert,
   KeyboardAvoidingView,
   Image,
+  Switch,
 } from 'react-native';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -431,22 +432,22 @@ export default function QuestionDetailScreen() {
 
       {isAuthenticated && (
         <View style={[styles.inputBar, { backgroundColor: theme.surface, borderTopColor: theme.border, paddingBottom: insets.bottom + webBottomInset + 8 }]}>
-          <Pressable
-            style={[styles.anonPill, replyAnonymous ? { backgroundColor: Colors.accent + '15', borderColor: Colors.accent + '40' } : { backgroundColor: theme.surfaceSecondary, borderColor: theme.border }]}
-            onPress={() => {
-              if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              setReplyAnonymous(!replyAnonymous);
-            }}
-          >
-            <Ionicons name={replyAnonymous ? 'eye-off' : 'eye-outline'} size={14} color={replyAnonymous ? Colors.accent : theme.textTertiary} />
-            <Text style={[styles.anonPillText, { color: replyAnonymous ? Colors.accent : theme.textTertiary }]}>
-              {replyAnonymous ? 'Anonymous' : 'Public'}
-            </Text>
-          </Pressable>
+          <View style={styles.anonymousRow}>
+            <View>
+              <Text style={[styles.anonymousLabel, { color: theme.text }]}>Post anonymously</Text>
+              <Text style={[styles.anonymousDesc, { color: theme.textSecondary }]}>Your name won't be shown</Text>
+            </View>
+            <Switch
+              value={replyAnonymous}
+              onValueChange={setReplyAnonymous}
+              trackColor={{ false: theme.border, true: Colors.primary + '60' }}
+              thumbColor={replyAnonymous ? Colors.primary : '#f4f3f4'}
+            />
+          </View>
           <View style={styles.inputRow}>
             <TextInput
               ref={inputRef}
-              style={[styles.replyInput, { color: theme.text, backgroundColor: theme.surfaceSecondary, borderColor: replyAnonymous ? Colors.accent + '40' : theme.border }]}
+              style={[styles.replyInput, { color: theme.text, backgroundColor: theme.surfaceSecondary, borderColor: theme.border }]}
               placeholder={replyAnonymous ? "Reply anonymously..." : "Write a reply..."}
               placeholderTextColor={theme.textTertiary}
               value={replyText}
@@ -680,19 +681,21 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     gap: 6,
   },
-  anonPill: {
+  anonymousRow: {
     flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
-    alignSelf: 'flex-start',
-    gap: 5,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 14,
-    borderWidth: 1,
+    paddingHorizontal: 4,
+    marginBottom: 4,
   },
-  anonPillText: {
-    fontSize: 12,
+  anonymousLabel: {
+    fontSize: 15,
     fontFamily: 'Inter_500Medium',
+  },
+  anonymousDesc: {
+    fontSize: 12,
+    fontFamily: 'Inter_400Regular',
+    marginTop: 2,
   },
   inputRow: {
     flexDirection: 'row',
