@@ -148,7 +148,10 @@ VillaGo (villago.io) is a mobile-first community marketplace app that connects d
 - Promotion boosts: Search Boost ($19), Community Spotlight ($29/wk), Newcomer Priority ($39/wk), Review Accelerator ($9)
 - Profile view tracking and analytics (30-day views by day, community traffic breakdown)
 - Appointment booking with date/time selection
-- AI chat assistant powered by GPT-4o with real vendor search via function calling, streaming responses, conversation persistence, thumbs up/down feedback, and voice input (mic → Whisper transcription)
+- **AI-powered features**:
+  - AI chat assistant powered by GPT-4o with vendor search via function calling, streaming responses, conversation persistence, thumbs up/down feedback, and voice input (mic → Whisper transcription)
+  - AI community answers: "Get instant AI answer first" in Ask Question modal (pre-post), and "Get instant AI answer" on question detail pages — both use `/api/ai/community-answer` endpoint
+  - Home search bar routes to AI chat for natural language vendor discovery
 - Saved favorites with toast feedback
 - **Referral tracking**: Referral code display, copy/share, stats (joined/earned/pending), referral history list
 - Profile page with real user data, communities, logout

@@ -1243,6 +1243,48 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.post("/api/ai/community-answer", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const { title, description, category } = req.body;
+      if (!title || !description) {
+        return res.status(400).json({ message: "title and description are required" });
+      }
+
+      const OpenAI = (await import("openai")).default;
+      const openai = new OpenAI({
+        apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
+        baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
+      });
+
+      const userComms = await storage.getUserCommunities(req.userId!);
+      const communityNames = userComms.map(c => c.name).join(", ");
+
+      const completion = await openai.chat.completions.create({
+        model: "gpt-4o",
+        messages: [
+          {
+            role: "system",
+            content: `You are VillaGo AI, a helpful assistant for diaspora communities. A community member has a question in the "${category || 'general'}" category. Their communities: ${communityNames || 'not specified'}.
+
+Provide a concise, helpful answer (under 200 words). Be culturally aware and practical. If you mention finding a professional, suggest they use VillaGo's search to find one. If the question requires professional advice (legal, medical, financial), include a brief disclaimer that they should consult a qualified professional.`,
+          },
+          {
+            role: "user",
+            content: `Question: ${title}\n\nDetails: ${description}`,
+          },
+        ],
+        max_tokens: 400,
+        temperature: 0.7,
+      });
+
+      const answer = completion.choices[0]?.message?.content || "I couldn't generate an answer right now. Please try again.";
+      return res.json({ answer });
+    } catch (err) {
+      console.error("AI community answer error:", err);
+      return res.status(500).json({ message: "Failed to generate AI answer" });
+    }
+  });
+
   app.get("/api/community/reputation", authMiddleware, async (req: AuthRequest, res) => {
     try {
       const [user] = await db.select({

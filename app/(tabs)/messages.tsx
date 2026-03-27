@@ -260,12 +260,8 @@ export default function InboxScreen() {
             </View>
             <Text style={[styles.emptyTitle, { color: theme.text }]}>No messages yet</Text>
             <Text style={[styles.emptySubtitle, { color: theme.textSecondary }]}>
-              Find a professional and tap "Message" to start a conversation
+              Tap "Message" on any vendor profile to start a private conversation
             </Text>
-            <Pressable style={styles.discoverBtn} onPress={() => router.push('/(tabs)/search')}>
-              <Feather name="compass" size={16} color="#FFF" />
-              <Text style={styles.discoverBtnText}>Explore professionals</Text>
-            </Pressable>
           </View>
         ) : (
           <FlatList
@@ -299,12 +295,8 @@ export default function InboxScreen() {
             </View>
             <Text style={[styles.emptyTitle, { color: theme.text }]}>No activity yet</Text>
             <Text style={[styles.emptySubtitle, { color: theme.textSecondary }]}>
-              Replies, upvotes, and updates from the community will show here
+              When your posts get replies or upvotes, you'll be notified here
             </Text>
-            <Pressable style={styles.discoverBtn} onPress={() => router.push('/(tabs)/community')}>
-              <Feather name="users" size={16} color="#FFF" />
-              <Text style={styles.discoverBtnText}>Join the community</Text>
-            </Pressable>
           </View>
         ) : (
           <FlatList
@@ -442,17 +434,6 @@ const styles = StyleSheet.create({
   },
   emptyTitle: { fontSize: 18, fontFamily: 'Inter_600SemiBold' },
   emptySubtitle: { fontSize: 14, fontFamily: 'Inter_400Regular', textAlign: 'center' as const, lineHeight: 20 },
-  discoverBtn: {
-    backgroundColor: Colors.primary,
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    gap: 8,
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-    borderRadius: 12,
-    marginTop: 8,
-  },
-  discoverBtnText: { fontSize: 15, fontFamily: 'Inter_600SemiBold', color: '#FFF' },
   signInBtn: {
     backgroundColor: Colors.primary,
     paddingHorizontal: 32,

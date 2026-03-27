@@ -14,7 +14,7 @@ import {
   Image,
   Switch,
 } from 'react-native';
-import { Feather, Ionicons } from '@expo/vector-icons';
+import { Feather, Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Haptics from 'expo-haptics';
@@ -94,6 +94,9 @@ export default function QuestionDetailScreen() {
   const [replyAnonymous, setReplyAnonymous] = useState(false);
   const [isSending, setIsSending] = useState(false);
   const [showReportMenu, setShowReportMenu] = useState<number | null>(null);
+  const [aiAnswer, setAiAnswer] = useState('');
+  const [aiLoading, setAiLoading] = useState(false);
+  const [showAiAnswer, setShowAiAnswer] = useState(false);
 
   const fetchData = useCallback(async () => {
     try {
@@ -196,6 +199,32 @@ export default function QuestionDetailScreen() {
       }
     } catch {}
     finally { setIsSending(false); }
+  };
+
+  const handleGetAiAnswer = async () => {
+    if (!question || aiLoading) return;
+    setAiLoading(true);
+    try {
+      const token = await getAuthToken();
+      const res = await globalThis.fetch(new URL('/api/ai/community-answer', getApiUrl()).toString(), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          title: question.title,
+          description: question.description,
+          category: question.category,
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.answer) {
+          setAiAnswer(data.answer);
+          setShowAiAnswer(true);
+          if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        }
+      }
+    } catch {}
+    finally { setAiLoading(false); }
   };
 
   const handleReport = async (questionId?: number, replyId?: number) => {
@@ -373,6 +402,39 @@ export default function QuestionDetailScreen() {
             />
           </Pressable>
         </View>
+
+        {isAuthenticated && !showAiAnswer && !question.isSolved && (
+          <Pressable
+            style={[styles.aiHelpBtn, { backgroundColor: Colors.primary + '10', borderColor: Colors.primary + '25' }]}
+            onPress={handleGetAiAnswer}
+            disabled={aiLoading}
+          >
+            {aiLoading ? (
+              <ActivityIndicator size="small" color={Colors.primary} />
+            ) : (
+              <Ionicons name="sparkles" size={16} color={Colors.primary} />
+            )}
+            <Text style={[styles.aiHelpText, { color: Colors.primary }]}>
+              {aiLoading ? 'Generating answer...' : 'Get instant AI answer'}
+            </Text>
+          </Pressable>
+        )}
+
+        {showAiAnswer && !!aiAnswer && (
+          <View style={[styles.aiAnswerCard, { backgroundColor: Colors.primary + '08', borderColor: Colors.primary + '25' }]}>
+            <View style={styles.aiAnswerHeader}>
+              <Ionicons name="sparkles" size={14} color={Colors.primary} />
+              <Text style={[styles.aiAnswerLabel, { color: Colors.primary }]}>AI Answer</Text>
+            </View>
+            <Text style={[styles.aiAnswerContent, { color: theme.text }]}>{aiAnswer}</Text>
+            <View style={[styles.aiDisclaimer, { backgroundColor: theme.surfaceSecondary }]}>
+              <Feather name="info" size={12} color={theme.textTertiary} />
+              <Text style={[styles.aiDisclaimerText, { color: theme.textTertiary }]}>
+                AI-generated. Community members may have more specific advice.
+              </Text>
+            </View>
+          </View>
+        )}
 
         <View style={[styles.repliesDivider, { borderTopColor: theme.border }]}>
           <Text style={[styles.repliesTitle, { color: theme.text }]}>
@@ -557,6 +619,56 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 20,
     marginBottom: 16,
+  },
+  aiHelpBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    borderWidth: 1,
+    marginBottom: 16,
+  },
+  aiHelpText: {
+    fontSize: 14,
+    fontFamily: 'Inter_600SemiBold',
+  },
+  aiAnswerCard: {
+    borderRadius: 12,
+    borderWidth: 1,
+    padding: 14,
+    marginBottom: 16,
+    gap: 8,
+  },
+  aiAnswerHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  aiAnswerLabel: {
+    fontSize: 13,
+    fontFamily: 'Inter_700Bold',
+  },
+  aiAnswerContent: {
+    fontSize: 14,
+    fontFamily: 'Inter_400Regular',
+    lineHeight: 21,
+  },
+  aiDisclaimer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    marginTop: 4,
+  },
+  aiDisclaimerText: {
+    fontSize: 11,
+    fontFamily: 'Inter_400Regular',
+    flex: 1,
   },
   actionBtn: {
     flexDirection: 'row',

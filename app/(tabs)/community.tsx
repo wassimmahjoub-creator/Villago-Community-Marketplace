@@ -107,6 +107,8 @@ export default function CommunityScreen() {
   const [userCommunities, setUserCommunities] = useState<Array<{ id: string; name: string }>>([]);
   const [showCategoryPicker, setShowCategoryPicker] = useState(false);
   const [showCommunityPicker, setShowCommunityPicker] = useState(false);
+  const [aiAnswer, setAiAnswer] = useState('');
+  const [aiLoading, setAiLoading] = useState(false);
 
   const fetchQuestions = useCallback(async () => {
     try {
@@ -251,10 +253,31 @@ export default function CommunityScreen() {
         setAskCommunityId('');
         setAskAnonymous(false);
         setAskImage(null);
+        setAiAnswer('');
         fetchQuestions();
       }
     } catch {}
     finally { setIsSubmitting(false); }
+  };
+
+  const handleAskAI = async () => {
+    if (!askTitle.trim() || !askDescription.trim()) return;
+    setAiLoading(true);
+    setAiAnswer('');
+    try {
+      const token = await getAuthToken();
+      const res = await globalThis.fetch(new URL('/api/ai/community-answer', getApiUrl()).toString(), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ title: askTitle.trim(), description: askDescription.trim(), category: askCategory }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setAiAnswer(data.answer || '');
+        if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      }
+    } catch {}
+    finally { setAiLoading(false); }
   };
 
   const renderQuestion = ({ item }: { item: Question }) => (
@@ -426,7 +449,7 @@ export default function CommunityScreen() {
           <View style={[styles.modalContent, { backgroundColor: theme.surface }]}>
             <View style={styles.modalHeader}>
               <Text style={[styles.modalTitle, { color: theme.text }]}>Ask the Community</Text>
-              <Pressable onPress={() => setShowAskModal(false)}>
+              <Pressable onPress={() => { setShowAskModal(false); setAiAnswer(''); }}>
                 <Ionicons name="close" size={24} color={theme.textSecondary} />
               </Pressable>
             </View>
@@ -437,7 +460,7 @@ export default function CommunityScreen() {
                 placeholder="Your question title..."
                 placeholderTextColor={theme.textTertiary}
                 value={askTitle}
-                onChangeText={setAskTitle}
+                onChangeText={(t) => { setAskTitle(t); setAiAnswer(''); }}
               />
 
               <TextInput
@@ -445,11 +468,41 @@ export default function CommunityScreen() {
                 placeholder="Describe your question or situation..."
                 placeholderTextColor={theme.textTertiary}
                 value={askDescription}
-                onChangeText={setAskDescription}
+                onChangeText={(t) => { setAskDescription(t); setAiAnswer(''); }}
                 multiline
                 numberOfLines={4}
                 textAlignVertical="top"
               />
+
+              {askTitle.trim().length > 5 && askDescription.trim().length > 10 && !aiAnswer && (
+                <Pressable
+                  style={[styles.aiSuggestBtn, { backgroundColor: Colors.primary + '10', borderColor: Colors.primary + '30' }]}
+                  onPress={handleAskAI}
+                  disabled={aiLoading}
+                >
+                  {aiLoading ? (
+                    <ActivityIndicator size="small" color={Colors.primary} />
+                  ) : (
+                    <Ionicons name="sparkles" size={16} color={Colors.primary} />
+                  )}
+                  <Text style={[styles.aiSuggestText, { color: Colors.primary }]}>
+                    {aiLoading ? 'Getting AI answer...' : 'Get instant AI answer first'}
+                  </Text>
+                </Pressable>
+              )}
+
+              {!!aiAnswer && (
+                <View style={[styles.aiAnswerBox, { backgroundColor: Colors.primary + '08', borderColor: Colors.primary + '25' }]}>
+                  <View style={styles.aiAnswerHeader}>
+                    <Ionicons name="sparkles" size={14} color={Colors.primary} />
+                    <Text style={[styles.aiAnswerLabel, { color: Colors.primary }]}>AI Answer</Text>
+                  </View>
+                  <Text style={[styles.aiAnswerText, { color: theme.text }]}>{aiAnswer}</Text>
+                  <Text style={[styles.aiAnswerHint, { color: theme.textTertiary }]}>
+                    Still need community input? Post your question below.
+                  </Text>
+                </View>
+              )}
 
               <Pressable
                 style={[styles.pickerButton, { borderColor: theme.border, backgroundColor: theme.surfaceSecondary }]}
@@ -464,7 +517,7 @@ export default function CommunityScreen() {
                 <View style={[styles.pickerDropdown, { backgroundColor: theme.surface, borderColor: theme.border }]}>
                   <Pressable
                     style={[styles.pickerOption, !askCommunityId && { backgroundColor: Colors.primary + '10' }]}
-                    onPress={() => { setAskCommunityId(''); setShowCommunityPicker(false); }}
+                    onPress={() => { setAskCommunityId(''); setShowCommunityPicker(false); setAiAnswer(''); }}
                   >
                     <Text style={[styles.pickerOptionText, { color: theme.textSecondary }]}>No specific community</Text>
                   </Pressable>
@@ -472,7 +525,7 @@ export default function CommunityScreen() {
                     <Pressable
                       key={c.id}
                       style={[styles.pickerOption, askCommunityId === c.id && { backgroundColor: Colors.primary + '10' }]}
-                      onPress={() => { setAskCommunityId(c.id); setShowCommunityPicker(false); }}
+                      onPress={() => { setAskCommunityId(c.id); setShowCommunityPicker(false); setAiAnswer(''); }}
                     >
                       <Text style={[styles.pickerOptionText, { color: theme.text }]}>{c.name}</Text>
                     </Pressable>
@@ -495,7 +548,7 @@ export default function CommunityScreen() {
                     <Pressable
                       key={cat.key}
                       style={[styles.pickerOption, askCategory === cat.key && { backgroundColor: Colors.primary + '10' }]}
-                      onPress={() => { setAskCategory(cat.key); setShowCategoryPicker(false); }}
+                      onPress={() => { setAskCategory(cat.key); setShowCategoryPicker(false); setAiAnswer(''); }}
                     >
                       <Text style={[styles.pickerOptionText, { color: theme.text }]}>{cat.label}</Text>
                     </Pressable>
@@ -853,6 +906,48 @@ const styles = StyleSheet.create({
     color: '#FFF',
     fontSize: 16,
     fontFamily: 'Inter_600SemiBold',
+  },
+  aiSuggestBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    borderWidth: 1,
+    marginBottom: 12,
+  },
+  aiSuggestText: {
+    fontSize: 14,
+    fontFamily: 'Inter_600SemiBold',
+  },
+  aiAnswerBox: {
+    borderRadius: 12,
+    borderWidth: 1,
+    padding: 14,
+    marginBottom: 12,
+    gap: 8,
+  },
+  aiAnswerHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  aiAnswerLabel: {
+    fontSize: 13,
+    fontFamily: 'Inter_700Bold',
+  },
+  aiAnswerText: {
+    fontSize: 14,
+    fontFamily: 'Inter_400Regular',
+    lineHeight: 21,
+  },
+  aiAnswerHint: {
+    fontSize: 12,
+    fontFamily: 'Inter_400Regular',
+    fontStyle: 'italic',
+    marginTop: 2,
   },
   authorRow: {
     flexDirection: 'row',
