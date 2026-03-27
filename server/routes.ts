@@ -1899,8 +1899,8 @@ Focus on cultural relevance, community connection, and practical value. Make rea
           userPrompt = `Profile: ${profileContext}`;
           break;
         case "improve_description":
-          systemPrompt = `You are VillaGo's AI copilot. Improve or create a compelling business description for this vendor. Make it culturally aware, professional, and community-focused. Under 100 words. Return JSON: { "description": string }`;
-          userPrompt = `Business: ${profileContext}\nCurrent description: ${context || "None provided"}`;
+          systemPrompt = `You are VillaGo's AI copilot. Write a compelling business description for this vendor. Focus heavily on their professional categories/specialties to highlight their specific expertise. Make it culturally aware, professional, and community-focused. Mention their specialties naturally. Under 100 words. Return JSON: { "description": string }`;
+          userPrompt = `Saved profile: ${profileContext}\nForm details provided by vendor:\n${context || "None provided"}`;
           break;
         default:
           return res.status(400).json({ message: "Unknown action" });

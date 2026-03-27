@@ -481,9 +481,17 @@ export default function VendorSetupScreen() {
   const handleAiDescription = async () => {
     setAiDescLoading(true);
     try {
+      const formContext = [
+        businessName ? `Business name: ${businessName}` : '',
+        selectedServices.length > 0 ? `Professional categories: ${selectedServices.join(', ')}` : '',
+        selectedLanguages.length > 0 ? `Languages: ${selectedLanguages.join(', ')}` : '',
+        countryOfOrigin ? `Country of origin: ${countryOfOrigin}` : '',
+        description ? `Current description: ${description}` : '',
+      ].filter(Boolean).join('\n');
+
       const res = await apiRequest('POST', '/api/ai/vendor-copilot', {
         action: 'improve_description',
-        context: description || 'None provided',
+        context: formContext || 'None provided',
       });
       const data = await res.json();
       if (data.result?.description) {
