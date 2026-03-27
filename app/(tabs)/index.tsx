@@ -344,55 +344,71 @@ export default function HomeScreen() {
           />
         )}
 
-        {announcements.length > 0 && (
-          <>
-            <View style={styles.sectionHeader}>
-              <Text style={[styles.sectionTitle, { color: theme.text }]}>Promoted</Text>
-            </View>
-            <FlatList
-              data={announcements}
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.horizontalList}
-              keyExtractor={item => item.id.toString()}
-              renderItem={({ item }) => (
-                <Pressable
-                  style={[styles.promoCard, { backgroundColor: theme.surface, borderColor: theme.border }]}
-                  onPress={() => {
-                    if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                    router.push({ pathname: '/vendor/[id]', params: { id: item.vendorId } });
-                  }}
-                >
-                  <View style={styles.promoTop}>
-                    <View style={[styles.promoAvatar, { backgroundColor: Colors.primary + '15' }]}>
-                      <Text style={styles.promoAvatarText}>{item.businessName?.charAt(0)?.toUpperCase() || 'V'}</Text>
-                    </View>
-                    <View style={styles.promoMeta}>
-                      <Text style={[styles.promoBusinessName, { color: theme.text }]} numberOfLines={1}>{item.businessName || 'Business'}</Text>
-                      <View style={[styles.promoBadge, { backgroundColor: item.type === 'offer' ? Colors.success + '12' : Colors.accent + '12' }]}>
-                        <Text style={[styles.promoBadgeText, { color: item.type === 'offer' ? Colors.success : Colors.accent }]}>
-                          {item.type === 'offer' ? 'Offer' : item.type === 'promotion' ? 'Promo' : 'Update'}
-                        </Text>
-                      </View>
+        <View style={styles.sectionHeader}>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>Promoted</Text>
+          <View style={[styles.promotedLabel, { backgroundColor: Colors.primary + '10' }]}>
+            <Text style={[styles.promotedLabelText, { color: Colors.primary }]}>Promoted</Text>
+          </View>
+        </View>
+        {announcements.length > 0 ? (
+          <FlatList
+            data={announcements}
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.horizontalList}
+            keyExtractor={item => item.id.toString()}
+            scrollEnabled={announcements.length > 0}
+            renderItem={({ item }) => (
+              <Pressable
+                style={[styles.promoCard, { backgroundColor: theme.surface, borderColor: theme.border }]}
+                onPress={() => {
+                  if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  router.push({ pathname: '/vendor/[id]', params: { id: item.vendorId } });
+                }}
+              >
+                <View style={styles.promoTop}>
+                  <View style={[styles.promoAvatar, { backgroundColor: Colors.primary + '15' }]}>
+                    <Text style={styles.promoAvatarText}>{item.businessName?.charAt(0)?.toUpperCase() || 'V'}</Text>
+                  </View>
+                  <View style={styles.promoMeta}>
+                    <Text style={[styles.promoBusinessName, { color: theme.text }]} numberOfLines={1}>{item.businessName || 'Business'}</Text>
+                    <View style={[styles.promoBadge, { backgroundColor: item.type === 'offer' ? Colors.success + '12' : Colors.accent + '12' }]}>
+                      <Text style={[styles.promoBadgeText, { color: item.type === 'offer' ? Colors.success : Colors.accent }]}>
+                        {item.type === 'offer' ? 'Offer' : item.type === 'promotion' ? 'Promo' : 'Update'}
+                      </Text>
                     </View>
                   </View>
-                  <Text style={[styles.promoTitle, { color: theme.text }]} numberOfLines={2}>{item.title}</Text>
-                  <Text style={[styles.promoBody, { color: theme.textSecondary }]} numberOfLines={2}>{item.body}</Text>
-                  <Text style={[styles.promoSponsor, { color: theme.textTertiary }]}>Sponsored</Text>
-                </Pressable>
-              )}
-              ListFooterComponent={
-                <Pressable
-                  style={[styles.promoAdCard, { backgroundColor: theme.surfaceSecondary, borderColor: theme.border }]}
-                  onPress={() => router.push('/vendor/dashboard')}
-                >
-                  <Feather name="plus-circle" size={24} color={Colors.primary} />
-                  <Text style={[styles.promoAdText, { color: Colors.primary }]}>Advertise here</Text>
-                  <Text style={[styles.promoAdSub, { color: theme.textSecondary }]}>Reach your community</Text>
-                </Pressable>
-              }
-            />
-          </>
+                </View>
+                <Text style={[styles.promoTitle, { color: theme.text }]} numberOfLines={2}>{item.title}</Text>
+                <Text style={[styles.promoBody, { color: theme.textSecondary }]} numberOfLines={2}>{item.body}</Text>
+                <Text style={[styles.promoSponsor, { color: theme.textTertiary }]}>Sponsored</Text>
+              </Pressable>
+            )}
+            ListFooterComponent={
+              <Pressable
+                style={[styles.promoAdCard, { backgroundColor: theme.surfaceSecondary, borderColor: theme.border }]}
+                onPress={() => router.push('/vendor/dashboard')}
+              >
+                <Feather name="briefcase" size={24} color={Colors.primary} />
+                <Text style={[styles.promoAdText, { color: Colors.primary }]}>Promote your business</Text>
+                <Text style={[styles.promoAdSub, { color: theme.textSecondary }]}>Reach your community</Text>
+              </Pressable>
+            }
+          />
+        ) : (
+          <Pressable
+            style={[styles.promoEmptyCard, { backgroundColor: theme.surfaceSecondary, borderColor: theme.border }]}
+            onPress={() => router.push('/vendor/dashboard')}
+          >
+            <View style={[styles.promoEmptyIcon, { backgroundColor: Colors.primary + '12' }]}>
+              <Feather name="briefcase" size={22} color={Colors.primary} />
+            </View>
+            <View style={styles.promoEmptyContent}>
+              <Text style={[styles.promoEmptyTitle, { color: theme.text }]}>Promote your business</Text>
+              <Text style={[styles.promoEmptySub, { color: theme.textSecondary }]}>Reach thousands in your community with a promoted listing</Text>
+            </View>
+            <Feather name="chevron-right" size={18} color={Colors.primary} />
+          </Pressable>
         )}
 
         <View style={styles.sectionHeader}>
@@ -441,7 +457,7 @@ export default function HomeScreen() {
             <Text style={styles.seeAll}>See all</Text>
           </Pressable>
         </View>
-        {recentQuestions.length === 0 ? (
+        {recentQuestions.length === 0 && announcements.length === 0 ? (
           <Pressable
             onPress={() => router.push('/(tabs)/community')}
             style={[styles.emptyActivity, { backgroundColor: theme.surfaceSecondary, borderColor: theme.border }]}
@@ -454,11 +470,41 @@ export default function HomeScreen() {
           </Pressable>
         ) : (
           <View style={styles.activityList}>
+            {announcements.slice(0, 2).map((a) => {
+              const timeAgo = getTimeAgo(a.createdAt);
+              return (
+                <Pressable
+                  key={`anno-${a.id}`}
+                  style={[styles.activityCard, { backgroundColor: theme.surface, borderColor: theme.border }]}
+                  onPress={() => {
+                    if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    router.push({ pathname: '/vendor/[id]', params: { id: a.vendorId } });
+                  }}
+                >
+                  <View style={styles.activityTop}>
+                    <View style={[styles.activityAvatar, { backgroundColor: Colors.primary + '15' }]}>
+                      <Text style={styles.activityAvatarText}>{a.businessName?.charAt(0)?.toUpperCase() || 'V'}</Text>
+                    </View>
+                    <View style={styles.activityMeta}>
+                      <Text style={[styles.activityAuthor, { color: theme.text }]}>{a.businessName || 'Vendor'}</Text>
+                      <Text style={[styles.activityTime, { color: theme.textTertiary }]}>{timeAgo}</Text>
+                    </View>
+                    <View style={[styles.activityCatBadge, { backgroundColor: Colors.primary + '12' }]}>
+                      <Text style={[styles.activityCatText, { color: Colors.primary }]}>
+                        {a.type === 'offer' ? 'Offer' : a.type === 'promotion' ? 'Promo' : 'Update'}
+                      </Text>
+                    </View>
+                  </View>
+                  <Text style={[styles.activityTitle, { color: theme.text }]} numberOfLines={2}>{a.title}</Text>
+                  <Text style={[styles.activityAnnoBody, { color: theme.textSecondary }]} numberOfLines={2}>{a.body}</Text>
+                </Pressable>
+              );
+            })}
             {recentQuestions.map((q) => {
               const timeAgo = getTimeAgo(q.createdAt);
               return (
                 <Pressable
-                  key={q.id}
+                  key={`q-${q.id}`}
                   style={[styles.activityCard, { backgroundColor: theme.surface, borderColor: theme.border }]}
                   onPress={() => {
                     if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -540,6 +586,22 @@ const styles = StyleSheet.create({
   promoAdCard: { width: 140, borderRadius: 14, borderWidth: 1, borderStyle: 'dashed' as const, padding: 20, alignItems: 'center' as const, justifyContent: 'center' as const, gap: 6 },
   promoAdText: { fontSize: 13, fontFamily: 'Inter_600SemiBold', textAlign: 'center' as const },
   promoAdSub: { fontSize: 11, fontFamily: 'Inter_400Regular', textAlign: 'center' as const },
+  promotedLabel: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 },
+  promotedLabelText: { fontSize: 11, fontFamily: 'Inter_500Medium' },
+  promoEmptyCard: {
+    marginHorizontal: 16,
+    borderWidth: 1,
+    borderRadius: 14,
+    padding: 16,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 14,
+  },
+  promoEmptyIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center' as const, justifyContent: 'center' as const },
+  promoEmptyContent: { flex: 1 },
+  promoEmptyTitle: { fontSize: 15, fontFamily: 'Inter_600SemiBold', marginBottom: 2 },
+  promoEmptySub: { fontSize: 13, fontFamily: 'Inter_400Regular', lineHeight: 18 },
+  activityAnnoBody: { fontSize: 13, fontFamily: 'Inter_400Regular', lineHeight: 18, marginTop: 4 },
   promptCard: { flexDirection: 'row' as const, alignItems: 'center' as const, marginHorizontal: 20, marginTop: 12, marginBottom: 4, padding: 14, borderRadius: 14, borderWidth: 1, gap: 12 },
   promptIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center' as const, justifyContent: 'center' as const },
   promptContent: { flex: 1 },
