@@ -263,8 +263,8 @@ export default function CommunityScreen() {
       onPress={() => router.push(`/community/${item.id}`)}
     >
       <View style={styles.questionHeader}>
-        <View style={[styles.avatarCircle, { backgroundColor: Colors.secondary + '20' }]}>
-          <Text style={[styles.avatarLetter, { color: Colors.secondary }]}>
+        <View style={[styles.avatarCircle, { backgroundColor: Colors.primary + '20' }]}>
+          <Text style={[styles.avatarLetter, { color: Colors.primary }]}>
             {item.authorName[0]?.toUpperCase() || '?'}
           </Text>
         </View>
@@ -285,8 +285,8 @@ export default function CommunityScreen() {
           </View>
           <View style={styles.metaRow}>
             {item.communityName && (
-              <View style={[styles.communityBadge, { backgroundColor: Colors.secondary + '15' }]}>
-                <Text style={[styles.communityBadgeText, { color: Colors.secondary }]}>{item.communityName}</Text>
+              <View style={[styles.communityBadge, { backgroundColor: Colors.primary + '15' }]}>
+                <Text style={[styles.communityBadgeText, { color: Colors.primary }]}>{item.communityName}</Text>
               </View>
             )}
             <View style={[styles.categoryBadge, { backgroundColor: theme.surfaceSecondary }]}>
@@ -344,7 +344,7 @@ export default function CommunityScreen() {
           <Text style={[styles.headerTitle, { color: theme.text }]}>Community</Text>
           {isAuthenticated && (
             <Pressable
-              style={[styles.askButton, { backgroundColor: Colors.secondary }]}
+              style={[styles.askButton, { backgroundColor: Colors.primary }]}
               onPress={() => setShowAskModal(true)}
             >
               <Ionicons name="add" size={18} color="#FFF" />
@@ -360,7 +360,7 @@ export default function CommunityScreen() {
               style={[
                 styles.chip,
                 selectedCategory === cat.key
-                  ? { backgroundColor: Colors.secondary }
+                  ? { backgroundColor: Colors.primary }
                   : { backgroundColor: theme.surfaceSecondary, borderColor: theme.border, borderWidth: 1 },
               ]}
               onPress={() => setSelectedCategory(cat.key)}
@@ -402,7 +402,7 @@ export default function CommunityScreen() {
           </Text>
           {isAuthenticated && (
             <Pressable
-              style={[styles.emptyAskButton, { backgroundColor: Colors.secondary }]}
+              style={[styles.emptyAskButton, { backgroundColor: Colors.primary }]}
               onPress={() => setShowAskModal(true)}
             >
               <Text style={styles.emptyAskButtonText}>Ask a Question</Text>
@@ -463,7 +463,7 @@ export default function CommunityScreen() {
               {showCommunityPicker && (
                 <View style={[styles.pickerDropdown, { backgroundColor: theme.surface, borderColor: theme.border }]}>
                   <Pressable
-                    style={[styles.pickerOption, !askCommunityId && { backgroundColor: Colors.secondary + '10' }]}
+                    style={[styles.pickerOption, !askCommunityId && { backgroundColor: Colors.primary + '10' }]}
                     onPress={() => { setAskCommunityId(''); setShowCommunityPicker(false); }}
                   >
                     <Text style={[styles.pickerOptionText, { color: theme.textSecondary }]}>No specific community</Text>
@@ -471,7 +471,7 @@ export default function CommunityScreen() {
                   {userCommunities.map(c => (
                     <Pressable
                       key={c.id}
-                      style={[styles.pickerOption, askCommunityId === c.id && { backgroundColor: Colors.secondary + '10' }]}
+                      style={[styles.pickerOption, askCommunityId === c.id && { backgroundColor: Colors.primary + '10' }]}
                       onPress={() => { setAskCommunityId(c.id); setShowCommunityPicker(false); }}
                     >
                       <Text style={[styles.pickerOptionText, { color: theme.text }]}>{c.name}</Text>
@@ -494,7 +494,7 @@ export default function CommunityScreen() {
                   {CATEGORIES.filter(c => c.key !== 'all').map(cat => (
                     <Pressable
                       key={cat.key}
-                      style={[styles.pickerOption, askCategory === cat.key && { backgroundColor: Colors.secondary + '10' }]}
+                      style={[styles.pickerOption, askCategory === cat.key && { backgroundColor: Colors.primary + '10' }]}
                       onPress={() => { setAskCategory(cat.key); setShowCategoryPicker(false); }}
                     >
                       <Text style={[styles.pickerOptionText, { color: theme.text }]}>{cat.label}</Text>
@@ -529,8 +529,8 @@ export default function CommunityScreen() {
                 <Switch
                   value={askAnonymous}
                   onValueChange={setAskAnonymous}
-                  trackColor={{ false: theme.border, true: Colors.secondary + '60' }}
-                  thumbColor={askAnonymous ? Colors.secondary : '#f4f3f4'}
+                  trackColor={{ false: theme.border, true: Colors.primary + '60' }}
+                  thumbColor={askAnonymous ? Colors.primary : '#f4f3f4'}
                 />
               </View>
 

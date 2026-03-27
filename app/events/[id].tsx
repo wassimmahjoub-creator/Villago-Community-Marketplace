@@ -225,7 +225,7 @@ export default function EventDetailScreen() {
           </View>
           {event.location && (
             <View style={s.infoRow}>
-              <Feather name="map-pin" size={16} color={Colors.secondary} />
+              <Feather name="map-pin" size={16} color={Colors.primary} />
               <View>
                 <Text style={[s.infoLabel, { color: theme.text }]}>{event.location}</Text>
                 {event.address && <Text style={[s.infoSub, { color: theme.textSecondary }]}>{event.address}</Text>}

@@ -371,9 +371,9 @@ export default function HomeScreen() {
                         </View>
                       </View>
                       <View style={styles.sponsoredTypeRow}>
-                        <View style={[styles.sponsoredTypeBadge, { backgroundColor: item.type === 'offer' ? Colors.success + '12' : item.type === 'promotion' ? Colors.accent + '12' : Colors.secondary + '12' }]}>
-                          <Feather name={item.type === 'offer' ? 'tag' : item.type === 'promotion' ? 'trending-up' : 'info'} size={10} color={item.type === 'offer' ? Colors.success : item.type === 'promotion' ? Colors.accent : Colors.secondary} />
-                          <Text style={[styles.sponsoredTypeText, { color: item.type === 'offer' ? Colors.success : item.type === 'promotion' ? Colors.accent : Colors.secondary }]}>
+                        <View style={[styles.sponsoredTypeBadge, { backgroundColor: item.type === 'offer' ? Colors.success + '12' : item.type === 'promotion' ? Colors.accent + '12' : Colors.primary + '12' }]}>
+                          <Feather name={item.type === 'offer' ? 'tag' : item.type === 'promotion' ? 'trending-up' : 'info'} size={10} color={item.type === 'offer' ? Colors.success : item.type === 'promotion' ? Colors.accent : Colors.primary} />
+                          <Text style={[styles.sponsoredTypeText, { color: item.type === 'offer' ? Colors.success : item.type === 'promotion' ? Colors.accent : Colors.primary }]}>
                             {item.type === 'offer' ? 'Special Offer' : item.type === 'promotion' ? 'Promotion' : 'Business Update'}
                           </Text>
                         </View>
@@ -442,7 +442,7 @@ export default function HomeScreen() {
             onPress={() => router.push('/(tabs)/community')}
             style={[styles.emptyActivity, { backgroundColor: theme.surfaceSecondary, borderColor: theme.border }]}
           >
-            <Feather name="message-circle" size={28} color={Colors.secondary + '80'} />
+            <Feather name="message-circle" size={28} color={Colors.primary + '80'} />
             <Text style={[styles.emptyEventsTitle, { color: theme.text }]}>Join the conversation</Text>
             <Text style={[styles.emptyEventsBody, { color: theme.textSecondary }]}>
               Ask questions, share advice, and connect with your community.
@@ -492,7 +492,7 @@ export default function HomeScreen() {
                   }}
                 >
                   <View style={styles.activityTop}>
-                    <View style={[styles.activityAvatar, { backgroundColor: Colors.secondary + '18' }]}>
+                    <View style={[styles.activityAvatar, { backgroundColor: Colors.primary + '18' }]}>
                       <Text style={styles.activityAvatarText}>{q.authorName?.charAt(0)?.toUpperCase() || '?'}</Text>
                     </View>
                     <View style={styles.activityMeta}>
@@ -598,7 +598,7 @@ const styles = StyleSheet.create({
   activityCard: { borderRadius: 14, borderWidth: 1, padding: 14, gap: 10 },
   activityTop: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 10 },
   activityAvatar: { width: 32, height: 32, borderRadius: 16, alignItems: 'center' as const, justifyContent: 'center' as const },
-  activityAvatarText: { fontSize: 14, fontFamily: 'Inter_600SemiBold', color: Colors.secondary },
+  activityAvatarText: { fontSize: 14, fontFamily: 'Inter_600SemiBold', color: Colors.primary },
   activityMeta: { flex: 1 },
   activityAuthor: { fontSize: 13, fontFamily: 'Inter_600SemiBold' },
   activityTime: { fontSize: 11, fontFamily: 'Inter_400Regular' },

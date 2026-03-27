@@ -209,7 +209,7 @@ export default function CheckoutScreen() {
             <Text style={[s.securityText, { color: theme.textSecondary }]}>Secure payment powered by Stripe</Text>
           </View>
           <View style={s.securityRow}>
-            <Feather name="mail" size={14} color={Colors.secondary} />
+            <Feather name="mail" size={14} color={Colors.primary} />
             <Text style={[s.securityText, { color: theme.textSecondary }]}>Confirmation email with receipt will be sent to {currentUser?.email}</Text>
           </View>
           <View style={s.securityRow}>

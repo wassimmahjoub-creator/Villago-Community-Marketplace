@@ -587,9 +587,9 @@ export default function SearchScreen() {
                       {currentVendor.businessName || currentVendor.userName}
                     </Text>
                     {currentVendor.isVerified && (
-                      <View style={[styles.verifiedBadge, { backgroundColor: Colors.secondary + '18' }]}>
-                        <Feather name="check-circle" size={12} color={Colors.secondary} />
-                        <Text style={[styles.verifiedText, { color: Colors.secondary }]}>Verified</Text>
+                      <View style={[styles.verifiedBadge, { backgroundColor: Colors.primary + '18' }]}>
+                        <Feather name="check-circle" size={12} color={Colors.primary} />
+                        <Text style={[styles.verifiedText, { color: Colors.primary }]}>Verified</Text>
                       </View>
                     )}
                   </View>

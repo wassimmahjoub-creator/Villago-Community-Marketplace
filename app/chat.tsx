@@ -512,9 +512,9 @@ export default function ChatScreen() {
           </View>
         )}
         {vendor.newcomerFriendly && (
-          <View style={[styles.metaChip, { backgroundColor: Colors.secondary + '12' }]}>
-            <Feather name="heart" size={10} color={Colors.secondary} />
-            <Text style={[styles.metaChipText, { color: Colors.secondary }]}>Newcomer friendly</Text>
+          <View style={[styles.metaChip, { backgroundColor: Colors.primary + '12' }]}>
+            <Feather name="heart" size={10} color={Colors.primary} />
+            <Text style={[styles.metaChipText, { color: Colors.primary }]}>Newcomer friendly</Text>
           </View>
         )}
       </View>

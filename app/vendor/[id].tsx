@@ -215,9 +215,9 @@ export default function VendorScreen() {
             )}
 
             {vendor.newcomerFriendly && (
-              <View style={[styles.newcomerBadge, { backgroundColor: Colors.secondary + '15' }]}>
-                <Feather name="compass" size={14} color={Colors.secondary} />
-                <Text style={[styles.newcomerText, { color: Colors.secondary }]}>Newcomer-friendly</Text>
+              <View style={[styles.newcomerBadge, { backgroundColor: Colors.primary + '15' }]}>
+                <Feather name="compass" size={14} color={Colors.primary} />
+                <Text style={[styles.newcomerText, { color: Colors.primary }]}>Newcomer-friendly</Text>
               </View>
             )}
           </View>

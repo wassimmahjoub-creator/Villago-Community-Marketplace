@@ -294,8 +294,8 @@ export default function QuestionDetailScreen() {
     return (
       <View style={styles.questionSection}>
         <View style={styles.questionHeaderRow}>
-          <View style={[styles.authorAvatar, { backgroundColor: Colors.secondary + '20' }]}>
-            <Text style={[styles.authorAvatarLetter, { color: Colors.secondary }]}>
+          <View style={[styles.authorAvatar, { backgroundColor: Colors.primary + '20' }]}>
+            <Text style={[styles.authorAvatarLetter, { color: Colors.primary }]}>
               {question.authorName[0]?.toUpperCase() || '?'}
             </Text>
           </View>
@@ -334,8 +334,8 @@ export default function QuestionDetailScreen() {
 
         <View style={styles.tagRow}>
           {question.communityName && (
-            <View style={[styles.tag, { backgroundColor: Colors.secondary + '15' }]}>
-              <Text style={[styles.tagText, { color: Colors.secondary }]}>{question.communityName}</Text>
+            <View style={[styles.tag, { backgroundColor: Colors.primary + '15' }]}>
+              <Text style={[styles.tagText, { color: Colors.primary }]}>{question.communityName}</Text>
             </View>
           )}
           <View style={[styles.tag, { backgroundColor: theme.surfaceSecondary }]}>

@@ -277,24 +277,24 @@ export default function OnboardingScreen() {
           <Pressable
             style={[
               styles.typeCard,
-              userType === 'vendor' && { borderColor: Colors.secondary, backgroundColor: Colors.secondary + '08' },
+              userType === 'vendor' && { borderColor: Colors.primary, backgroundColor: Colors.primary + '08' },
             ]}
             onPress={() => {
               if (Platform.OS !== 'web') Haptics.selectionAsync();
               setUserType('vendor');
             }}
           >
-            <View style={[styles.typeIconBg, { backgroundColor: Colors.secondary + '15' }]}>
-              <Feather name="briefcase" size={28} color={Colors.secondary} />
+            <View style={[styles.typeIconBg, { backgroundColor: Colors.primary + '15' }]}>
+              <Feather name="briefcase" size={28} color={Colors.primary} />
             </View>
             <Text style={styles.typeTitle}>I offer services</Text>
             <Text style={styles.typeDesc}>Grow your business within your community</Text>
             <View style={styles.subscriptionBadge}>
-              <Feather name="star" size={10} color={Colors.secondary} />
+              <Feather name="star" size={10} color={Colors.primary} />
               <Text style={styles.subscriptionText}>Subscription required later</Text>
             </View>
             {userType === 'vendor' && (
-              <View style={[styles.typeCheck, { backgroundColor: Colors.secondary }]}>
+              <View style={[styles.typeCheck, { backgroundColor: Colors.primary }]}>
                 <Feather name="check" size={16} color="#FFFFFF" />
               </View>
             )}
@@ -530,7 +530,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
     marginTop: 10,
-    backgroundColor: Colors.secondary + '10',
+    backgroundColor: Colors.primary + '10',
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 8,
@@ -539,6 +539,6 @@ const styles = StyleSheet.create({
   subscriptionText: {
     fontSize: 11,
     fontFamily: 'Inter_500Medium',
-    color: Colors.secondary,
+    color: Colors.primary,
   },
 });

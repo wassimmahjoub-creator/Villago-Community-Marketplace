@@ -244,7 +244,7 @@ export default function DashboardScreen() {
                 <Text style={[styles.statCardLabel, { color: theme.textSecondary }]}>Rating</Text>
               </View>
               <View style={[styles.statCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-                <Feather name="message-square" size={20} color={Colors.secondary} />
+                <Feather name="message-square" size={20} color={Colors.primary} />
                 <Text style={[styles.statCardNumber, { color: theme.text }]}>{dashboard?.analytics?.reviewCount || 0}</Text>
                 <Text style={[styles.statCardLabel, { color: theme.textSecondary }]}>Reviews</Text>
               </View>

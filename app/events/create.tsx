@@ -261,7 +261,7 @@ export default function CreateEventScreen() {
 
           <View style={[s.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <View style={s.cardHeader}>
-              <Feather name="map-pin" size={18} color={Colors.secondary} />
+              <Feather name="map-pin" size={18} color={Colors.primary} />
               <Text style={[s.cardLabel, { color: theme.text }]}>Location</Text>
             </View>
             <Text style={[s.fieldLabel, { color: theme.textSecondary }]}>Venue Name</Text>
@@ -314,15 +314,15 @@ export default function CreateEventScreen() {
           {communities.length > 0 && (
             <View style={[s.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
               <View style={s.cardHeader}>
-                <MaterialCommunityIcons name="account-group" size={18} color={Colors.secondary} />
+                <MaterialCommunityIcons name="account-group" size={18} color={Colors.primary} />
                 <Text style={[s.cardLabel, { color: theme.text }]}>Community</Text>
               </View>
               <View style={s.chipGrid}>
                 <Pressable
                   onPress={() => setCommunityId('')}
                   style={[s.chip, {
-                    backgroundColor: communityId === '' ? Colors.secondary : theme.surfaceSecondary,
-                    borderColor: communityId === '' ? Colors.secondary : theme.border,
+                    backgroundColor: communityId === '' ? Colors.primary : theme.surfaceSecondary,
+                    borderColor: communityId === '' ? Colors.primary : theme.border,
                   }]}
                 >
                   <Text style={[s.chipText, { color: communityId === '' ? '#fff' : theme.textSecondary }]}>All</Text>
@@ -332,8 +332,8 @@ export default function CreateEventScreen() {
                     key={c.id}
                     onPress={() => setCommunityId(c.id)}
                     style={[s.chip, {
-                      backgroundColor: communityId === c.id ? Colors.secondary : theme.surfaceSecondary,
-                      borderColor: communityId === c.id ? Colors.secondary : theme.border,
+                      backgroundColor: communityId === c.id ? Colors.primary : theme.surfaceSecondary,
+                      borderColor: communityId === c.id ? Colors.primary : theme.border,
                     }]}
                   >
                     <Text style={[s.chipText, { color: communityId === c.id ? '#fff' : theme.textSecondary }]}>{c.name}</Text>
@@ -411,8 +411,8 @@ export default function CreateEventScreen() {
                       key={opt.value}
                       onPress={() => setRefundDeadline(opt.value)}
                       style={[s.chip, {
-                        backgroundColor: refundDeadline === opt.value ? Colors.secondary : theme.surfaceSecondary,
-                        borderColor: refundDeadline === opt.value ? Colors.secondary : theme.border,
+                        backgroundColor: refundDeadline === opt.value ? Colors.primary : theme.surfaceSecondary,
+                        borderColor: refundDeadline === opt.value ? Colors.primary : theme.border,
                       }]}
                     >
                       <Text style={[s.chipText, { color: refundDeadline === opt.value ? '#fff' : theme.textSecondary }]}>{opt.label}</Text>
