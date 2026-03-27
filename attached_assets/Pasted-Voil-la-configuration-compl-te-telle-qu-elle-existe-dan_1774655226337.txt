@@ -1,0 +1,75 @@
+Voilà la configuration complète telle qu'elle existe dans l'app — **30 communautés spéciales**, organisées en **7 groupes** :
+
+---
+
+## Groupe 1 — Identité (4)
+| Code | Nom | Drapeau |
+|---|---|---|
+| LGBTQ | Communauté LGBTQ+ | 🏳️‍🌈 |
+| LGBTQ_POC | LGBTQ+ racisé(e)s | 🏳️‍🌈 |
+| TRANS | Trans & non-binaire | 🏳️‍⚧️ |
+| MIXED_RACE | Personnes métisses / mixtes | 🌍 |
+
+## Groupe 2 — Autochtones (4)
+| Code | Nom | Drapeau |
+|---|---|---|
+| FIRST_NATIONS | Premières Nations | 🪶 |
+| METIS | Communauté Métis | 🪶 |
+| INUIT | Communauté Inuit | 🪶 |
+| INDIGENOUS_INTL | Autochtones (international) | 🌿 |
+
+## Groupe 3 — Statut migratoire (5)
+| Code | Nom | Drapeau |
+|---|---|---|
+| REFUGEE | Personnes réfugiées | 🤝 |
+| ASYLUM | Demandeurs d'asile | 🏠 |
+| UNDOCUMENTED | Personnes sans statut | 🔓 |
+| TEMPORARY_WORKER | Travailleurs temporaires | ⏳ |
+| STUDENT_INTL | Étudiants internationaux | 🎓 |
+
+## Groupe 4 — Diaspora (7)
+| Code | Nom | Drapeau |
+|---|---|---|
+| BLACK_COMMUNITY | Communauté noire (pan-africaine) | ✊🏿 |
+| AFROCARIB | Afro-caribéenne | 🌺 |
+| LATINX | Latinx / Latino | 💛 |
+| SOUTH_ASIAN | Asie du Sud | 🪷 |
+| EAST_ASIAN | Asie de l'Est | 🌸 |
+| ARAB_DIASPORA | Diaspora arabe | 🌙 |
+| DIASPORA_2G | 2ème génération | 🌱 |
+
+## Groupe 5 — Religion & culture (5)
+| Code | Nom | Drapeau |
+|---|---|---|
+| JEWISH | Communauté juive | ✡️ |
+| MUSLIM | Communauté musulmane | ☪️ |
+| CHRISTIAN_DIASPORA | Diaspora chrétienne | ✝️ |
+| HINDU | Communauté hindoue | 🕉️ |
+| SIKH | Communauté sikhe | ☬ |
+
+## Groupe 6 — Âge & famille (2)
+| Code | Nom | Drapeau |
+|---|---|---|
+| ELDERLY_IMMIGRANT | Aînés immigrants | 🧓 |
+| SINGLE_PARENT | Parents monoparentaux | 👨‍👧 |
+
+## Groupe 7 — Accessibilité (3)
+| Code | Nom | Drapeau |
+|---|---|---|
+| DISABILITY | Personnes handicapées | ♿ |
+| DEAF | Sourds & malentendants | 👋 |
+| MENTAL_HEALTH | Santé mentale & immigrants | 💙 |
+
+---
+
+**Ce qui manque selon moi pour couvrir les communautés européennes** que tu mentionnais plus tôt :
+
+- 🇵🇱 Diaspora polonaise / Europe de l'Est
+- 🇵🇹 Diaspora lusophone (Portugal, Brésil, Cap-Vert)
+- 🇮🇹 Diaspora italienne
+- 🇬🇷 Diaspora grecque
+- 🇷🇴 Diaspora roumaine
+- 🇺🇦 Diaspora ukrainienne
+- Communauté rom / Gens du voyage
+
+Tu veux qu'on les ajoute ?
