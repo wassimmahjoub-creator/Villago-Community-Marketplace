@@ -154,6 +154,10 @@ VillaGo (villago.io) is a mobile-first community marketplace app that connects d
   - AI chat assistant powered by GPT-4o with vendor search via function calling, streaming responses, conversation persistence, thumbs up/down feedback, and voice input (mic → Whisper transcription)
   - AI community answers: "Get instant AI answer first" in Ask Question modal (pre-post), and "Get instant AI answer" on question detail pages — both use `/api/ai/community-answer` endpoint
   - Home search bar routes to AI chat for natural language vendor discovery
+  - **AI Personalized Feed** (`/api/ai/feed-insights`): "AI Picks for You" horizontal card carousel on home feed with personalized recommendations based on user communities, type, and available content
+  - **Vendor AI Copilot** (`/api/ai/vendor-copilot`): AI Draft button for announcements (auto-fills title/body/type), AI Profile Tips (Get Tips button generates actionable advice with priority levels)
+  - **Smart Post-Action Recommendations** (`/api/ai/recommendations`): Context-aware vendor suggestions after event RSVP, displayed as recommendation cards
+  - **AI Thread Summaries** (`/api/ai/thread-summary/:questionId`): "Summarize this thread with AI" button on community questions with 2+ replies, generates concise discussion summary
 - Saved favorites with toast feedback
 - **Referral tracking**: Referral code display, copy/share, stats (joined/earned/pending), referral history list
 - Profile page with real user data, communities, logout

@@ -98,6 +98,8 @@ export default function QuestionDetailScreen() {
   const [aiLoading, setAiLoading] = useState(false);
   const [showAiAnswer, setShowAiAnswer] = useState(false);
   const [isFollowing, setIsFollowing] = useState(false);
+  const [threadSummary, setThreadSummary] = useState('');
+  const [summaryLoading, setSummaryLoading] = useState(false);
 
   const fetchData = useCallback(async () => {
     try {
@@ -131,6 +133,23 @@ export default function QuestionDetailScreen() {
   useEffect(() => {
     fetchData();
   }, [fetchData]);
+
+  const fetchThreadSummary = async () => {
+    setSummaryLoading(true);
+    try {
+      const token = await getAuthToken();
+      if (!token) return;
+      const res = await globalThis.fetch(new URL(`/api/ai/thread-summary/${id}`, getApiUrl()).toString(), {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) {
+        const json = await res.json();
+        if (json.summary) setThreadSummary(json.summary);
+      }
+    } catch {} finally {
+      setSummaryLoading(false);
+    }
+  };
 
   const handleUpvoteQuestion = async () => {
     if (!isAuthenticated || !question) return;
@@ -469,6 +488,35 @@ export default function QuestionDetailScreen() {
                 AI-generated. Community members may have more specific advice.
               </Text>
             </View>
+          </View>
+        )}
+
+        {replies.length >= 2 && isAuthenticated && (
+          <View style={{ marginHorizontal: 16, marginBottom: 12 }}>
+            {threadSummary ? (
+              <View style={{ backgroundColor: Colors.primary + '08', borderRadius: 12, padding: 14, borderWidth: 1, borderColor: Colors.primary + '15' }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 }}>
+                  <Feather name="zap" size={14} color={Colors.primary} />
+                  <Text style={{ fontSize: 13, fontFamily: 'Inter_600SemiBold', color: theme.text }}>AI Summary</Text>
+                </View>
+                <Text style={{ fontSize: 13, fontFamily: 'Inter_400Regular', color: theme.textSecondary, lineHeight: 20 }}>{threadSummary}</Text>
+              </View>
+            ) : (
+              <Pressable
+                onPress={fetchThreadSummary}
+                disabled={summaryLoading}
+                style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 10, borderRadius: 10, backgroundColor: Colors.primary + '08', borderWidth: 1, borderColor: Colors.primary + '15' }}
+              >
+                {summaryLoading ? (
+                  <ActivityIndicator size="small" color={Colors.primary} />
+                ) : (
+                  <Feather name="zap" size={14} color={Colors.primary} />
+                )}
+                <Text style={{ fontSize: 13, fontFamily: 'Inter_500Medium', color: Colors.primary }}>
+                  {summaryLoading ? 'Summarizing discussion...' : 'Summarize this thread with AI'}
+                </Text>
+              </Pressable>
+            )}
           </View>
         )}
 

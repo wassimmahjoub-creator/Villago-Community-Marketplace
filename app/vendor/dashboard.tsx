@@ -189,6 +189,9 @@ export default function DashboardScreen() {
   const [annoCta, setAnnoCta] = useState<'none' | 'book_now' | 'learn_more' | 'contact'>('none');
   const [annoImageUrl, setAnnoImageUrl] = useState('');
   const [annoPosting, setAnnoPosting] = useState(false);
+  const [aiCopilotLoading, setAiCopilotLoading] = useState(false);
+  const [aiTips, setAiTips] = useState<Array<{ title: string; description: string; priority: string }>>([]);
+  const [aiTipsLoading, setAiTipsLoading] = useState(false);
 
   const { data, isLoading } = useQuery<DashboardData>({
     queryKey: ['/api/vendor/dashboard'],
@@ -243,6 +246,50 @@ export default function DashboardScreen() {
       Alert.alert('Error', 'Something went wrong. Please try again.');
     } finally {
       setAnnoPosting(false);
+    }
+  };
+
+  const handleAiDraftAnnouncement = async () => {
+    setAiCopilotLoading(true);
+    try {
+      const token = await getAuthToken();
+      const base = getApiUrl();
+      const res = await globalThis.fetch(new URL('/api/ai/vendor-copilot', base).toString(), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ action: 'draft_announcement' }),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        if (json.result) {
+          if (json.result.title) setAnnoTitle(json.result.title);
+          if (json.result.body) setAnnoBody(json.result.body);
+          if (json.result.type && ['update', 'promotion', 'offer'].includes(json.result.type)) {
+            setAnnoType(json.result.type);
+          }
+        }
+      }
+    } catch {} finally {
+      setAiCopilotLoading(false);
+    }
+  };
+
+  const handleAiProfileTips = async () => {
+    setAiTipsLoading(true);
+    try {
+      const token = await getAuthToken();
+      const base = getApiUrl();
+      const res = await globalThis.fetch(new URL('/api/ai/vendor-copilot', base).toString(), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ action: 'profile_tips' }),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        if (json.result?.tips) setAiTips(json.result.tips);
+      }
+    } catch {} finally {
+      setAiTipsLoading(false);
     }
   };
 
@@ -355,6 +402,46 @@ export default function DashboardScreen() {
                 ))}
               </View>
             )}
+
+            <View style={styles.sectionPad}>
+              <View style={styles.rowBetween}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <Feather name="zap" size={16} color={Colors.primary} />
+                  <Text style={[styles.sectionTitle, { color: theme.text }]}>AI Profile Tips</Text>
+                </View>
+                <Pressable
+                  onPress={handleAiProfileTips}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20, backgroundColor: Colors.primary + '10' }}
+                  disabled={aiTipsLoading}
+                >
+                  {aiTipsLoading ? (
+                    <ActivityIndicator size="small" color={Colors.primary} />
+                  ) : (
+                    <Feather name="refresh-cw" size={12} color={Colors.primary} />
+                  )}
+                  <Text style={{ fontSize: 12, fontFamily: 'Inter_500Medium', color: Colors.primary }}>{aiTipsLoading ? 'Analyzing...' : 'Get Tips'}</Text>
+                </Pressable>
+              </View>
+              {aiTips.length > 0 ? (
+                <View style={{ gap: 8, marginTop: 8 }}>
+                  {aiTips.map((tip, i) => (
+                    <View key={i} style={[styles.quickWinCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+                      <View style={{ flex: 1, gap: 4 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                          <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: tip.priority === 'high' ? Colors.primary : tip.priority === 'medium' ? '#F59E0B' : Colors.success }} />
+                          <Text style={[styles.quickWinTip, { color: theme.text }]}>{tip.title}</Text>
+                        </View>
+                        <Text style={{ fontSize: 12, fontFamily: 'Inter_400Regular', color: theme.textSecondary, lineHeight: 18 }}>{tip.description}</Text>
+                      </View>
+                    </View>
+                  ))}
+                </View>
+              ) : (
+                <Text style={{ fontSize: 13, fontFamily: 'Inter_400Regular', color: theme.textSecondary, marginTop: 6 }}>
+                  Tap "Get Tips" for AI-powered suggestions to improve your profile
+                </Text>
+              )}
+            </View>
 
             <View style={[styles.statsGrid, { paddingHorizontal: 20 }]}>
               <View style={[styles.statCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
@@ -681,14 +768,28 @@ export default function DashboardScreen() {
                     </Pressable>
                   ))}
                 </View>
-                <Pressable
-                  style={[styles.announcePostBtn, { opacity: annoPosting ? 0.6 : 1 }]}
-                  onPress={handlePostAnnouncement}
-                  disabled={annoPosting}
-                >
-                  <Feather name="send" size={16} color="#FFF" />
-                  <Text style={styles.announcePostText}>{annoPosting ? 'Posting...' : 'Post Announcement'}</Text>
-                </Pressable>
+                <View style={{ flexDirection: 'row', gap: 10 }}>
+                  <Pressable
+                    style={[styles.announcePostBtn, { flex: 0, paddingHorizontal: 16, backgroundColor: theme.isDark ? 'rgba(240,140,106,0.15)' : Colors.primary + '10', opacity: aiCopilotLoading ? 0.6 : 1 }]}
+                    onPress={handleAiDraftAnnouncement}
+                    disabled={aiCopilotLoading}
+                  >
+                    {aiCopilotLoading ? (
+                      <ActivityIndicator size="small" color={Colors.primary} />
+                    ) : (
+                      <Feather name="zap" size={16} color={Colors.primary} />
+                    )}
+                    <Text style={[styles.announcePostText, { color: Colors.primary }]}>AI Draft</Text>
+                  </Pressable>
+                  <Pressable
+                    style={[styles.announcePostBtn, { flex: 1, opacity: annoPosting ? 0.6 : 1 }]}
+                    onPress={handlePostAnnouncement}
+                    disabled={annoPosting}
+                  >
+                    <Feather name="send" size={16} color="#FFF" />
+                    <Text style={styles.announcePostText}>{annoPosting ? 'Posting...' : 'Post Announcement'}</Text>
+                  </Pressable>
+                </View>
               </View>
             </View>
 

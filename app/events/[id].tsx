@@ -37,6 +37,8 @@ export default function EventDetailScreen() {
   const [actionLoading, setActionLoading] = useState(false);
   const [showVendorPrompt, setShowVendorPrompt] = useState(false);
   const [justRegistered, setJustRegistered] = useState(false);
+  const [aiRecs, setAiRecs] = useState<Array<{ vendorId: string; vendorName: string; reason: string; photoUrl: string | null; services: string[] }>>([]);
+  const [aiRecsLoading, setAiRecsLoading] = useState(false);
   const vendorPromptTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const webTop = Platform.OS === 'web' ? 67 : 0;
@@ -99,6 +101,18 @@ export default function EventDetailScreen() {
         setJustRegistered(true);
         if (vendorPromptTimer.current) clearTimeout(vendorPromptTimer.current);
         vendorPromptTimer.current = setTimeout(() => setShowVendorPrompt(true), 1500);
+        setAiRecsLoading(true);
+        try {
+          const recRes = await globalThis.fetch(new URL('/api/ai/recommendations', base).toString(), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+            body: JSON.stringify({ contextType: 'event_rsvp', context: { eventTitle: event?.title, eventCategory: event?.category, eventLocation: event?.location } }),
+          });
+          if (recRes.ok) {
+            const recJson = await recRes.json();
+            if (recJson.recommendations) setAiRecs(recJson.recommendations);
+          }
+        } catch {} finally { setAiRecsLoading(false); }
       } else {
         const json = await res.json();
         Alert.alert('RSVP Failed', json.message || 'Could not RSVP.');
@@ -419,6 +433,39 @@ export default function EventDetailScreen() {
                 </>
               )}
             </Pressable>
+          )}
+        </View>
+      )}
+
+      {justRegistered && (aiRecs.length > 0 || aiRecsLoading) && (
+        <View style={{ paddingHorizontal: 20, paddingVertical: 12, backgroundColor: theme.background, borderTopWidth: 1, borderColor: theme.border }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 10 }}>
+            <Feather name="zap" size={14} color={Colors.primary} />
+            <Text style={{ fontSize: 14, fontFamily: 'Inter_600SemiBold', color: theme.text }}>Recommended for You</Text>
+          </View>
+          {aiRecsLoading ? (
+            <ActivityIndicator size="small" color={Colors.primary} />
+          ) : (
+            <View style={{ gap: 8 }}>
+              {aiRecs.map((rec, i) => (
+                <Pressable
+                  key={i}
+                  onPress={() => router.push({ pathname: '/vendor/[id]' as any, params: { id: rec.vendorId } })}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: theme.surface, borderRadius: 12, padding: 12, borderWidth: 1, borderColor: theme.border }}
+                >
+                  <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: Colors.primary + '12', alignItems: 'center', justifyContent: 'center' }}>
+                    <Text style={{ fontSize: 16, fontFamily: 'Inter_700Bold', color: Colors.primary }}>
+                      {(rec.vendorName || '?')[0].toUpperCase()}
+                    </Text>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 14, fontFamily: 'Inter_600SemiBold', color: theme.text }} numberOfLines={1}>{rec.vendorName}</Text>
+                    <Text style={{ fontSize: 12, fontFamily: 'Inter_400Regular', color: theme.textSecondary, marginTop: 2 }} numberOfLines={1}>{rec.reason}</Text>
+                  </View>
+                  <Feather name="chevron-right" size={16} color={theme.textTertiary} />
+                </Pressable>
+              ))}
+            </View>
           )}
         </View>
       )}

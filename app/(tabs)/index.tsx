@@ -11,6 +11,7 @@ import {
   Animated as RNAnimated,
   Modal,
   Image,
+  ActivityIndicator,
 } from 'react-native';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -137,6 +138,8 @@ export default function HomeScreen() {
   const [showUpgrade, setShowUpgrade] = useState(false);
   const [feedMode, setFeedMode] = useState<'foryou' | 'recent'>('foryou');
   const [unreadCount, setUnreadCount] = useState(0);
+  const [aiInsights, setAiInsights] = useState<Array<{ type: string; title: string; reason: string; icon: string }>>([]);
+  const [aiLoading, setAiLoading] = useState(false);
   const headerWordFade = useRef(new RNAnimated.Value(1)).current;
 
   const hasPaidSub = subscription?.status === 'active' && (subscription.tier === 'pro' || subscription.tier === 'premium');
@@ -192,11 +195,29 @@ export default function HomeScreen() {
     } catch {}
   }, []);
 
+  const fetchAiInsights = useCallback(async () => {
+    try {
+      const token = await getAuthToken();
+      if (!token) return;
+      setAiLoading(true);
+      const base = getApiUrl();
+      const res = await globalThis.fetch(new URL('/api/ai/feed-insights', base).toString(), {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) {
+        const json = await res.json();
+        if (json.insights && Array.isArray(json.insights)) setAiInsights(json.insights);
+      }
+    } catch {} finally {
+      setAiLoading(false);
+    }
+  }, []);
+
   const handleRefresh = useCallback(() => {
     if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setIsRefreshing(true);
-    Promise.all([fetchEvents(), fetchQuestions(), fetchAnnouncements()]).finally(() => setIsRefreshing(false));
-  }, [fetchEvents, fetchQuestions, fetchAnnouncements]);
+    Promise.all([fetchEvents(), fetchQuestions(), fetchAnnouncements(), fetchAiInsights()]).finally(() => setIsRefreshing(false));
+  }, [fetchEvents, fetchQuestions, fetchAnnouncements, fetchAiInsights]);
 
   const webTopInset = Platform.OS === 'web' ? 67 : 0;
 
@@ -210,7 +231,7 @@ export default function HomeScreen() {
     return () => clearInterval(interval);
   }, []);
 
-  useEffect(() => { fetchEvents(); fetchQuestions(); fetchAnnouncements(); }, [fetchEvents, fetchQuestions, fetchAnnouncements]);
+  useEffect(() => { fetchEvents(); fetchQuestions(); fetchAnnouncements(); fetchAiInsights(); }, [fetchEvents, fetchQuestions, fetchAnnouncements, fetchAiInsights]);
 
   useEffect(() => {
     const fetchSub = async () => {
@@ -313,6 +334,55 @@ export default function HomeScreen() {
           <RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} tintColor={Colors.primary} colors={[Colors.primary]} />
         }
       >
+        {isAuthenticated && (aiInsights.length > 0 || aiLoading) && (
+          <View style={{ marginTop: 16, marginBottom: 8 }}>
+            <View style={[styles.sectionHeader, { marginTop: 0, marginBottom: 10 }]}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Feather name="zap" size={16} color={Colors.primary} />
+                <Text style={[styles.sectionTitle, { color: theme.text }]}>AI Picks for You</Text>
+              </View>
+              <Pressable onPress={fetchAiInsights} hitSlop={8}>
+                <Feather name="refresh-cw" size={14} color={theme.textTertiary} />
+              </Pressable>
+            </View>
+            {aiLoading ? (
+              <View style={{ paddingHorizontal: 20, flexDirection: 'row', gap: 10 }}>
+                {[1, 2].map(i => (
+                  <View key={i} style={{ flex: 1, backgroundColor: theme.surfaceSecondary, borderRadius: 14, padding: 16, height: 88 }}>
+                    <ActivityIndicator size="small" color={Colors.primary} />
+                  </View>
+                ))}
+              </View>
+            ) : (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20, gap: 10 }}>
+                {aiInsights.map((item, i) => {
+                  const iconMap: Record<string, string> = { star: 'star', calendar: 'calendar', users: 'users', zap: 'zap', heart: 'heart', 'trending-up': 'trending-up', compass: 'compass', award: 'award' };
+                  const iconName = iconMap[item.icon] || 'zap';
+                  return (
+                    <Pressable
+                      key={`ai-${i}`}
+                      style={[aiPickStyles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}
+                      onPress={() => {
+                        if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                        if (item.type === 'vendor') router.push('/(tabs)/search');
+                        else if (item.type === 'event') router.push('/(tabs)/search');
+                        else if (item.type === 'question') router.push('/(tabs)/community');
+                        else router.push('/chat');
+                      }}
+                    >
+                      <View style={[aiPickStyles.iconCircle, { backgroundColor: Colors.primary + '12' }]}>
+                        <Feather name={iconName as any} size={16} color={Colors.primary} />
+                      </View>
+                      <Text style={[aiPickStyles.cardTitle, { color: theme.text }]} numberOfLines={2}>{item.title}</Text>
+                      <Text style={[aiPickStyles.cardReason, { color: theme.textSecondary }]} numberOfLines={2}>{item.reason}</Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            )}
+          </View>
+        )}
+
         <View style={[styles.sectionHeader, { marginTop: 16 }]}>
           <Text style={[styles.sectionTitle, { color: theme.text }]}>Community Events</Text>
           <View style={styles.eventActions}>
@@ -742,6 +812,13 @@ const styles = StyleSheet.create({
   emptyEvents: { marginHorizontal: 20, borderRadius: 16, borderWidth: 1, borderStyle: 'dashed', padding: 28, alignItems: 'center', gap: 8, marginBottom: 8 },
   emptyEventsTitle: { fontSize: 15, fontFamily: 'Inter_600SemiBold', marginTop: 4 },
   emptyEventsBody: { fontSize: 13, fontFamily: 'Inter_400Regular', textAlign: 'center', lineHeight: 20 },
+});
+
+const aiPickStyles = StyleSheet.create({
+  card: { width: 160, borderRadius: 14, borderWidth: 1, padding: 14, gap: 6 },
+  iconCircle: { width: 32, height: 32, borderRadius: 16, alignItems: 'center' as const, justifyContent: 'center' as const, marginBottom: 2 },
+  cardTitle: { fontSize: 13, fontFamily: 'Inter_600SemiBold', lineHeight: 18 },
+  cardReason: { fontSize: 11, fontFamily: 'Inter_400Regular', lineHeight: 16 },
 });
 
 const uStyles = StyleSheet.create({

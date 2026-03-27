@@ -1767,6 +1767,251 @@ Provide a concise, helpful answer (under 200 words). Be culturally aware and pra
     }
   });
 
+  // ─── AI: Personalized Feed Insights ───
+  app.get("/api/ai/feed-insights", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const OpenAI = (await import("openai")).default;
+      const openai = new OpenAI({
+        apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
+        baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
+      });
+
+      const userComms = await storage.getUserCommunities(req.userId!);
+      const communityNames = userComms.map(c => c.name).join(", ");
+      const [userRow] = await db.select().from(users).where(eq(users.id, req.userId!));
+      const userType = userRow?.type || "seeker";
+
+      const vendorResult = await storage.searchVendors({ q: "", page: 1, limit: 10, hasVideo: false, newcomerFriendly: false });
+      const eventRows = await db.execute(sql`SELECT id, title, category, date, location FROM events WHERE status='published' AND date >= NOW() ORDER BY date ASC LIMIT 10`);
+      const questionRows = await db.execute(sql`SELECT id, title, category FROM community_questions ORDER BY created_at DESC LIMIT 10`);
+
+      const vendorSummary = vendorResult.vendors.slice(0, 8).map((v: any) => `${v.businessName || v.name}: ${(v.services || []).join(", ")} (${(v.languages || []).join(", ")}), rating ${v.rating}, ${v.reviewCount} reviews`).join("\n");
+      const eventSummary = (eventRows.rows || []).map((e: any) => `${e.title} (${e.category || "general"}) on ${e.date} at ${e.location || "TBD"}`).join("\n");
+      const questionSummary = (questionRows.rows || []).map((q: any) => `"${q.title}" [${q.category || "general"}]`).join("\n");
+
+      const completion = await openai.chat.completions.create({
+        model: "gpt-4o",
+        messages: [
+          {
+            role: "system",
+            content: `You are VillaGo's personalization engine for diaspora communities. Generate 4 personalized recommendations for this user.
+
+User info:
+- Type: ${userType}
+- Communities: ${communityNames || "not specified"}
+
+Available vendors:\n${vendorSummary || "None"}
+
+Upcoming events:\n${eventSummary || "None"}
+
+Recent community questions:\n${questionSummary || "None"}
+
+Return a JSON array of exactly 4 objects with fields: { "type": "vendor"|"event"|"question"|"tip", "title": string (short, engaging), "reason": string (personalized 10-15 word reason why this matters to them), "icon": "star"|"calendar"|"users"|"zap"|"heart"|"trending-up"|"compass"|"award" }.
+
+Focus on cultural relevance, community connection, and practical value. Make reasons feel personal, not generic.`,
+          },
+        ],
+        max_tokens: 500,
+        temperature: 0.8,
+        response_format: { type: "json_object" },
+      });
+
+      const content = completion.choices[0]?.message?.content || "{}";
+      try {
+        const parsed = JSON.parse(content);
+        const insights = parsed.recommendations || parsed.insights || parsed.items || (Array.isArray(parsed) ? parsed : []);
+        return res.json({ insights: insights.slice(0, 4) });
+      } catch {
+        return res.json({ insights: [] });
+      }
+    } catch (err) {
+      console.error("AI feed insights error:", err);
+      return res.status(500).json({ message: "Failed to generate insights" });
+    }
+  });
+
+  // ─── AI: Vendor Copilot ───
+  app.post("/api/ai/vendor-copilot", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const [callerUser] = await db.select({ type: users.type }).from(users).where(eq(users.id, req.userId!));
+      if (!callerUser || callerUser.type !== 'vendor') {
+        return res.status(403).json({ message: "Only vendors can use the AI copilot" });
+      }
+
+      const { action, context } = req.body;
+      if (!action) return res.status(400).json({ message: "action is required" });
+
+      const OpenAI = (await import("openai")).default;
+      const openai = new OpenAI({
+        apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
+        baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
+      });
+
+      const vendorProfile = await storage.getVendorProfile(req.userId!);
+      const profileContext = vendorProfile
+        ? `Business: ${vendorProfile.businessName}, Services: ${(vendorProfile.services || []).join(", ")}, Languages: ${(vendorProfile.languages || []).join(", ")}, Rating: ${vendorProfile.rating}, Reviews: ${vendorProfile.reviewCount}`
+        : "No profile set up yet";
+
+      let systemPrompt = "";
+      let userPrompt = "";
+
+      switch (action) {
+        case "draft_announcement":
+          systemPrompt = `You are VillaGo's AI copilot for vendors. Draft a compelling announcement for this vendor's business. Keep it under 60 words, warm and community-focused. Return JSON: { "title": string (max 80 chars), "body": string (max 280 chars), "type": "update"|"promotion"|"offer" }`;
+          userPrompt = `Business context: ${profileContext}\nUser request: ${context || "Write an engaging announcement to attract community members"}`;
+          break;
+        case "draft_review_response":
+          systemPrompt = `You are VillaGo's AI copilot. Draft a professional, warm response to a customer review. Keep it under 80 words. Be grateful and personal. Return JSON: { "response": string }`;
+          userPrompt = `Business: ${profileContext}\nReview to respond to: ${context || "Great service, very professional"}`;
+          break;
+        case "profile_tips":
+          systemPrompt = `You are VillaGo's AI copilot. Analyze this vendor profile and give 3 specific, actionable tips to improve their visibility and attract more clients. Return JSON: { "tips": [{ "title": string, "description": string, "priority": "high"|"medium"|"low" }] }`;
+          userPrompt = `Profile: ${profileContext}`;
+          break;
+        case "improve_description":
+          systemPrompt = `You are VillaGo's AI copilot. Improve or create a compelling business description for this vendor. Make it culturally aware, professional, and community-focused. Under 100 words. Return JSON: { "description": string }`;
+          userPrompt = `Business: ${profileContext}\nCurrent description: ${context || "None provided"}`;
+          break;
+        default:
+          return res.status(400).json({ message: "Unknown action" });
+      }
+
+      const completion = await openai.chat.completions.create({
+        model: "gpt-4o",
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: userPrompt },
+        ],
+        max_tokens: 400,
+        temperature: 0.7,
+        response_format: { type: "json_object" },
+      });
+
+      const content = completion.choices[0]?.message?.content || "{}";
+      try {
+        const parsed = JSON.parse(content);
+        return res.json({ result: parsed });
+      } catch {
+        return res.json({ result: { error: "Failed to parse AI response" } });
+      }
+    } catch (err) {
+      console.error("AI vendor copilot error:", err);
+      return res.status(500).json({ message: "Failed to generate content" });
+    }
+  });
+
+  // ─── AI: Smart Recommendations ───
+  app.post("/api/ai/recommendations", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const { context, contextType } = req.body;
+      if (!context || !contextType) return res.status(400).json({ message: "context and contextType required" });
+
+      const OpenAI = (await import("openai")).default;
+      const openai = new OpenAI({
+        apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
+        baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
+      });
+
+      const userComms = await storage.getUserCommunities(req.userId!);
+      const communityNames = userComms.map(c => c.name).join(", ");
+      const vendorResult = await storage.searchVendors({ q: "", page: 1, limit: 15, hasVideo: false, newcomerFriendly: false });
+      const vendorList = vendorResult.vendors.map((v: any) => ({
+        id: v.userId || v.id,
+        name: v.businessName || v.name,
+        services: v.services || [],
+        languages: v.languages || [],
+        rating: v.rating || 0,
+        photoUrl: v.photoUrl,
+      }));
+
+      const completion = await openai.chat.completions.create({
+        model: "gpt-4o",
+        messages: [
+          {
+            role: "system",
+            content: `You are VillaGo's recommendation engine. Based on the user's recent activity, suggest 3 relevant vendors from the available list. User communities: ${communityNames}.
+
+Available vendors: ${JSON.stringify(vendorList.slice(0, 10))}
+
+Return JSON: { "recommendations": [{ "vendorId": string, "vendorName": string, "reason": string (15 words max, personal and specific) }] }. Only recommend vendors from the provided list using their exact IDs.`,
+          },
+          {
+            role: "user",
+            content: `Context type: ${contextType}\nDetails: ${JSON.stringify(context)}`,
+          },
+        ],
+        max_tokens: 300,
+        temperature: 0.7,
+        response_format: { type: "json_object" },
+      });
+
+      const content = completion.choices[0]?.message?.content || "{}";
+      try {
+        const parsed = JSON.parse(content);
+        const validIds = new Set(vendorList.map((v: any) => String(v.id)));
+        const recs = (parsed.recommendations || [])
+          .filter((r: any) => r.vendorId && validIds.has(String(r.vendorId)))
+          .map((r: any) => {
+            const vendor = vendorList.find((v: any) => String(v.id) === String(r.vendorId));
+            return { ...r, photoUrl: vendor?.photoUrl || null, services: vendor?.services || [] };
+          });
+        return res.json({ recommendations: recs.slice(0, 3) });
+      } catch {
+        return res.json({ recommendations: [] });
+      }
+    } catch (err) {
+      console.error("AI recommendations error:", err);
+      return res.status(500).json({ message: "Failed to generate recommendations" });
+    }
+  });
+
+  // ─── AI: Thread Summary ───
+  app.get("/api/ai/thread-summary/:questionId", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const { questionId } = req.params;
+      const qId = parseInt(questionId);
+      if (isNaN(qId)) return res.status(400).json({ message: "Invalid question ID" });
+
+      const questionRows = await db.execute(sql`SELECT title, description, category FROM community_questions WHERE id = ${qId}`);
+      const question = (questionRows.rows || [])[0] as any;
+      if (!question) return res.status(404).json({ message: "Question not found" });
+
+      const replyRows = await db.execute(sql`SELECT cr.content, u.name FROM community_replies cr JOIN users u ON cr.user_id = u.id WHERE cr.question_id = ${qId} ORDER BY cr.upvote_count DESC LIMIT 8`);
+      const replies = (replyRows.rows || []) as any[];
+      if (replies.length < 2) return res.json({ summary: null });
+
+      const OpenAI = (await import("openai")).default;
+      const openai = new OpenAI({
+        apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
+        baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
+      });
+
+      const replySummary = replies.map((r: any) => `${r.name}: "${r.content}"`).join("\n");
+
+      const completion = await openai.chat.completions.create({
+        model: "gpt-4o",
+        messages: [
+          {
+            role: "system",
+            content: `Summarize this community discussion in 2-3 sentences. Be concise and capture the key takeaways and any consensus. Category: ${question.category || "general"}.`,
+          },
+          {
+            role: "user",
+            content: `Question: "${question.title}"\n${question.description}\n\nResponses:\n${replySummary}`,
+          },
+        ],
+        max_tokens: 150,
+        temperature: 0.5,
+      });
+
+      const summary = completion.choices[0]?.message?.content || null;
+      return res.json({ summary });
+    } catch (err) {
+      console.error("AI thread summary error:", err);
+      return res.status(500).json({ message: "Failed to generate summary" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }
