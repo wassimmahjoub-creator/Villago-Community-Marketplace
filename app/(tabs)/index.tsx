@@ -255,9 +255,22 @@ export default function HomeScreen() {
         </Pressable>
       </View>
 
+      <View style={[styles.topSearchWrap, { backgroundColor: theme.background }]}>
+        <Pressable
+          style={[styles.searchBar, { backgroundColor: theme.isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.06)', borderColor: theme.isDark ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.08)' }]}
+          onPress={() => {
+            if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            router.push('/chat');
+          }}
+        >
+          <Feather name="search" size={18} color={theme.textTertiary} />
+          <Text style={[styles.searchPlaceholder, { color: theme.textTertiary }]}>Ask AI or search...</Text>
+        </Pressable>
+      </View>
+
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={{ paddingBottom: 140 }}
+        contentContainerStyle={{ paddingBottom: 100 }}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} tintColor={Colors.primary} colors={[Colors.primary]} />
@@ -543,19 +556,6 @@ export default function HomeScreen() {
         )}
       </ScrollView>
 
-      <View style={[styles.bottomSearchWrap, { bottom: Platform.OS === 'web' ? 84 : 80 }]}>
-        <Pressable
-          style={[styles.searchBar, { backgroundColor: theme.isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.06)', borderColor: theme.isDark ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.08)' }]}
-          onPress={() => {
-            if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            router.push('/chat');
-          }}
-        >
-          <Feather name="search" size={18} color={theme.textTertiary} />
-          <Text style={[styles.searchPlaceholder, { color: theme.textTertiary }]}>Search</Text>
-        </Pressable>
-      </View>
-
       <UpgradeModal visible={showUpgrade} onClose={() => setShowUpgrade(false)} />
     </View>
   );
@@ -569,7 +569,7 @@ const styles = StyleSheet.create({
   headerTitle: { fontSize: 13, fontFamily: 'Inter_600SemiBold', letterSpacing: -0.1 },
   headerIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   scroll: { flex: 1 },
-  bottomSearchWrap: { position: 'absolute', left: 0, right: 0, zIndex: 10, paddingHorizontal: 16, paddingTop: 6, paddingBottom: 4 },
+  topSearchWrap: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 6 },
   searchBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, height: 48, borderRadius: 24, borderWidth: 1, gap: 10 },
   searchPlaceholder: { fontSize: 16, fontFamily: 'Inter_400Regular' },
   promoCard: { width: 220, borderRadius: 14, borderWidth: 1, padding: 14, marginRight: 10, gap: 8 },
