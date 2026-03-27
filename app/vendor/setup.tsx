@@ -845,41 +845,6 @@ export default function VendorSetupScreen() {
               )}
             </View>
 
-            <View style={styles.section}>
-              <Text style={styles.label}>Professional order / association</Text>
-              <Text style={styles.fieldHint}>e.g., State Bar, Medical Board, CPA</Text>
-              <View style={styles.inputContainer}>
-                <Feather name="shield" size={16} color="#9CA3AF" />
-                <TextInput
-                  style={styles.input}
-                  placeholder="If applicable..."
-                  placeholderTextColor="#9CA3AF"
-                  value={professionalOrder}
-                  onChangeText={setProfessionalOrder}
-                />
-              </View>
-              {professionalOrder.trim().length > 0 && (
-                <View style={styles.verifiedHint}>
-                  <Feather name="check-circle" size={13} color={Colors.success} />
-                  <Text style={[styles.hintText, { color: Colors.success, marginTop: 0 }]}>Verified badge will appear on your profile</Text>
-                </View>
-              )}
-            </View>
-
-            <View style={styles.section}>
-              <Text style={styles.label}>License / Member number</Text>
-              <View style={styles.inputContainer}>
-                <Feather name="hash" size={16} color="#9CA3AF" />
-                <TextInput
-                  style={styles.input}
-                  placeholder="e.g., BQ-2019-12345"
-                  placeholderTextColor="#9CA3AF"
-                  value={licenseNumber}
-                  onChangeText={setLicenseNumber}
-                />
-              </View>
-            </View>
-
             <View style={styles.dividerRow}>
               <View style={styles.dividerLine} />
               <Text style={styles.dividerText}>Business description</Text>
@@ -990,6 +955,47 @@ export default function VendorSetupScreen() {
                     )}
                   </Pressable>
                 </View>
+              </View>
+            </View>
+
+            <View style={styles.dividerRow}>
+              <View style={styles.dividerLine} />
+              <Text style={styles.dividerText}>Credentials (optional)</Text>
+              <View style={styles.dividerLine} />
+            </View>
+
+            <View style={styles.section}>
+              <Text style={styles.label}>Professional order / association</Text>
+              <Text style={styles.fieldHint}>e.g., State Bar, Medical Board, CPA</Text>
+              <View style={styles.inputContainer}>
+                <Feather name="shield" size={16} color="#9CA3AF" />
+                <TextInput
+                  style={styles.input}
+                  placeholder="If applicable..."
+                  placeholderTextColor="#9CA3AF"
+                  value={professionalOrder}
+                  onChangeText={setProfessionalOrder}
+                />
+              </View>
+              {professionalOrder.trim().length > 0 && (
+                <View style={styles.verifiedHint}>
+                  <Feather name="check-circle" size={13} color={Colors.success} />
+                  <Text style={[styles.hintText, { color: Colors.success, marginTop: 0 }]}>Verified badge will appear on your profile</Text>
+                </View>
+              )}
+            </View>
+
+            <View style={styles.section}>
+              <Text style={styles.label}>License / Member number</Text>
+              <View style={styles.inputContainer}>
+                <Feather name="hash" size={16} color="#9CA3AF" />
+                <TextInput
+                  style={styles.input}
+                  placeholder="e.g., BQ-2019-12345"
+                  placeholderTextColor="#9CA3AF"
+                  value={licenseNumber}
+                  onChangeText={setLicenseNumber}
+                />
               </View>
             </View>
           </View>
