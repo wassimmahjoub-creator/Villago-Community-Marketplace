@@ -42,19 +42,22 @@ export default function ReferralsScreen() {
   const { data, isLoading } = useQuery<ReferralData>({
     queryKey: ['/api/user/referral'],
     enabled: isAuthenticated,
-    queryFn: async () => apiRequest('GET', '/api/user/referral'),
+    queryFn: async () => {
+      const res = await apiRequest('GET', '/api/user/referral');
+      if (!res.ok) throw new Error('Failed to fetch referral data');
+      return res.json();
+    },
   });
 
   const referralLink = data?.code ? `https://villago.io/join?ref=${data.code}` : '';
 
-  const handleCopy = () => {
+  const handleCopy = async () => {
     if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    if (Platform.OS === 'web') {
-      navigator.clipboard?.writeText(referralLink).catch(() => {});
-    } else {
-      const { Clipboard } = require('react-native');
-      Clipboard.setString(referralLink);
-    }
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard) {
+        await navigator.clipboard.writeText(referralLink);
+      }
+    } catch {}
     showToast('Referral link copied!', 'success');
   };
 

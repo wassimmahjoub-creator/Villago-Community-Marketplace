@@ -6,6 +6,8 @@ import {
   ScrollView,
   Pressable,
   Platform,
+  Modal,
+  TextInput,
 } from 'react-native';
 import { Image } from 'expo-image';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -16,6 +18,7 @@ import { useTheme } from '@/lib/theme';
 import { VENDORS } from '@/lib/data';
 import { useToast } from '@/components/Toast';
 import Colors from '@/constants/colors';
+import { getApiUrl, getAuthToken } from '@/lib/query-client';
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const MORNING_SLOTS = ['9:00 AM', '9:30 AM', '10:00 AM', '10:30 AM', '11:00 AM', '11:30 AM'];
@@ -47,6 +50,7 @@ export default function BookingScreen() {
   const dates = generateDates();
   const [selectedDate, setSelectedDate] = useState<number | null>(null);
   const [selectedTime, setSelectedTime] = useState<string | null>(null);
+  const [showConfirmation, setShowConfirmation] = useState(false);
   const unavailableSlots = ['10:30 AM', '2:30 PM', '6:00 PM'];
 
   const webTopInset = Platform.OS === 'web' ? 67 : 0;
@@ -249,19 +253,67 @@ export default function BookingScreen() {
           </View>
           <Pressable
             style={({ pressed }) => [styles.confirmButton, pressed && { opacity: 0.9, transform: [{ scale: 0.98 }] }]}
-            onPress={() => {
+            onPress={async () => {
               if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-              showToast(`Appointment booked with ${vendor.name}`, 'success');
-              router.back();
+              try {
+                const token = await getAuthToken();
+                if (token) {
+                  const base = getApiUrl();
+                  await globalThis.fetch(new URL('/api/booking/review-prompt', base).toString(), {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                    body: JSON.stringify({ vendorId: vendor.id, bookingDate: selectedDateObj?.full.toISOString() }),
+                  }).catch(() => {});
+                }
+              } catch {}
+              setShowConfirmation(true);
             }}
           >
             <Text style={styles.confirmText}>Confirm Booking</Text>
           </Pressable>
         </View>
       )}
+
+      <Modal visible={showConfirmation} transparent animationType="fade">
+        <View style={bStyles.overlay}>
+          <View style={[bStyles.card, { backgroundColor: theme.surface }]}>
+            <View style={bStyles.successIcon}>
+              <Feather name="check" size={32} color="#FFF" />
+            </View>
+            <Text style={[bStyles.successTitle, { color: theme.text }]}>Booking Confirmed</Text>
+            <Text style={[bStyles.successSub, { color: theme.textSecondary }]}>
+              Your appointment with {vendor.name} is set for{' '}
+              {selectedDateObj?.full.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} at {selectedTime}.
+            </Text>
+            <Text style={[bStyles.reminderText, { color: theme.textTertiary }]}>
+              We'll remind you to leave a review after your appointment so others in your community can benefit.
+            </Text>
+            <Pressable
+              style={bStyles.doneBtn}
+              onPress={() => {
+                setShowConfirmation(false);
+                router.back();
+              }}
+            >
+              <Text style={bStyles.doneBtnText}>Done</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
+
+const bStyles = StyleSheet.create({
+  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', alignItems: 'center', justifyContent: 'center', padding: 24 },
+  card: { borderRadius: 20, padding: 28, alignItems: 'center', width: '100%', maxWidth: 340 },
+  successIcon: { width: 64, height: 64, borderRadius: 32, backgroundColor: Colors.success, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
+  successTitle: { fontSize: 20, fontFamily: 'Inter_700Bold', marginBottom: 8 },
+  successSub: { fontSize: 14, fontFamily: 'Inter_400Regular', textAlign: 'center', lineHeight: 20, marginBottom: 16 },
+  reminderText: { fontSize: 12, fontFamily: 'Inter_400Regular', textAlign: 'center', lineHeight: 17, marginBottom: 20, paddingHorizontal: 8 },
+  doneBtn: { backgroundColor: Colors.primary, paddingVertical: 14, paddingHorizontal: 40, borderRadius: 14, width: '100%', alignItems: 'center' },
+  doneBtnText: { color: '#FFF', fontSize: 16, fontFamily: 'Inter_600SemiBold' },
+});
 
 const styles = StyleSheet.create({
   container: { flex: 1 },

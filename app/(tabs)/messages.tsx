@@ -30,6 +30,22 @@ interface Conversation {
   otherUserAvatar: string | null;
   lastMessage: string | null;
   unreadCount: number;
+  vendorBusinessName?: string | null;
+}
+
+function getConversationLabel(conv: Conversation, userId: string | undefined): { text: string; color: string; icon: string } | null {
+  const isVendor = conv.vendorId === userId;
+  const hoursSince = (Date.now() - new Date(conv.lastMessageAt).getTime()) / (1000 * 60 * 60);
+  if (isVendor && conv.unreadCount > 0 && hoursSince < 24) {
+    return { text: 'New Lead', color: Colors.success, icon: 'zap' };
+  }
+  if (!isVendor && conv.vendorBusinessName) {
+    return { text: 'Vendor', color: Colors.primary, icon: 'briefcase' };
+  }
+  if (hoursSince > 168) {
+    return { text: 'Inactive', color: '#9CA3AF', icon: 'clock' };
+  }
+  return null;
 }
 
 interface Notification {
@@ -176,12 +192,24 @@ export default function InboxScreen() {
           </Text>
           <Text style={[styles.convTime, { color: theme.textTertiary }]}>{formatTime(item.lastMessageAt)}</Text>
         </View>
-        <Text style={[styles.lastMsg, { color: item.unreadCount > 0 ? theme.text : theme.textSecondary }]} numberOfLines={1}>
-          {item.lastMessage || 'Start a conversation'}
-        </Text>
+        <View style={styles.convBottom}>
+          <Text style={[styles.lastMsg, { color: item.unreadCount > 0 ? theme.text : theme.textSecondary, flex: 1 }]} numberOfLines={1}>
+            {item.lastMessage || 'Start a conversation'}
+          </Text>
+          {(() => {
+            const label = getConversationLabel(item, currentUser?.id);
+            if (!label) return null;
+            return (
+              <View style={[styles.convLabel, { backgroundColor: label.color + '12' }]}>
+                <Feather name={label.icon as any} size={10} color={label.color} />
+                <Text style={[styles.convLabelText, { color: label.color }]}>{label.text}</Text>
+              </View>
+            );
+          })()}
+        </View>
       </View>
     </Pressable>
-  ), [theme]);
+  ), [theme, currentUser?.id]);
 
   const renderNotification = ({ item }: { item: Notification }) => (
     <Pressable
@@ -396,6 +424,9 @@ const styles = StyleSheet.create({
   convNameBold: { fontFamily: 'Inter_700Bold' },
   convTime: { fontSize: 12, fontFamily: 'Inter_400Regular', marginLeft: 8 },
   lastMsg: { fontSize: 13, fontFamily: 'Inter_400Regular' },
+  convBottom: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 6 },
+  convLabel: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 3, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 },
+  convLabelText: { fontSize: 10, fontFamily: 'Inter_600SemiBold' },
   notifRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',

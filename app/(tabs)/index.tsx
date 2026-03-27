@@ -10,6 +10,7 @@ import {
   RefreshControl,
   Animated as RNAnimated,
   Modal,
+  Image,
 } from 'react-native';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -63,6 +64,8 @@ interface VendorAnnouncement {
   type: string;
   businessName: string | null;
   photoUrl: string | null;
+  imageUrl: string | null;
+  ctaType: string | null;
   createdAt: string;
 }
 
@@ -433,8 +436,13 @@ export default function HomeScreen() {
                   </View>
                   <Text style={[styles.sponsoredTitle, { color: theme.text }]} numberOfLines={2}>{item.title}</Text>
                   <Text style={[styles.sponsoredBody, { color: theme.textSecondary }]} numberOfLines={2}>{item.body}</Text>
+                  {item.imageUrl ? (
+                    <Image source={{ uri: item.imageUrl }} style={styles.announcementImage} />
+                  ) : null}
                   <View style={styles.sponsoredAction}>
-                    <Text style={styles.sponsoredActionText}>View Business</Text>
+                    <Text style={styles.sponsoredActionText}>
+                      {item.ctaType === 'book_now' ? 'Book Now' : item.ctaType === 'learn_more' ? 'Learn More' : item.ctaType === 'contact' ? 'Contact' : 'View Business'}
+                    </Text>
                     <Feather name="arrow-right" size={12} color={Colors.primary} />
                   </View>
                 </View>
@@ -483,7 +491,7 @@ export default function HomeScreen() {
         />
 
         <View style={styles.sectionHeader}>
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>Community Activity</Text>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>Community Pulse</Text>
           <Pressable onPress={() => router.push('/(tabs)/community')}>
             <Text style={styles.seeAll}>See all</Text>
           </Pressable>
@@ -673,6 +681,7 @@ const styles = StyleSheet.create({
   sponsoredTypeText: { fontSize: 10, fontFamily: 'Inter_500Medium' },
   sponsoredTitle: { fontSize: 15, fontFamily: 'Inter_600SemiBold', lineHeight: 20 },
   sponsoredBody: { fontSize: 13, fontFamily: 'Inter_400Regular', lineHeight: 18 },
+  announcementImage: { width: '100%' as any, height: 140, borderRadius: 10, marginTop: 8, marginBottom: 4 },
   sponsoredAction: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 4, marginTop: 2 },
   sponsoredActionText: { fontSize: 12, fontFamily: 'Inter_600SemiBold', color: Colors.primary },
   promoEmptyCard: {

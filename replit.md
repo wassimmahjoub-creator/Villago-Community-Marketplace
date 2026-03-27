@@ -88,7 +88,7 @@ VillaGo (villago.io) is a mobile-first community marketplace app that connects d
 - `/vendor/dashboard` - Vendor dashboard (analytics, subscriptions, boosts)
 - `/vendor/pricing` - Subscription plans & pricing (Basic/Pro/Premium, monthly/yearly toggle)
 - `/(tabs)/community` - Community Q&A feed (category filters, sort, +Ask modal with image attachment, upvote, bookmark, author reputation badges)
-- `/community/[id]` - Question detail (replies with reputation badges, upvote, bookmark, best answer, report, anonymous posting, image display)
+- `/community/[id]` - Question detail (replies with reputation badges, upvote, bookmark, best answer, report, anonymous posting, image display, **follow/unfollow questions**)
 - `/booking` - Appointment booking
 - `/chat` - VillaGo AI Assistant (real AI with streaming, vendor search, feedback)
 - `/referrals` - Referral rewards program
@@ -134,16 +134,18 @@ VillaGo (villago.io) is a mobile-first community marketplace app that connects d
 - **Host Event** (`/events/create`): Enhanced form with start/end date-time, venue + full address, 9 category chips, tags, community selector, Free/Paid toggle with fee breakdown, refund policy, max capacity, contact info
 - **My Events** (`/events/mine`): Organizer dashboard listing upcoming/past events with attendee counts, revenue earned
 - **Event Management** (`/events/manage/[id]`): 3-tab view — Overview (stats, revenue breakdown with 8% fee), Attendees (list with check-in), Edit (inline form)
+- **Event Attendee Preview**: Stacked avatar circles showing first 5 attendees on event detail pages
 - **Community Events feed**: Horizontal scrollable event cards on home screen (date badge, location, price/free badge) navigating to detail
 - Search with API-backed filtering, infinite scroll, community/service dropdowns, sort options, has-video & newcomer-friendly toggles, responsive multi-column layout
 - **Swipe discovery mode**: Toggle between list view and swipe/Tinder-style discovery cards on search screen. Cards support PanResponder drag with SAVE/SKIP indicators, action buttons (skip, view, save)
 - **Verified professional badges**: check-decagram icon (secondary blue) on vendor search cards and swipe cards for isVerified=true vendors
 - **Language/dialect display**: Globe icon + language tags on search cards, dialect shown inline (e.g. "Yoruba · Lagos dialect")
 - Community confirmations: users confirm vendors serve their community (confirmation counts displayed on cards)
-- **In-app Direct Messaging**: DM conversations list (Messages tab) + real-time thread view with 3s polling. Create conversations from vendor search cards (Message button) or vendor profile (Message button)
+- **In-app Direct Messaging**: DM conversations list (Messages tab) with **conversation labels** (New Lead, Vendor, Inactive) + real-time thread view with 3s polling. Create conversations from vendor search cards (Message button) or vendor profile (Message button). DM creation auto-tracks vendor leads.
 - Vendor profiles with real API data, community confirmation voting, WhatsApp contact, functional Message button
 - Subscription tiers (basic/pro/premium) affecting search ranking
-- Vendor Dashboard with ROI, visibility score, quick wins, analytics charts, community traffic
+- Vendor Dashboard with ROI, visibility score, quick wins, analytics charts, community traffic, **Leads Pipeline tab** (tracks profile views, bookings, messages as leads), **Actionable Insights** (contextual tips under metrics)
+- **Vendor Announcements**: Image URL + CTA buttons (Book Now, Learn More, Contact) in announcement creation; CTA text rendered on home feed cards
 - Stripe integration: subscription checkout (Pro $49/mo, Premium $99/mo), promotion boosts, billing portal, webhook handler
 - Promotion boosts: Search Boost ($19), Community Spotlight ($29/wk), Newcomer Priority ($39/wk), Review Accelerator ($9)
 - Profile view tracking and analytics (30-day views by day, community traffic breakdown)

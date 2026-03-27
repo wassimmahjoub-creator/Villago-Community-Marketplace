@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -20,7 +20,7 @@ import { useApp } from '@/lib/store';
 import Colors from '@/constants/colors';
 import { apiRequest, getApiUrl, getAuthToken } from '@/lib/query-client';
 
-type TabKey = 'overview' | 'analytics' | 'boost';
+type TabKey = 'overview' | 'analytics' | 'leads' | 'boost';
 
 interface DashboardData {
   subscription: { tier: string; status: string; currentPeriodEnd: string | null };
@@ -59,6 +59,124 @@ const TIER_FEATURES = [
   { feature: 'Managed campaigns', basic: false, pro: false, premium: true },
 ];
 
+function LeadsTab({ theme }: { theme: any }) {
+  const [leads, setLeads] = useState<any[]>([]);
+  const [leadsLoading, setLeadsLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchLeads = async () => {
+      try {
+        const token = await getAuthToken();
+        const base = getApiUrl();
+        const res = await globalThis.fetch(new URL('/api/vendor/leads', base).toString(), {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (res.ok) {
+          const data = await res.json();
+          setLeads(data);
+        }
+      } catch {}
+      setLeadsLoading(false);
+    };
+    fetchLeads();
+  }, []);
+
+  const sourceLabels: Record<string, { label: string; icon: string; color: string }> = {
+    profile_view: { label: 'Profile View', icon: 'eye', color: Colors.primary },
+    booking: { label: 'Booking', icon: 'calendar', color: Colors.success },
+    message: { label: 'Message', icon: 'message-circle', color: Colors.accent },
+    search: { label: 'Search', icon: 'search', color: '#F59E0B' },
+    community_question: { label: 'Community', icon: 'users', color: Colors.primary },
+  };
+
+  const statusColors: Record<string, string> = {
+    new: Colors.primary,
+    contacted: '#F59E0B',
+    converted: Colors.success,
+    lost: '#EF4444',
+  };
+
+  if (leadsLoading) {
+    return (
+      <View style={{ padding: 40, alignItems: 'center' }}>
+        <ActivityIndicator size="large" color={Colors.primary} />
+      </View>
+    );
+  }
+
+  return (
+    <View style={lStyles.container}>
+      <View style={lStyles.header}>
+        <Text style={[lStyles.title, { color: theme.text }]}>Lead Pipeline</Text>
+        <Text style={[lStyles.subtitle, { color: theme.textSecondary }]}>
+          Track people who've interacted with your business
+        </Text>
+      </View>
+
+      {leads.length === 0 ? (
+        <View style={[lStyles.emptyCard, { backgroundColor: theme.surfaceSecondary, borderColor: theme.border }]}>
+          <Feather name="inbox" size={32} color={theme.textTertiary} />
+          <Text style={[lStyles.emptyTitle, { color: theme.text }]}>No leads yet</Text>
+          <Text style={[lStyles.emptySub, { color: theme.textSecondary }]}>
+            When people view your profile, book appointments, or message you, they'll appear here.
+          </Text>
+        </View>
+      ) : (
+        <View style={lStyles.list}>
+          {leads.map((lead) => {
+            const src = sourceLabels[lead.source] || { label: lead.source, icon: 'user', color: theme.textSecondary };
+            return (
+              <View key={lead.id} style={[lStyles.leadCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+                <View style={lStyles.leadTop}>
+                  <View style={[lStyles.leadAvatar, { backgroundColor: src.color + '15' }]}>
+                    <Feather name={src.icon as any} size={16} color={src.color} />
+                  </View>
+                  <View style={lStyles.leadInfo}>
+                    <Text style={[lStyles.leadName, { color: theme.text }]}>{lead.userName || lead.seekerName || 'Anonymous'}</Text>
+                    <Text style={[lStyles.leadTime, { color: theme.textTertiary }]}>
+                      {lead.createdAt ? new Date(lead.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : ''}
+                    </Text>
+                  </View>
+                  <View style={[lStyles.statusBadge, { backgroundColor: (statusColors[lead.status] || theme.textTertiary) + '15' }]}>
+                    <Text style={[lStyles.statusText, { color: statusColors[lead.status] || theme.textTertiary }]}>
+                      {lead.status}
+                    </Text>
+                  </View>
+                </View>
+                <View style={[lStyles.sourceTag, { backgroundColor: src.color + '10' }]}>
+                  <Feather name={src.icon as any} size={11} color={src.color} />
+                  <Text style={[lStyles.sourceText, { color: src.color }]}>{src.label}</Text>
+                </View>
+              </View>
+            );
+          })}
+        </View>
+      )}
+    </View>
+  );
+}
+
+const lStyles = StyleSheet.create({
+  container: { padding: 20 },
+  header: { marginBottom: 16 },
+  title: { fontSize: 18, fontFamily: 'Inter_700Bold', marginBottom: 4 },
+  subtitle: { fontSize: 13, fontFamily: 'Inter_400Regular' },
+  emptyCard: { borderRadius: 16, borderWidth: 1, padding: 32, alignItems: 'center', gap: 8 },
+  emptyTitle: { fontSize: 16, fontFamily: 'Inter_600SemiBold' },
+  emptySub: { fontSize: 13, fontFamily: 'Inter_400Regular', textAlign: 'center', lineHeight: 19 },
+  list: { gap: 10 },
+  leadCard: { borderRadius: 14, borderWidth: 1, padding: 14 },
+  leadTop: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 },
+  leadAvatar: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  leadInfo: { flex: 1 },
+  leadName: { fontSize: 14, fontFamily: 'Inter_600SemiBold' },
+  leadTime: { fontSize: 11, fontFamily: 'Inter_400Regular' },
+  statusBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
+  statusText: { fontSize: 11, fontFamily: 'Inter_600SemiBold', textTransform: 'capitalize' as const },
+  sourceTag: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
+  sourceText: { fontSize: 11, fontFamily: 'Inter_500Medium' },
+});
+
 export default function DashboardScreen() {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
@@ -68,6 +186,8 @@ export default function DashboardScreen() {
   const [annoTitle, setAnnoTitle] = useState('');
   const [annoBody, setAnnoBody] = useState('');
   const [annoType, setAnnoType] = useState<'update' | 'promotion' | 'offer'>('update');
+  const [annoCta, setAnnoCta] = useState<'none' | 'book_now' | 'learn_more' | 'contact'>('none');
+  const [annoImageUrl, setAnnoImageUrl] = useState('');
   const [annoPosting, setAnnoPosting] = useState(false);
 
   const { data, isLoading } = useQuery<DashboardData>({
@@ -100,12 +220,20 @@ export default function DashboardScreen() {
       const res = await fetch(url.toString(), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ title: annoTitle.trim(), body: annoBody.trim(), type: annoType }),
+        body: JSON.stringify({
+          title: annoTitle.trim(),
+          body: annoBody.trim(),
+          type: annoType,
+          ctaType: annoCta !== 'none' ? annoCta : undefined,
+          imageUrl: annoImageUrl.trim() || undefined,
+        }),
       });
       if (res.ok) {
         setAnnoTitle('');
         setAnnoBody('');
         setAnnoType('update');
+        setAnnoCta('none');
+        setAnnoImageUrl('');
         Alert.alert('Posted', 'Your announcement is now live on the home feed.');
       } else {
         const err = await res.json();
@@ -142,6 +270,7 @@ export default function DashboardScreen() {
   const tabs: Array<{ key: TabKey; label: string; icon: string }> = [
     { key: 'overview', label: 'Overview', icon: 'grid' },
     { key: 'analytics', label: 'Analytics', icon: 'bar-chart-2' },
+    { key: 'leads', label: 'Leads', icon: 'users' },
     { key: 'boost', label: 'Boost', icon: 'zap' },
   ];
 
@@ -248,6 +377,46 @@ export default function DashboardScreen() {
                 <Text style={[styles.statCardNumber, { color: theme.text }]}>{dashboard?.analytics?.reviewCount || 0}</Text>
                 <Text style={[styles.statCardLabel, { color: theme.textSecondary }]}>Reviews</Text>
               </View>
+            </View>
+
+            <View style={styles.sectionPad}>
+              <Text style={[styles.sectionTitle, { color: theme.text }]}>Actionable Insights</Text>
+              {(dashboard?.analytics?.views30d || 0) > 0 && (dashboard?.analytics?.views30d || 0) < 20 && (
+                <View style={[styles.insightCard, { backgroundColor: Colors.primary + '08', borderColor: Colors.primary + '20' }]}>
+                  <Feather name="trending-up" size={16} color={Colors.primary} />
+                  <View style={styles.insightText}>
+                    <Text style={[styles.insightTitle, { color: theme.text }]}>Post an announcement to boost views</Text>
+                    <Text style={[styles.insightSub, { color: theme.textSecondary }]}>Vendors who post weekly get 3x more profile visits</Text>
+                  </View>
+                </View>
+              )}
+              {(dashboard?.analytics?.reviewCount || 0) < 5 && (
+                <View style={[styles.insightCard, { backgroundColor: '#F59E0B08', borderColor: '#F59E0B20' }]}>
+                  <Feather name="star" size={16} color="#F59E0B" />
+                  <View style={styles.insightText}>
+                    <Text style={[styles.insightTitle, { color: theme.text }]}>Ask clients to leave reviews</Text>
+                    <Text style={[styles.insightSub, { color: theme.textSecondary }]}>Vendors with 5+ reviews get 40% more bookings</Text>
+                  </View>
+                </View>
+              )}
+              {(dashboard?.analytics?.confirmations || 0) < 3 && (
+                <View style={[styles.insightCard, { backgroundColor: Colors.success + '08', borderColor: Colors.success + '20' }]}>
+                  <Feather name="users" size={16} color={Colors.success} />
+                  <View style={styles.insightText}>
+                    <Text style={[styles.insightTitle, { color: theme.text }]}>Get community confirmations</Text>
+                    <Text style={[styles.insightSub, { color: theme.textSecondary }]}>Share your profile link — confirmations build trust</Text>
+                  </View>
+                </View>
+              )}
+              {!dashboard?.analytics?.rating && (
+                <View style={[styles.insightCard, { backgroundColor: Colors.accent + '08', borderColor: Colors.accent + '20' }]}>
+                  <Feather name="video" size={16} color={Colors.accent} />
+                  <View style={styles.insightText}>
+                    <Text style={[styles.insightTitle, { color: theme.text }]}>Add a video introduction</Text>
+                    <Text style={[styles.insightSub, { color: theme.textSecondary }]}>Profiles with video get 2x more engagement</Text>
+                  </View>
+                </View>
+              )}
             </View>
 
             <View style={styles.sectionPad}>
@@ -418,6 +587,10 @@ export default function DashboardScreen() {
           </View>
         )}
 
+        {activeTab === 'leads' && (
+          <LeadsTab theme={theme} />
+        )}
+
         {activeTab === 'boost' && (
           <View>
             <View style={styles.sectionPad}>
@@ -452,6 +625,34 @@ export default function DashboardScreen() {
                     >
                       <Text style={[styles.announceTypeBtnText, { color: annoType === t ? Colors.primary : theme.textSecondary }]}>
                         {t.charAt(0).toUpperCase() + t.slice(1)}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+                <TextInput
+                  style={[styles.announceInput, { color: theme.text, backgroundColor: theme.surfaceSecondary, borderColor: theme.border }]}
+                  placeholder="Image URL (optional)"
+                  placeholderTextColor={theme.textTertiary}
+                  value={annoImageUrl}
+                  onChangeText={setAnnoImageUrl}
+                  autoCapitalize="none"
+                  keyboardType="url"
+                />
+                <Text style={[{ fontSize: 12, fontFamily: 'Inter_500Medium', color: theme.textSecondary, marginBottom: 4 }]}>Call to Action</Text>
+                <View style={styles.announceTypeRow}>
+                  {([
+                    { key: 'none', label: 'None' },
+                    { key: 'book_now', label: 'Book Now' },
+                    { key: 'learn_more', label: 'Learn More' },
+                    { key: 'contact', label: 'Contact' },
+                  ] as const).map(c => (
+                    <Pressable
+                      key={c.key}
+                      style={[styles.announceTypeBtn, annoCta === c.key && { backgroundColor: Colors.primary + '15', borderColor: Colors.primary }]}
+                      onPress={() => setAnnoCta(c.key)}
+                    >
+                      <Text style={[styles.announceTypeBtnText, { color: annoCta === c.key ? Colors.primary : theme.textSecondary }]}>
+                        {c.label}
                       </Text>
                     </Pressable>
                   ))}
@@ -691,6 +892,18 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontFamily: 'Inter_400Regular',
   },
+  insightCard: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+    padding: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    marginBottom: 10,
+  },
+  insightText: { flex: 1 },
+  insightTitle: { fontSize: 13, fontFamily: 'Inter_600SemiBold', marginBottom: 2 },
+  insightSub: { fontSize: 12, fontFamily: 'Inter_400Regular', lineHeight: 17 },
   tierTable: {
     borderWidth: 1,
     borderRadius: 12,

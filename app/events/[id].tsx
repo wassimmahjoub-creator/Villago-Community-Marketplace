@@ -8,6 +8,7 @@ import {
   Platform,
   ActivityIndicator,
   Alert,
+  Image,
 } from 'react-native';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -29,6 +30,7 @@ export default function EventDetailScreen() {
   const [event, setEvent] = useState<any>(null);
   const [attendeeCount, setAttendeeCount] = useState(0);
   const [myAttendee, setMyAttendee] = useState<any>(null);
+  const [attendeePreview, setAttendeePreview] = useState<Array<{ name: string; avatar: string | null }>>([]);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
 
@@ -53,6 +55,7 @@ export default function EventDetailScreen() {
         setEvent(json.event);
         setAttendeeCount(json.attendeeCount);
         setMyAttendee(json.myAttendee);
+        if (json.attendeePreview) setAttendeePreview(json.attendeePreview);
       }
     } catch {} finally {
       setLoading(false);
@@ -234,9 +237,27 @@ export default function EventDetailScreen() {
           )}
           <View style={s.infoRow}>
             <Feather name="users" size={16} color={Colors.accent} />
-            <View>
+            <View style={{ flex: 1 }}>
               <Text style={[s.infoLabel, { color: theme.text }]}>{attendeeCount} attending</Text>
               {spotsLeft !== null && <Text style={[s.infoSub, { color: isFull ? Colors.error : theme.textSecondary }]}>{isFull ? 'Event is full' : `${spotsLeft} spots remaining`}</Text>}
+              {attendeePreview.length > 0 && (
+                <View style={s.attendeeRow}>
+                  <View style={s.attendeeAvatars}>
+                    {attendeePreview.slice(0, 5).map((a, i) => (
+                      <View key={i} style={[s.attendeeAvatar, { marginLeft: i > 0 ? -8 : 0, zIndex: 5 - i, backgroundColor: Colors.primary + '20', borderColor: theme.surface }]}>
+                        {a.avatar ? (
+                          <Image source={{ uri: a.avatar }} style={s.attendeeImg} />
+                        ) : (
+                          <Text style={s.attendeeInitial}>{(a.name || '?')[0].toUpperCase()}</Text>
+                        )}
+                      </View>
+                    ))}
+                  </View>
+                  {attendeeCount > 5 && (
+                    <Text style={[s.attendeeMore, { color: theme.textTertiary }]}>+{attendeeCount - 5} more</Text>
+                  )}
+                </View>
+              )}
             </View>
           </View>
           {event.category && (
@@ -388,4 +409,10 @@ const s = StyleSheet.create({
   cancelBtn: { paddingHorizontal: 16, paddingVertical: 12, borderRadius: 12, borderWidth: 1 },
   actionBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 52, borderRadius: 14 },
   actionText: { fontSize: 16, fontFamily: 'Inter_600SemiBold', color: '#fff' },
+  attendeeRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 },
+  attendeeAvatars: { flexDirection: 'row', alignItems: 'center' },
+  attendeeAvatar: { width: 26, height: 26, borderRadius: 13, borderWidth: 2, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  attendeeImg: { width: 22, height: 22, borderRadius: 11 },
+  attendeeInitial: { fontSize: 10, fontFamily: 'Inter_600SemiBold', color: Colors.primary },
+  attendeeMore: { fontSize: 11, fontFamily: 'Inter_400Regular' },
 });

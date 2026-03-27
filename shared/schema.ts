@@ -258,6 +258,7 @@ export const communityReplies = pgTable("community_replies", {
   id: serial("id").primaryKey(),
   questionId: integer("question_id").notNull().references(() => communityQuestions.id, { onDelete: "cascade" }),
   userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  parentReplyId: integer("parent_reply_id"),
   content: text("content").notNull(),
   isAnonymous: boolean("is_anonymous").default(false),
   isBestAnswer: boolean("is_best_answer").default(false),
@@ -309,6 +310,8 @@ export const vendorAnnouncements = pgTable("vendor_announcements", {
   type: text("type").$type<"promotion" | "update" | "offer">().default("update"),
   imageUrl: text("image_url"),
   linkUrl: text("link_url"),
+  ctaType: text("cta_type").$type<"book_now" | "learn_more" | "call_us" | "message" | "none">().default("none"),
+  scheduledAt: timestamp("scheduled_at"),
   isActive: boolean("is_active").default(true),
   expiresAt: timestamp("expires_at"),
   impressions: integer("impressions").default(0),
@@ -317,6 +320,64 @@ export const vendorAnnouncements = pgTable("vendor_announcements", {
 });
 
 export type VendorAnnouncement = typeof vendorAnnouncements.$inferSelect;
+
+export const vendorReviews = pgTable("vendor_reviews", {
+  id: serial("id").primaryKey(),
+  vendorId: varchar("vendor_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  reviewerId: varchar("reviewer_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  rating: integer("rating").notNull(),
+  content: text("content"),
+  culturalTags: text("cultural_tags").array(),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  unique().on(table.vendorId, table.reviewerId),
+]);
+
+export const reviewResponses = pgTable("review_responses", {
+  id: serial("id").primaryKey(),
+  reviewId: integer("review_id").notNull().references(() => vendorReviews.id, { onDelete: "cascade" }),
+  vendorId: varchar("vendor_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  content: text("content").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const questionFollowers = pgTable("question_followers", {
+  id: serial("id").primaryKey(),
+  questionId: integer("question_id").notNull().references(() => communityQuestions.id, { onDelete: "cascade" }),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  unique().on(table.questionId, table.userId),
+]);
+
+export const vendorLeads = pgTable("vendor_leads", {
+  id: serial("id").primaryKey(),
+  vendorId: varchar("vendor_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  seekerId: varchar("seeker_id").references(() => users.id, { onDelete: "set null" }),
+  source: text("source").$type<"profile_view" | "booking" | "message" | "search" | "community_question">().notNull(),
+  status: text("status").$type<"new" | "contacted" | "converted" | "lost">().default("new"),
+  seekerName: text("seeker_name"),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const bookingReviews = pgTable("booking_reviews", {
+  id: serial("id").primaryKey(),
+  vendorId: varchar("vendor_id").notNull(),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  bookingDate: timestamp("booking_date"),
+  rating: integer("rating"),
+  content: text("content"),
+  isCompleted: boolean("is_completed").default(false),
+  promptSentAt: timestamp("prompt_sent_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export type VendorReview = typeof vendorReviews.$inferSelect;
+export type ReviewResponse = typeof reviewResponses.$inferSelect;
+export type QuestionFollower = typeof questionFollowers.$inferSelect;
+export type VendorLead = typeof vendorLeads.$inferSelect;
+export type BookingReview = typeof bookingReviews.$inferSelect;
 
 export type CommunityQuestion = typeof communityQuestions.$inferSelect;
 export type CommunityReply = typeof communityReplies.$inferSelect;

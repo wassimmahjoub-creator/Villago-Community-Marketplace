@@ -97,6 +97,7 @@ export default function QuestionDetailScreen() {
   const [aiAnswer, setAiAnswer] = useState('');
   const [aiLoading, setAiLoading] = useState(false);
   const [showAiAnswer, setShowAiAnswer] = useState(false);
+  const [isFollowing, setIsFollowing] = useState(false);
 
   const fetchData = useCallback(async () => {
     try {
@@ -111,6 +112,15 @@ export default function QuestionDetailScreen() {
 
       if (qRes.ok) setQuestion(await qRes.json());
       if (rRes.ok) setReplies(await rRes.json());
+      if (token) {
+        try {
+          const fRes = await globalThis.fetch(new URL(`/api/community/questions/${id}/follow-status`, getApiUrl()).toString(), { headers });
+          if (fRes.ok) {
+            const fData = await fRes.json();
+            setIsFollowing(fData.following);
+          }
+        } catch {}
+      }
     } catch (err) {
       console.error('Fetch question error:', err);
     } finally {
@@ -133,6 +143,21 @@ export default function QuestionDetailScreen() {
       if (res.ok) {
         const { upvoted } = await res.json();
         setQuestion(prev => prev ? { ...prev, hasUpvoted: upvoted, upvoteCount: upvoted ? prev.upvoteCount + 1 : prev.upvoteCount - 1 } : prev);
+      }
+    } catch {}
+  };
+
+  const handleFollowToggle = async () => {
+    if (!isAuthenticated) return;
+    if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    try {
+      const token = await getAuthToken();
+      const res = await globalThis.fetch(new URL(`/api/community/questions/${id}/follow`, getApiUrl()).toString(), {
+        method: 'POST', headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setIsFollowing(data.following);
       }
     } catch {}
   };
@@ -401,6 +426,17 @@ export default function QuestionDetailScreen() {
               color={question.hasBookmarked ? Colors.primary : theme.textTertiary}
             />
           </Pressable>
+          {isAuthenticated && question.userId !== currentUser?.id && (
+            <Pressable
+              style={[styles.followBtn, isFollowing && { backgroundColor: Colors.primary + '15', borderColor: Colors.primary }]}
+              onPress={handleFollowToggle}
+            >
+              <Feather name={isFollowing ? 'bell' : 'bell-off'} size={14} color={isFollowing ? Colors.primary : theme.textTertiary} />
+              <Text style={[styles.followBtnText, { color: isFollowing ? Colors.primary : theme.textTertiary }]}>
+                {isFollowing ? 'Following' : 'Follow'}
+              </Text>
+            </Pressable>
+          )}
         </View>
 
         {isAuthenticated && !showAiAnswer && !question.isSolved && (
@@ -678,6 +714,21 @@ const styles = StyleSheet.create({
   actionCount: {
     fontSize: 14,
     fontFamily: 'Inter_500Medium',
+  },
+  followBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: 'transparent',
+    marginLeft: 'auto' as any,
+  },
+  followBtnText: {
+    fontSize: 12,
+    fontFamily: 'Inter_600SemiBold',
   },
   repliesDivider: {
     borderTopWidth: 1,

@@ -10,8 +10,9 @@ import { createCheckoutSession, createPromotionCheckout, createCustomerPortalSes
 import { streamAIChat } from "./ai-chat";
 import { sendTicketConfirmationEmail } from "./email";
 import { db } from "./db";
-import { conversations, messages, savedVendors, users, vendorAnnouncements, vendorProfiles } from "@shared/schema";
-import { eq, desc, and, isNull, or, gte } from "drizzle-orm";
+import { conversations, messages, savedVendors, users, vendorAnnouncements, vendorProfiles, eventAttendees } from "@shared/schema";
+import { eq, desc, and, isNull, or, gte, sql } from "drizzle-orm";
+import { vendorReviews, reviewResponses, questionFollowers, vendorLeads, bookingReviews, communityReplies } from "@shared/schema";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   await seedCommunities();
@@ -415,9 +416,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
           myAttendee = await storage.getEventAttendee(eventId, payload.userId);
         }
       }
+      let attendeePreview: Array<{ name: string; avatar: string | null }> = [];
+      try {
+        const attendeesRes = await db.select({
+          name: users.name,
+          avatar: users.avatarUrl,
+        }).from(eventAttendees)
+          .innerJoin(users, eq(eventAttendees.userId, users.id))
+          .where(and(eq(eventAttendees.eventId, eventId), eq(eventAttendees.status, 'going')))
+          .limit(6);
+        attendeePreview = attendeesRes;
+      } catch {}
       res.set("Cache-Control", "no-store, no-cache, must-revalidate");
       res.set("Pragma", "no-cache");
-      return res.json({ event, attendeeCount, myAttendee });
+      return res.json({ event, attendeeCount, myAttendee, attendeePreview });
     } catch (err) {
       console.error("Get event error:", err);
       return res.status(500).json({ message: "Failed to fetch event" });
@@ -780,6 +792,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!user) return res.status(404).json({ message: "User not found" });
       const seekerId = req.userId!;
       const conv = await storage.getOrCreateDirectConversation(seekerId, vendorId);
+      try {
+        await db.insert(vendorLeads).values({
+          vendorId,
+          seekerId,
+          source: 'message',
+          seekerName: user.name || 'Anonymous',
+          status: 'new',
+        }).onConflictDoNothing();
+      } catch {}
       return res.json({ conversation: conv });
     } catch (err) {
       console.error("Create DM conversation error:", err);
@@ -950,6 +971,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           type: vendorAnnouncements.type,
           imageUrl: vendorAnnouncements.imageUrl,
           linkUrl: vendorAnnouncements.linkUrl,
+          ctaType: vendorAnnouncements.ctaType,
           impressions: vendorAnnouncements.impressions,
           clicks: vendorAnnouncements.clicks,
           createdAt: vendorAnnouncements.createdAt,
@@ -989,7 +1011,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/vendor/announcements", authMiddleware, async (req: AuthRequest, res) => {
     try {
-      const { title, body, type, expiresAt } = req.body;
+      const { title, body, type, expiresAt, ctaType, imageUrl } = req.body;
       if (!title || !body) {
         return res.status(400).json({ message: "Title and body are required" });
       }
@@ -1019,6 +1041,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           body: body.trim(),
           type: type || "update",
           expiresAt: expiresAt ? new Date(expiresAt) : null,
+          ...(ctaType ? { ctaType } : {}),
+          ...(imageUrl ? { imageUrl } : {}),
         })
         .returning();
       return res.json(announcement);
@@ -1469,6 +1493,277 @@ Provide a concise, helpful answer (under 200 words). Be culturally aware and pra
     } catch (err) {
       console.error("Report error:", err);
       return res.status(500).json({ message: "Failed to submit report" });
+    }
+  });
+
+  app.get("/api/vendor/:vendorId/reviews", async (req, res) => {
+    try {
+      const { vendorId } = req.params;
+      const reviews = await db.select({
+        id: vendorReviews.id,
+        vendorId: vendorReviews.vendorId,
+        reviewerId: vendorReviews.reviewerId,
+        rating: vendorReviews.rating,
+        content: vendorReviews.content,
+        culturalTags: vendorReviews.culturalTags,
+        createdAt: vendorReviews.createdAt,
+        reviewerName: users.name,
+        reviewerAvatar: users.avatarUrl,
+      }).from(vendorReviews)
+        .leftJoin(users, eq(vendorReviews.reviewerId, users.id))
+        .where(eq(vendorReviews.vendorId, vendorId))
+        .orderBy(desc(vendorReviews.createdAt));
+
+      const reviewIds = reviews.map(r => r.id);
+      let responses: any[] = [];
+      if (reviewIds.length > 0) {
+        responses = await db.select().from(reviewResponses)
+          .where(sql`${reviewResponses.reviewId} = ANY(${reviewIds})`);
+      }
+
+      const result = reviews.map(r => ({
+        ...r,
+        vendorResponse: responses.find(resp => resp.reviewId === r.id) || null,
+      }));
+      return res.json(result);
+    } catch (err) {
+      console.error("Fetch reviews error:", err);
+      return res.status(500).json({ message: "Failed to fetch reviews" });
+    }
+  });
+
+  app.post("/api/vendor/:vendorId/reviews", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const { vendorId } = req.params;
+      const { rating, content, culturalTags } = req.body;
+      if (!rating || rating < 1 || rating > 5) return res.status(400).json({ message: "Rating 1-5 required" });
+
+      const [review] = await db.insert(vendorReviews).values({
+        vendorId,
+        reviewerId: req.userId!,
+        rating,
+        content: content || null,
+        culturalTags: culturalTags || null,
+      }).onConflictDoUpdate({
+        target: [vendorReviews.vendorId, vendorReviews.reviewerId],
+        set: { rating, content: content || null, culturalTags: culturalTags || null },
+      }).returning();
+
+      const allReviews = await db.select({ rating: vendorReviews.rating }).from(vendorReviews).where(eq(vendorReviews.vendorId, vendorId));
+      const avgRating = allReviews.reduce((s, r) => s + r.rating, 0) / allReviews.length;
+      await db.update(vendorProfiles).set({ rating: Math.round(avgRating * 10) / 10, reviewCount: allReviews.length }).where(eq(vendorProfiles.userId, vendorId));
+
+      await db.insert(vendorLeads).values({
+        vendorId,
+        seekerId: req.userId!,
+        source: "booking",
+        status: "converted",
+        seekerName: null,
+      }).catch(() => {});
+
+      return res.json(review);
+    } catch (err: any) {
+      console.error("Post review error:", err);
+      return res.status(500).json({ message: "Failed to post review" });
+    }
+  });
+
+  app.post("/api/vendor/reviews/:reviewId/respond", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const reviewId = parseInt(req.params.reviewId);
+      const { content } = req.body;
+      if (!content?.trim()) return res.status(400).json({ message: "Response content required" });
+
+      const [review] = await db.select().from(vendorReviews).where(eq(vendorReviews.id, reviewId));
+      if (!review) return res.status(404).json({ message: "Review not found" });
+      if (review.vendorId !== req.userId) return res.status(403).json({ message: "Only the vendor can respond" });
+
+      const existing = await db.select().from(reviewResponses).where(eq(reviewResponses.reviewId, reviewId));
+      if (existing.length > 0) {
+        await db.update(reviewResponses).set({ content: content.trim() }).where(eq(reviewResponses.reviewId, reviewId));
+      } else {
+        await db.insert(reviewResponses).values({ reviewId, vendorId: req.userId!, content: content.trim() });
+      }
+      return res.json({ success: true });
+    } catch (err) {
+      console.error("Review response error:", err);
+      return res.status(500).json({ message: "Failed to respond to review" });
+    }
+  });
+
+  app.post("/api/community/questions/:id/follow", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const questionId = parseInt(req.params.id);
+      const existing = await db.select().from(questionFollowers)
+        .where(and(eq(questionFollowers.questionId, questionId), eq(questionFollowers.userId, req.userId!)));
+      if (existing.length > 0) {
+        await db.delete(questionFollowers)
+          .where(and(eq(questionFollowers.questionId, questionId), eq(questionFollowers.userId, req.userId!)));
+        return res.json({ following: false });
+      } else {
+        await db.insert(questionFollowers).values({ questionId, userId: req.userId! });
+        return res.json({ following: true });
+      }
+    } catch (err) {
+      console.error("Follow question error:", err);
+      return res.status(500).json({ message: "Failed to follow question" });
+    }
+  });
+
+  app.get("/api/community/questions/:id/follow-status", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const questionId = parseInt(req.params.id);
+      const existing = await db.select().from(questionFollowers)
+        .where(and(eq(questionFollowers.questionId, questionId), eq(questionFollowers.userId, req.userId!)));
+      return res.json({ following: existing.length > 0 });
+    } catch (err) {
+      return res.status(500).json({ message: "Failed to check follow status" });
+    }
+  });
+
+  app.get("/api/community/questions/:id/followers", async (req, res) => {
+    try {
+      const questionId = parseInt(req.params.id);
+      const followers = await db.select().from(questionFollowers).where(eq(questionFollowers.questionId, questionId));
+      return res.json({ count: followers.length, followers });
+    } catch (err) {
+      return res.status(500).json({ message: "Failed to fetch followers" });
+    }
+  });
+
+  app.get("/api/vendor/leads", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const leads = await db.select({
+        id: vendorLeads.id,
+        vendorId: vendorLeads.vendorId,
+        seekerId: vendorLeads.seekerId,
+        source: vendorLeads.source,
+        status: vendorLeads.status,
+        seekerName: vendorLeads.seekerName,
+        notes: vendorLeads.notes,
+        createdAt: vendorLeads.createdAt,
+        userName: users.name,
+      }).from(vendorLeads)
+        .leftJoin(users, eq(vendorLeads.seekerId, users.id))
+        .where(eq(vendorLeads.vendorId, req.userId!))
+        .orderBy(desc(vendorLeads.createdAt))
+        .limit(50);
+      return res.json(leads);
+    } catch (err) {
+      console.error("Fetch leads error:", err);
+      return res.status(500).json({ message: "Failed to fetch leads" });
+    }
+  });
+
+  app.patch("/api/vendor/leads/:id", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const leadId = parseInt(req.params.id);
+      const { status, notes } = req.body;
+      await db.update(vendorLeads)
+        .set({ ...(status && { status }), ...(notes !== undefined && { notes }) })
+        .where(and(eq(vendorLeads.id, leadId), eq(vendorLeads.vendorId, req.userId!)));
+      return res.json({ success: true });
+    } catch (err) {
+      return res.status(500).json({ message: "Failed to update lead" });
+    }
+  });
+
+  app.post("/api/booking/review-prompt", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const { vendorId, bookingDate } = req.body;
+      await db.insert(bookingReviews).values({
+        vendorId,
+        userId: req.userId!,
+        bookingDate: bookingDate ? new Date(bookingDate) : new Date(),
+        promptSentAt: new Date(),
+      });
+      return res.json({ success: true });
+    } catch (err) {
+      return res.status(500).json({ message: "Failed to create review prompt" });
+    }
+  });
+
+  app.get("/api/booking/pending-reviews", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const pending = await db.select().from(bookingReviews)
+        .where(and(eq(bookingReviews.userId, req.userId!), eq(bookingReviews.isCompleted, false)));
+      return res.json(pending);
+    } catch (err) {
+      return res.status(500).json({ message: "Failed to fetch pending reviews" });
+    }
+  });
+
+  app.get("/api/events/:id/attendees-preview", async (req, res) => {
+    try {
+      const eventId = parseInt(req.params.id);
+      const attendees = await db.execute(sql`
+        SELECT u.name, u.avatar_url, ea.status
+        FROM event_attendees ea
+        JOIN users u ON ea.user_id = u.id
+        WHERE ea.event_id = ${eventId} AND ea.status = 'going'
+        ORDER BY ea.created_at DESC
+        LIMIT 10
+      `);
+      const totalCount = await db.execute(sql`
+        SELECT COUNT(*) as count FROM event_attendees WHERE event_id = ${eventId} AND status = 'going'
+      `);
+      return res.json({
+        attendees: attendees.rows,
+        totalCount: parseInt(totalCount.rows[0]?.count as string) || 0,
+      });
+    } catch (err) {
+      return res.status(500).json({ message: "Failed to fetch attendees" });
+    }
+  });
+
+  app.get("/api/feed/pulse", async (req, res) => {
+    try {
+      const token = req.headers.authorization?.split(" ")[1];
+      let userId: string | null = null;
+      if (token) {
+        try {
+          const decoded = verifyToken(token);
+          userId = decoded.userId;
+        } catch {}
+      }
+
+      const now = new Date();
+      const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+
+      const [eventsResult, questionsResult, announcementsResult] = await Promise.all([
+        db.execute(sql`
+          SELECT id, title, description, date, location, organizer_name, price, category, image_url, 'event' as feed_type, created_at
+          FROM events WHERE status = 'published' AND date >= ${now}
+          ORDER BY date ASC LIMIT 5
+        `),
+        db.execute(sql`
+          SELECT cq.id, cq.title, cq.description, cq.category, cq.upvote_count, cq.reply_count, cq.is_solved, cq.created_at,
+            u.name as author_name, u.avatar_url as author_avatar, 'question' as feed_type
+          FROM community_questions cq
+          LEFT JOIN users u ON cq.user_id = u.id
+          ORDER BY cq.created_at DESC LIMIT 5
+        `),
+        db.execute(sql`
+          SELECT va.id, va.title, va.body, va.type, va.image_url, va.link_url, va.cta_type, va.created_at,
+            vp.business_name as vendor_name, u.avatar_url as vendor_avatar, 'announcement' as feed_type
+          FROM vendor_announcements va
+          LEFT JOIN vendor_profiles vp ON va.vendor_id = vp.user_id
+          LEFT JOIN users u ON va.vendor_id = u.id
+          WHERE va.is_active = true
+          ORDER BY va.created_at DESC LIMIT 5
+        `),
+      ]);
+
+      const items = [
+        ...eventsResult.rows.map((e: any) => ({ ...e, feed_type: 'event', sort_time: e.created_at })),
+        ...questionsResult.rows.map((q: any) => ({ ...q, feed_type: 'question', sort_time: q.created_at })),
+        ...announcementsResult.rows.map((a: any) => ({ ...a, feed_type: 'announcement', sort_time: a.created_at })),
+      ].sort((a: any, b: any) => new Date(b.sort_time).getTime() - new Date(a.sort_time).getTime());
+
+      return res.json(items);
+    } catch (err) {
+      console.error("Feed pulse error:", err);
+      return res.status(500).json({ message: "Failed to fetch pulse feed" });
     }
   });
 
