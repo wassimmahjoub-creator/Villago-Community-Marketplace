@@ -56,12 +56,6 @@ const COUNTRIES = [
   'Zambia','Zimbabwe',
 ];
 
-const SERVICE_TYPES = [
-  'Legal', 'Healthcare', 'Finance', 'Real Estate', 'Education',
-  'Trades & Services', 'Beauty & Wellness', 'Food & Catering',
-  'Transportation', 'Tech & Consulting', 'Immigration Services', 'Childcare & Family',
-];
-
 const SORT_OPTIONS = [
   { key: 'best_match', label: 'Best Match' },
   { key: 'highest_rated', label: 'Highest Rated' },
@@ -105,7 +99,6 @@ export default function SearchScreen() {
   const [query, setQuery] = useState(initialQuery || initialCategory || '');
   const [debouncedQuery, setDebouncedQuery] = useState(initialQuery || initialCategory || '');
   const [selectedCountries, setSelectedCountries] = useState<string[]>([]);
-  const [selectedService, setSelectedService] = useState<string | null>(null);
   const [sortBy, setSortBy] = useState('highest_rated');
   const [hasVideo, setHasVideo] = useState(false);
   const [newcomerFriendly, setNewcomerFriendly] = useState(false);
@@ -114,7 +107,6 @@ export default function SearchScreen() {
 
   const [showCountryModal, setShowCountryModal] = useState(false);
   const [countrySearch, setCountrySearch] = useState('');
-  const [showServiceModal, setShowServiceModal] = useState(false);
   const [showSortModal, setShowSortModal] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [isTranscribing, setIsTranscribing] = useState(false);
@@ -154,7 +146,7 @@ export default function SearchScreen() {
   const webTopInset = Platform.OS === 'web' ? 67 : 0;
   const numColumns = Platform.OS === 'web' && width >= 900 ? 3 : Platform.OS === 'web' && width >= 600 ? 2 : 1;
 
-  const hasActiveFilters = !!(debouncedQuery || selectedCountries.length > 0 || selectedService || hasVideo || newcomerFriendly || nearMe);
+  const hasActiveFilters = !!(debouncedQuery || selectedCountries.length > 0 || hasVideo || newcomerFriendly || nearMe);
 
   const handleQueryChange = useCallback((text: string) => {
     setQuery(text);
@@ -282,7 +274,6 @@ export default function SearchScreen() {
     const params = new URLSearchParams();
     if (debouncedQuery) params.set('q', debouncedQuery);
     if (selectedCountries.length > 0) params.set('countries', selectedCountries.join(','));
-    if (selectedService) params.set('service', selectedService);
     if (sortBy) params.set('sort', sortBy);
     if (hasVideo) params.set('hasVideo', 'true');
     if (newcomerFriendly) params.set('newcomerFriendly', 'true');
@@ -293,7 +284,7 @@ export default function SearchScreen() {
     params.set('page', String(pageParam));
     params.set('limit', '20');
     return `/api/search?${params.toString()}`;
-  }, [debouncedQuery, selectedCountries, selectedService, sortBy, hasVideo, newcomerFriendly, nearMe, userLocation]);
+  }, [debouncedQuery, selectedCountries, sortBy, hasVideo, newcomerFriendly, nearMe, userLocation]);
 
   const {
     data,
@@ -304,7 +295,7 @@ export default function SearchScreen() {
     refetch,
     isRefetching,
   } = useInfiniteQuery<{ vendors: SearchVendor[]; total: number; page: number; hasMore: boolean }>({
-    queryKey: ['/api/search', debouncedQuery, selectedCountries, selectedService, sortBy, hasVideo, newcomerFriendly, nearMe, userLocation],
+    queryKey: ['/api/search', debouncedQuery, selectedCountries, sortBy, hasVideo, newcomerFriendly, nearMe, userLocation],
     queryFn: async ({ pageParam }) => {
       const url = buildSearchUrl(pageParam as number);
       const res = await apiRequest('GET', url);
@@ -369,7 +360,6 @@ export default function SearchScreen() {
     setQuery('');
     setDebouncedQuery('');
     setSelectedCountries([]);
-    setSelectedService(null);
     setSortBy('highest_rated');
     setHasVideo(false);
     setNewcomerFriendly(false);
@@ -381,7 +371,6 @@ export default function SearchScreen() {
     const parts: string[] = [];
     if (debouncedQuery) parts.push(`"${debouncedQuery}"`);
     if (selectedCountries.length > 0) parts.push(selectedCountries.join(', '));
-    if (selectedService) parts.push(selectedService.toLowerCase());
     const searchDesc = parts.length > 0 ? parts.join(' ') : 'your search';
     return `No results found for ${searchDesc}. Try broadening your filters.`;
   };
@@ -456,21 +445,6 @@ export default function SearchScreen() {
           style={[
             styles.filterChip,
             { backgroundColor: theme.surface, borderColor: theme.border },
-            !!selectedService && styles.filterChipActive,
-          ]}
-          onPress={() => setShowServiceModal(true)}
-          testID="service-filter"
-        >
-          <Feather name="briefcase" size={14} color={selectedService ? '#FFF' : theme.textSecondary} />
-          <Text style={[styles.filterChipText, { color: theme.text }, !!selectedService && styles.filterChipTextActive]}>
-            {selectedService || 'Service'}
-          </Text>
-        </Pressable>
-
-        <Pressable
-          style={[
-            styles.filterChip,
-            { backgroundColor: theme.surface, borderColor: theme.border },
             nearMe && styles.filterChipActive,
           ]}
           onPress={handleNearMe}
@@ -537,7 +511,7 @@ export default function SearchScreen() {
         </View>
       </View>
     </View>
-  ), [theme, debouncedQuery, selectedCountries, selectedService, nearMe, hasVideo, newcomerFriendly, viewMode, sortBy, isLoading, totalResults, handleNearMe]);
+  ), [theme, debouncedQuery, selectedCountries, nearMe, hasVideo, newcomerFriendly, viewMode, sortBy, isLoading, totalResults, handleNearMe]);
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
@@ -796,34 +770,6 @@ export default function SearchScreen() {
                 <Text style={styles.modalApplyText}>Apply</Text>
               </Pressable>
             </View>
-          </View>
-        </Pressable>
-      </Modal>
-
-      <Modal visible={showServiceModal} transparent animationType="slide">
-        <Pressable style={styles.modalOverlay} onPress={() => setShowServiceModal(false)}>
-          <View style={[styles.modalContent, { backgroundColor: theme.surface }]}>
-            <View style={styles.modalHandle} />
-            <Text style={[styles.modalTitle, { color: theme.text }]}>Service Type</Text>
-            <ScrollView style={styles.modalList}>
-              <Pressable
-                style={[styles.modalItem, { borderColor: theme.border }]}
-                onPress={() => { setSelectedService(null); setShowServiceModal(false); }}
-              >
-                <Text style={[styles.modalItemText, { color: theme.text }]}>All Services</Text>
-                {!selectedService && <Feather name="check" size={18} color={Colors.primary} />}
-              </Pressable>
-              {SERVICE_TYPES.map(svc => (
-                <Pressable
-                  key={svc}
-                  style={[styles.modalItem, { borderColor: theme.border }]}
-                  onPress={() => { setSelectedService(svc); setShowServiceModal(false); }}
-                >
-                  <Text style={[styles.modalItemText, { color: theme.text }]}>{svc}</Text>
-                  {selectedService === svc && <Feather name="check" size={18} color={Colors.primary} />}
-                </Pressable>
-              ))}
-            </ScrollView>
           </View>
         </Pressable>
       </Modal>
