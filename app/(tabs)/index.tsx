@@ -133,6 +133,7 @@ export default function HomeScreen() {
   const [subscription, setSubscription] = useState<SubscriptionInfo | null>(null);
   const [showUpgrade, setShowUpgrade] = useState(false);
   const [feedMode, setFeedMode] = useState<'foryou' | 'recent'>('foryou');
+  const [unreadCount, setUnreadCount] = useState(0);
   const headerWordFade = useRef(new RNAnimated.Value(1)).current;
 
   const hasPaidSub = subscription?.status === 'active' && (subscription.tier === 'pro' || subscription.tier === 'premium');
@@ -225,6 +226,28 @@ export default function HomeScreen() {
     fetchSub();
   }, []);
 
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const fetchUnread = async () => {
+      try {
+        const token = await getAuthToken();
+        if (!token) return;
+        const base = getApiUrl();
+        const res = await globalThis.fetch(new URL('/api/dm/conversations', base).toString(), {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (res.ok) {
+          const data = await res.json();
+          const total = (data.conversations || []).reduce((sum: number, c: any) => sum + (c.unreadCount || 0), 0);
+          setUnreadCount(total);
+        }
+      } catch {}
+    };
+    fetchUnread();
+    const interval = setInterval(fetchUnread, 30000);
+    return () => clearInterval(interval);
+  }, [isAuthenticated]);
+
   const topProfessionals = [...VENDORS].sort((a, b) => b.rating - a.rating).slice(0, 5);
 
   const handleCategoryPress = (name: string) => {
@@ -247,8 +270,19 @@ export default function HomeScreen() {
           <Text style={styles.logoText}>Villago</Text>
           <RNAnimated.Text style={[styles.headerTitle, { color: theme.textSecondary, opacity: headerWordFade }]}>{HEADER_WORDS[headerWordIndex]}</RNAnimated.Text>
         </View>
-        <Pressable style={[styles.headerIcon, { backgroundColor: theme.surfaceSecondary }]}>
+        <Pressable
+          style={[styles.headerIcon, { backgroundColor: theme.surfaceSecondary }]}
+          onPress={() => {
+            if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            router.push('/(tabs)/messages');
+          }}
+        >
           <Feather name="bell" size={20} color={theme.textSecondary} />
+          {unreadCount > 0 && (
+            <View style={styles.bellBadge}>
+              <Text style={styles.bellBadgeText}>{unreadCount > 9 ? '9+' : unreadCount}</Text>
+            </View>
+          )}
         </Pressable>
       </View>
 
@@ -576,7 +610,24 @@ const styles = StyleSheet.create({
   headerLeft: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   logoText: { fontSize: 28, fontFamily: 'Inter_700Bold', color: '#F08C6A', letterSpacing: -0.5 },
   headerTitle: { fontSize: 13, fontFamily: 'Inter_600SemiBold', letterSpacing: -0.1 },
-  headerIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  headerIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center' as const, justifyContent: 'center' as const, position: 'relative' as const },
+  bellBadge: {
+    position: 'absolute' as const,
+    top: 2,
+    right: 2,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: Colors.primary,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    paddingHorizontal: 3,
+  },
+  bellBadgeText: {
+    fontSize: 9,
+    fontFamily: 'Inter_700Bold',
+    color: '#FFF',
+  },
   scroll: { flex: 1 },
   topSearchWrap: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 6 },
   searchBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, height: 48, borderRadius: 24, borderWidth: 1, gap: 10 },
