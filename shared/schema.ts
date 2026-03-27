@@ -52,6 +52,7 @@ export const vendorProfiles = pgTable("vendor_profiles", {
   whatsapp: text("whatsapp"),
   photoUrl: text("photo_url"),
   videoUrl: text("video_url"),
+  description: text("description"),
   isActive: boolean("is_active").default(false),
   isVerified: boolean("is_verified").default(false),
   licenseType: text("license_type"),

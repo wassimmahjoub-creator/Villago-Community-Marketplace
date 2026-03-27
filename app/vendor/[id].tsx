@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -8,6 +8,7 @@ import {
   Platform,
   Linking,
   ActivityIndicator,
+  TextInput,
 } from 'react-native';
 import { Image } from 'expo-image';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -48,6 +49,7 @@ interface VendorDetail {
   whatsapp: string | null;
   photoUrl: string | null;
   videoUrl: string | null;
+  description: string | null;
   subscriptionTier: string | null;
   newcomerFriendly: boolean | null;
   rating: number | null;
@@ -106,6 +108,13 @@ export default function VendorScreen() {
     },
   });
 
+  const [isEditingDesc, setIsEditingDesc] = useState(false);
+  const [descDraft, setDescDraft] = useState('');
+  const [descSaving, setDescSaving] = useState(false);
+  const [aiDescLoading, setAiDescLoading] = useState(false);
+
+  const isOwnProfile = currentUser?.id === id;
+
   if (isLoading) {
     return (
       <View style={[styles.container, { backgroundColor: theme.background }]}>
@@ -122,6 +131,38 @@ export default function VendorScreen() {
       </View>
     );
   }
+
+  const handleSaveDescription = async () => {
+    setDescSaving(true);
+    try {
+      const res = await apiRequest('PUT', '/api/vendor/profile', { description: descDraft.trim() });
+      await res.json();
+      queryClient.invalidateQueries({ queryKey: ['/api/vendors', id] });
+      setIsEditingDesc(false);
+    } catch {
+    } finally {
+      setDescSaving(false);
+    }
+  };
+
+  const handleAiDescription = async () => {
+    setAiDescLoading(true);
+    try {
+      const currentDesc = apiVendor?.description || descDraft || '';
+      const res = await apiRequest('POST', '/api/ai/vendor-copilot', {
+        action: 'improve_description',
+        context: currentDesc || 'None provided',
+      });
+      const data2 = await res.json();
+      if (data2.result?.description) {
+        setDescDraft(data2.result.description);
+        if (!isEditingDesc) setIsEditingDesc(true);
+      }
+    } catch {
+    } finally {
+      setAiDescLoading(false);
+    }
+  };
 
   if (isApiVendor) {
     const vendor = apiVendor;
@@ -250,6 +291,134 @@ export default function VendorScreen() {
                 <Text style={[styles.secondaryActionText, { color: Colors.primary }]}>Book</Text>
               </Pressable>
             </View>
+          </View>
+
+          <View style={[styles.section, { borderColor: theme.border }]}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+              <Text style={[styles.sectionTitle, { color: theme.text, marginBottom: 0 }]}>About</Text>
+              {isOwnProfile && !isEditingDesc && (
+                <Pressable
+                  onPress={() => {
+                    setDescDraft(vendor.description || '');
+                    setIsEditingDesc(true);
+                  }}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
+                >
+                  <Feather name="edit-2" size={14} color={Colors.primary} />
+                  <Text style={{ fontSize: 13, fontFamily: 'Inter_500Medium', color: Colors.primary }}>
+                    {vendor.description ? 'Edit' : 'Add'}
+                  </Text>
+                </Pressable>
+              )}
+            </View>
+
+            {isEditingDesc ? (
+              <View>
+                <Pressable
+                  onPress={handleAiDescription}
+                  disabled={aiDescLoading}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 10,
+                    backgroundColor: theme.isDark ? 'rgba(240,140,106,0.12)' : '#FFF5F1',
+                    borderWidth: 1,
+                    borderColor: Colors.primary + '30',
+                    borderRadius: 12,
+                    padding: 14,
+                    marginBottom: 12,
+                  }}
+                >
+                  <View style={{
+                    width: 36,
+                    height: 36,
+                    borderRadius: 18,
+                    backgroundColor: Colors.primary + '18',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}>
+                    {aiDescLoading ? (
+                      <ActivityIndicator size="small" color={Colors.primary} />
+                    ) : (
+                      <Feather name="zap" size={18} color={Colors.primary} />
+                    )}
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 14, fontFamily: 'Inter_600SemiBold', color: theme.text }}>
+                      {aiDescLoading ? 'Writing your description...' : 'Write with AI'}
+                    </Text>
+                    <Text style={{ fontSize: 11, fontFamily: 'Inter_400Regular', color: theme.textSecondary, marginTop: 1 }}>
+                      Generate a professional business description
+                    </Text>
+                  </View>
+                  <Feather name="chevron-right" size={16} color={Colors.primary} />
+                </Pressable>
+
+                <TextInput
+                  style={{
+                    borderWidth: 1,
+                    borderColor: theme.border,
+                    borderRadius: 12,
+                    backgroundColor: theme.surfaceSecondary,
+                    color: theme.text,
+                    padding: 14,
+                    fontSize: 14,
+                    fontFamily: 'Inter_400Regular',
+                    minHeight: 100,
+                    textAlignVertical: 'top',
+                    marginBottom: 12,
+                  }}
+                  value={descDraft}
+                  onChangeText={setDescDraft}
+                  placeholder="Describe your business, services, and what makes you unique..."
+                  placeholderTextColor={theme.textTertiary}
+                  multiline
+                  maxLength={500}
+                />
+                <View style={{ flexDirection: 'row', gap: 10 }}>
+                  <Pressable
+                    onPress={() => setIsEditingDesc(false)}
+                    style={{
+                      flex: 1,
+                      paddingVertical: 12,
+                      borderRadius: 10,
+                      borderWidth: 1,
+                      borderColor: theme.border,
+                      alignItems: 'center',
+                    }}
+                  >
+                    <Text style={{ fontSize: 14, fontFamily: 'Inter_500Medium', color: theme.textSecondary }}>Cancel</Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={handleSaveDescription}
+                    disabled={descSaving || !descDraft.trim()}
+                    style={{
+                      flex: 1,
+                      paddingVertical: 12,
+                      borderRadius: 10,
+                      backgroundColor: Colors.primary,
+                      alignItems: 'center',
+                      opacity: descSaving || !descDraft.trim() ? 0.6 : 1,
+                    }}
+                  >
+                    <Text style={{ fontSize: 14, fontFamily: 'Inter_600SemiBold', color: '#FFF' }}>
+                      {descSaving ? 'Saving...' : 'Save'}
+                    </Text>
+                  </Pressable>
+                </View>
+              </View>
+            ) : vendor.description ? (
+              <Text style={{ fontSize: 14, fontFamily: 'Inter_400Regular', color: theme.textSecondary, lineHeight: 22 }}>
+                {vendor.description}
+              </Text>
+            ) : isOwnProfile ? (
+              <View style={{ alignItems: 'center', paddingVertical: 16 }}>
+                <Feather name="file-text" size={28} color={theme.textTertiary} />
+                <Text style={{ fontSize: 13, fontFamily: 'Inter_400Regular', color: theme.textTertiary, marginTop: 8, textAlign: 'center' }}>
+                  Add a description to help clients understand your business
+                </Text>
+              </View>
+            ) : null}
           </View>
 
           {vendor.communities.length > 0 && (

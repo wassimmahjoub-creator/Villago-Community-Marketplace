@@ -451,6 +451,7 @@ export class DatabaseStorage implements IStorage {
         whatsapp: vendorProfiles.whatsapp,
         photoUrl: vendorProfiles.photoUrl,
         videoUrl: vendorProfiles.videoUrl,
+        description: vendorProfiles.description,
         subscriptionTier: vendorProfiles.subscriptionTier,
         newcomerFriendly: vendorProfiles.newcomerFriendly,
         rating: vendorProfiles.rating,

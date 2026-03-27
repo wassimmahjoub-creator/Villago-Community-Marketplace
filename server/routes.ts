@@ -227,13 +227,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/vendor/profile", authMiddleware, async (req: AuthRequest, res) => {
     try {
+      const allowedFields = [
+        'businessName', 'services', 'languages', 'dialects',
+        'countryOfOrigin', 'cityOfOrigin', 'locationAddress',
+        'locationLat', 'locationLng', 'hideFullAddress',
+        'phone', 'whatsapp', 'photoUrl', 'videoUrl', 'description',
+        'newcomerFriendly', 'licenseType', 'professionalOrder', 'licenseNumber',
+      ];
+      const sanitized: Record<string, any> = {};
+      for (const key of allowedFields) {
+        if (key in req.body) sanitized[key] = req.body[key];
+      }
+      if (typeof sanitized.description === 'string') {
+        sanitized.description = sanitized.description.slice(0, 500).trim();
+      }
+
       const existing = await storage.getVendorProfile(req.userId!);
       if (existing) {
-        const updated = await storage.updateVendorProfile(req.userId!, req.body);
+        const updated = await storage.updateVendorProfile(req.userId!, sanitized);
         return res.json({ profile: updated });
       }
 
-      const profile = await storage.createVendorProfile(req.userId!, req.body);
+      const profile = await storage.createVendorProfile(req.userId!, sanitized);
       return res.status(201).json({ profile });
     } catch (err) {
       console.error("Vendor profile error:", err);
@@ -243,7 +258,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.put("/api/vendor/profile", authMiddleware, async (req: AuthRequest, res) => {
     try {
-      const profile = await storage.updateVendorProfile(req.userId!, req.body);
+      const allowedFields = [
+        'businessName', 'services', 'languages', 'dialects',
+        'countryOfOrigin', 'cityOfOrigin', 'locationAddress',
+        'locationLat', 'locationLng', 'hideFullAddress',
+        'phone', 'whatsapp', 'photoUrl', 'videoUrl', 'description',
+        'newcomerFriendly', 'licenseType', 'professionalOrder', 'licenseNumber',
+      ];
+      const sanitized: Record<string, any> = {};
+      for (const key of allowedFields) {
+        if (key in req.body) sanitized[key] = req.body[key];
+      }
+      if (typeof sanitized.description === 'string') {
+        sanitized.description = sanitized.description.slice(0, 500).trim();
+      }
+
+      const profile = await storage.updateVendorProfile(req.userId!, sanitized);
       if (!profile) return res.status(404).json({ message: "Vendor profile not found" });
       return res.json({ profile });
     } catch (err) {
