@@ -81,8 +81,8 @@ VillaGo (villago.io) is a mobile-first community marketplace app that connects d
 - `/auth/login` - Login form
 - `/onboarding` - 2-step: community selection + user type
 - `/vendor/setup` - Vendor business profile form
-- `/(tabs)/` - Main tab navigation (Explore, Search, Saved, Messages, Profile)
-- `/(tabs)/messages` - DM conversations list (unread badges, polling)
+- `/(tabs)/` - Main tab navigation (Home, Explore, Community, Inbox, Profile) — Saved accessible from Profile menu
+- `/(tabs)/messages` - Inbox with Messages/Activity segments (DMs with unread dots, community notifications)
 - `/dm/[id]` - DM chat thread (real-time polling every 3s)
 - `/vendor/[id]` - Vendor profile detail with Message button
 - `/vendor/dashboard` - Vendor dashboard (analytics, subscriptions, boosts)
@@ -153,7 +153,7 @@ VillaGo (villago.io) is a mobile-first community marketplace app that connects d
 - **Referral tracking**: Referral code display, copy/share, stats (joined/earned/pending), referral history list
 - Profile page with real user data, communities, logout
 - Dark mode support
-- 5-tab navigation (classic Tabs, safe across all platforms)
+- 5-tab navigation: Home → Explore → Community → Inbox → Profile (Saved accessible via Profile menu)
 - Skeleton loading states on home screen
 - Toast notifications throughout
 

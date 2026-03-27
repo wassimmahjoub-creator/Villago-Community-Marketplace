@@ -48,6 +48,7 @@ export default function ProfileScreen() {
       { icon: 'bar-chart-2' as const, label: 'Vendor Dashboard', route: '/vendor/dashboard' },
       { icon: 'credit-card' as const, label: 'Plans & Pricing', route: '/vendor/pricing' },
     ] : []),
+    { icon: 'heart' as const, label: 'Saved Vendors', route: '/(tabs)/saved' },
     { icon: 'gift' as const, label: 'Referral Rewards', route: '/referrals' },
     { icon: 'settings' as const, label: 'Settings', route: null },
     { icon: 'help-circle' as const, label: 'Help & Support', route: null },

@@ -1,4 +1,4 @@
-import React, { useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import {
   View,
   Text,
@@ -8,6 +8,7 @@ import {
   Platform,
   ActivityIndicator,
   RefreshControl,
+  ScrollView,
 } from 'react-native';
 import { Image } from 'expo-image';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -18,7 +19,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useTheme } from '@/lib/theme';
 import { useApp } from '@/lib/store';
 import Colors from '@/constants/colors';
-import { apiRequest } from '@/lib/query-client';
+import { apiRequest, getApiUrl, getAuthToken } from '@/lib/query-client';
 
 interface Conversation {
   id: number;
@@ -31,11 +32,26 @@ interface Conversation {
   unreadCount: number;
 }
 
-export default function MessagesScreen() {
+interface Notification {
+  id: string;
+  type: 'reply' | 'upvote' | 'best_answer' | 'event_reminder';
+  title: string;
+  body: string;
+  icon: string;
+  iconColor: string;
+  route?: string;
+  routeParams?: Record<string, string>;
+  createdAt: string;
+}
+
+export default function InboxScreen() {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
   const { isAuthenticated, currentUser } = useApp();
   const webTopInset = Platform.OS === 'web' ? 67 : 0;
+  const [activeTab, setActiveTab] = useState<'messages' | 'notifications'>('messages');
+  const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [notifLoading, setNotifLoading] = useState(false);
 
   const { data, isLoading, refetch, isRefetching } = useQuery<{ conversations: Conversation[] }>({
     queryKey: ['/api/dm/conversations'],
@@ -45,6 +61,76 @@ export default function MessagesScreen() {
   });
 
   const conversations = data?.conversations || [];
+
+  const fetchNotifications = useCallback(async () => {
+    if (!isAuthenticated) return;
+    setNotifLoading(true);
+    try {
+      const token = await getAuthToken();
+      if (!token) return;
+      const base = getApiUrl();
+
+      const questionsRes = await globalThis.fetch(new URL('/api/community/questions?sort=recent', base).toString(), {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const questions = questionsRes.ok ? await questionsRes.json() : [];
+
+      const notifs: Notification[] = [];
+
+      if (Array.isArray(questions)) {
+        const myQuestions = questions.filter((q: any) => q.userId === currentUser?.id);
+        for (const q of myQuestions) {
+          if (q.replyCount > 0) {
+            notifs.push({
+              id: `reply-${q.id}`,
+              type: 'reply',
+              title: 'New replies to your question',
+              body: `"${q.title}" has ${q.replyCount} ${q.replyCount === 1 ? 'reply' : 'replies'}`,
+              icon: 'message-circle',
+              iconColor: Colors.primary,
+              route: '/community/[id]',
+              routeParams: { id: q.id.toString() },
+              createdAt: q.createdAt,
+            });
+          }
+          if (q.isSolved) {
+            notifs.push({
+              id: `solved-${q.id}`,
+              type: 'best_answer',
+              title: 'Question resolved',
+              body: `"${q.title}" has a best answer`,
+              icon: 'check-circle',
+              iconColor: Colors.success,
+              route: '/community/[id]',
+              routeParams: { id: q.id.toString() },
+              createdAt: q.createdAt,
+            });
+          }
+          if (q.upvoteCount > 0) {
+            notifs.push({
+              id: `upvote-${q.id}`,
+              type: 'upvote',
+              title: 'Your question got upvoted',
+              body: `"${q.title}" received ${q.upvoteCount} ${q.upvoteCount === 1 ? 'upvote' : 'upvotes'}`,
+              icon: 'arrow-up',
+              iconColor: Colors.accent,
+              route: '/community/[id]',
+              routeParams: { id: q.id.toString() },
+              createdAt: q.createdAt,
+            });
+          }
+        }
+      }
+
+      notifs.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      setNotifications(notifs);
+    } catch {}
+    setNotifLoading(false);
+  }, [isAuthenticated, currentUser?.id]);
+
+  useEffect(() => {
+    if (activeTab === 'notifications') fetchNotifications();
+  }, [activeTab, fetchNotifications]);
 
   const formatTime = (iso: string) => {
     const d = new Date(iso);
@@ -57,7 +143,7 @@ export default function MessagesScreen() {
     return d.toLocaleDateString('en-CA', { month: 'short', day: 'numeric' });
   };
 
-  const renderItem = useCallback(({ item }: { item: Conversation }) => (
+  const renderConversation = useCallback(({ item }: { item: Conversation }) => (
     <Pressable
       style={({ pressed }) => [
         styles.convRow,
@@ -97,16 +183,55 @@ export default function MessagesScreen() {
     </Pressable>
   ), [theme]);
 
+  const renderNotification = ({ item }: { item: Notification }) => (
+    <Pressable
+      style={[styles.notifRow, { backgroundColor: theme.surface, borderColor: theme.border }]}
+      onPress={() => {
+        if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        if (item.route && item.routeParams) {
+          router.push({ pathname: item.route as any, params: item.routeParams });
+        }
+      }}
+    >
+      <View style={[styles.notifIcon, { backgroundColor: item.iconColor + '15' }]}>
+        <Feather name={item.icon as any} size={18} color={item.iconColor} />
+      </View>
+      <View style={styles.notifContent}>
+        <Text style={[styles.notifTitle, { color: theme.text }]}>{item.title}</Text>
+        <Text style={[styles.notifBody, { color: theme.textSecondary }]} numberOfLines={2}>{item.body}</Text>
+        <Text style={[styles.notifTime, { color: theme.textTertiary }]}>{formatTime(item.createdAt)}</Text>
+      </View>
+    </Pressable>
+  );
+
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <View style={[styles.header, { paddingTop: insets.top + webTopInset + 8, backgroundColor: theme.surface, borderBottomColor: theme.border }]}>
-        <Text style={[styles.headerTitle, { color: theme.text }]}>Messages</Text>
+        <Text style={[styles.headerTitle, { color: theme.text }]}>Inbox</Text>
         <Pressable
           style={[styles.aiBtn, { backgroundColor: Colors.primary + '12' }]}
           onPress={() => router.push('/chat')}
         >
           <MaterialCommunityIcons name="creation" size={18} color={Colors.primary} />
-          <Text style={[styles.aiBtnText, { color: Colors.primary }]}>VillaGo AI</Text>
+          <Text style={[styles.aiBtnText, { color: Colors.primary }]}>AI</Text>
+        </Pressable>
+      </View>
+
+      <View style={[styles.tabRow, { backgroundColor: theme.surface }]}>
+        <Pressable
+          style={[styles.tab, activeTab === 'messages' && styles.tabActive]}
+          onPress={() => setActiveTab('messages')}
+        >
+          <Feather name="message-circle" size={16} color={activeTab === 'messages' ? Colors.primary : theme.textTertiary} />
+          <Text style={[styles.tabText, { color: activeTab === 'messages' ? Colors.primary : theme.textTertiary }]}>Messages</Text>
+          {conversations.some(c => c.unreadCount > 0) && <View style={styles.tabDot} />}
+        </Pressable>
+        <Pressable
+          style={[styles.tab, activeTab === 'notifications' && styles.tabActive]}
+          onPress={() => setActiveTab('notifications')}
+        >
+          <Feather name="bell" size={16} color={activeTab === 'notifications' ? Colors.primary : theme.textTertiary} />
+          <Text style={[styles.tabText, { color: activeTab === 'notifications' ? Colors.primary : theme.textTertiary }]}>Activity</Text>
         </Pressable>
       </View>
 
@@ -115,51 +240,89 @@ export default function MessagesScreen() {
           <View style={[styles.emptyIcon, { backgroundColor: Colors.primary + '12' }]}>
             <Feather name="lock" size={28} color={Colors.primary} />
           </View>
-          <Text style={[styles.emptyTitle, { color: theme.text }]}>Sign in to message</Text>
+          <Text style={[styles.emptyTitle, { color: theme.text }]}>Sign in to see your inbox</Text>
           <Text style={[styles.emptySubtitle, { color: theme.textSecondary }]}>
-            Create an account to start conversations with professionals
+            Messages and activity notifications will appear here
           </Text>
           <Pressable style={styles.signInBtn} onPress={() => router.push('/auth/login')}>
             <Text style={styles.signInBtnText}>Sign in</Text>
           </Pressable>
         </View>
-      ) : isLoading ? (
-        <View style={styles.emptyState}>
-          <ActivityIndicator size="large" color={Colors.primary} />
-        </View>
-      ) : conversations.length === 0 ? (
-        <View style={styles.emptyState}>
-          <View style={[styles.emptyIcon, { backgroundColor: Colors.primary + '12' }]}>
-            <Feather name="message-circle" size={32} color={Colors.primary} />
+      ) : activeTab === 'messages' ? (
+        isLoading ? (
+          <View style={styles.emptyState}>
+            <ActivityIndicator size="large" color={Colors.primary} />
           </View>
-          <Text style={[styles.emptyTitle, { color: theme.text }]}>No messages yet</Text>
-          <Text style={[styles.emptySubtitle, { color: theme.textSecondary }]}>
-            Find a professional and tap "Message" to start a conversation
-          </Text>
-          <Pressable style={styles.discoverBtn} onPress={() => router.push('/(tabs)/search')}>
-            <Feather name="search" size={16} color="#FFF" />
-            <Text style={styles.discoverBtnText}>Find professionals</Text>
-          </Pressable>
-        </View>
+        ) : conversations.length === 0 ? (
+          <View style={styles.emptyState}>
+            <View style={[styles.emptyIcon, { backgroundColor: Colors.primary + '12' }]}>
+              <Feather name="message-circle" size={32} color={Colors.primary} />
+            </View>
+            <Text style={[styles.emptyTitle, { color: theme.text }]}>No messages yet</Text>
+            <Text style={[styles.emptySubtitle, { color: theme.textSecondary }]}>
+              Find a professional and tap "Message" to start a conversation
+            </Text>
+            <Pressable style={styles.discoverBtn} onPress={() => router.push('/(tabs)/search')}>
+              <Feather name="compass" size={16} color="#FFF" />
+              <Text style={styles.discoverBtnText}>Explore professionals</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <FlatList
+            data={conversations}
+            renderItem={renderConversation}
+            keyExtractor={item => item.id.toString()}
+            contentContainerStyle={styles.list}
+            showsVerticalScrollIndicator={false}
+            refreshControl={
+              <RefreshControl
+                refreshing={isRefetching}
+                onRefresh={() => {
+                  if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  refetch();
+                }}
+                tintColor={Colors.primary}
+                colors={[Colors.primary]}
+              />
+            }
+          />
+        )
       ) : (
-        <FlatList
-          data={conversations}
-          renderItem={renderItem}
-          keyExtractor={item => item.id.toString()}
-          contentContainerStyle={styles.list}
-          showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl
-              refreshing={isRefetching}
-              onRefresh={() => {
-                if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                refetch();
-              }}
-              tintColor={Colors.primary}
-              colors={[Colors.primary]}
-            />
-          }
-        />
+        notifLoading ? (
+          <View style={styles.emptyState}>
+            <ActivityIndicator size="large" color={Colors.primary} />
+          </View>
+        ) : notifications.length === 0 ? (
+          <View style={styles.emptyState}>
+            <View style={[styles.emptyIcon, { backgroundColor: Colors.accent + '12' }]}>
+              <Feather name="bell" size={32} color={Colors.accent} />
+            </View>
+            <Text style={[styles.emptyTitle, { color: theme.text }]}>No activity yet</Text>
+            <Text style={[styles.emptySubtitle, { color: theme.textSecondary }]}>
+              Replies, upvotes, and updates from the community will show here
+            </Text>
+            <Pressable style={styles.discoverBtn} onPress={() => router.push('/(tabs)/community')}>
+              <Feather name="users" size={16} color="#FFF" />
+              <Text style={styles.discoverBtnText}>Join the community</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <FlatList
+            data={notifications}
+            renderItem={renderNotification}
+            keyExtractor={item => item.id}
+            contentContainerStyle={styles.list}
+            showsVerticalScrollIndicator={false}
+            refreshControl={
+              <RefreshControl
+                refreshing={notifLoading}
+                onRefresh={fetchNotifications}
+                tintColor={Colors.primary}
+                colors={[Colors.primary]}
+              />
+            }
+          />
+        )
       )}
     </View>
   );
@@ -179,12 +342,37 @@ const styles = StyleSheet.create({
   aiBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 5,
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: 20,
   },
   aiBtnText: { fontSize: 13, fontFamily: 'Inter_600SemiBold' },
+  tabRow: {
+    flexDirection: 'row',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    gap: 4,
+  },
+  tab: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 10,
+    borderRadius: 12,
+  },
+  tabActive: {
+    backgroundColor: Colors.primary + '12',
+  },
+  tabText: { fontSize: 14, fontFamily: 'Inter_600SemiBold' },
+  tabDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: Colors.primary,
+  },
   list: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 100 },
   convRow: {
     flexDirection: 'row',
@@ -195,9 +383,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     marginBottom: 8,
   },
-  avatarWrap: { position: 'relative' },
+  avatarWrap: { position: 'relative' as const },
   avatar: { width: 48, height: 48, borderRadius: 24 },
-  avatarPlaceholder: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  avatarPlaceholder: { width: 48, height: 48, borderRadius: 24, alignItems: 'center' as const, justifyContent: 'center' as const },
   unreadDot: {
     position: 'absolute',
     top: -2,
@@ -206,20 +394,41 @@ const styles = StyleSheet.create({
     height: 18,
     borderRadius: 9,
     backgroundColor: Colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
   },
   unreadDotText: { fontSize: 10, fontFamily: 'Inter_700Bold', color: '#FFF' },
   convInfo: { flex: 1 },
-  convTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 3 },
+  convTop: { flexDirection: 'row' as const, justifyContent: 'space-between' as const, alignItems: 'center' as const, marginBottom: 3 },
   convName: { fontSize: 15, fontFamily: 'Inter_500Medium', flexShrink: 1 },
   convNameBold: { fontFamily: 'Inter_700Bold' },
   convTime: { fontSize: 12, fontFamily: 'Inter_400Regular', marginLeft: 8 },
   lastMsg: { fontSize: 13, fontFamily: 'Inter_400Regular' },
+  notifRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 12,
+    padding: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+    marginBottom: 8,
+  },
+  notifIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    marginTop: 2,
+  },
+  notifContent: { flex: 1, gap: 3 },
+  notifTitle: { fontSize: 14, fontFamily: 'Inter_600SemiBold' },
+  notifBody: { fontSize: 13, fontFamily: 'Inter_400Regular', lineHeight: 18 },
+  notifTime: { fontSize: 11, fontFamily: 'Inter_400Regular', marginTop: 2 },
   emptyState: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     paddingHorizontal: 40,
     gap: 12,
   },
@@ -227,16 +436,16 @@ const styles = StyleSheet.create({
     width: 72,
     height: 72,
     borderRadius: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     marginBottom: 4,
   },
   emptyTitle: { fontSize: 18, fontFamily: 'Inter_600SemiBold' },
-  emptySubtitle: { fontSize: 14, fontFamily: 'Inter_400Regular', textAlign: 'center', lineHeight: 20 },
+  emptySubtitle: { fontSize: 14, fontFamily: 'Inter_400Regular', textAlign: 'center' as const, lineHeight: 20 },
   discoverBtn: {
     backgroundColor: Colors.primary,
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     gap: 8,
     paddingHorizontal: 24,
     paddingVertical: 12,

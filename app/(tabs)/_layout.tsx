@@ -1,7 +1,7 @@
 import { Tabs } from "expo-router";
 import { BlurView } from "expo-blur";
 import { Platform, StyleSheet, useColorScheme, View } from "react-native";
-import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import { Ionicons, Feather } from "@expo/vector-icons";
 import React from "react";
 import Colors from "@/constants/colors";
 
@@ -51,6 +51,15 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
+        name="search"
+        options={{
+          title: "Explore",
+          tabBarIcon: ({ color, focused }) => (
+            <Feather name="compass" size={24} color={color} />
+          ),
+        }}
+      />
+      <Tabs.Screen
         name="community"
         options={{
           title: "Community",
@@ -60,27 +69,18 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
-        name="search"
+        name="messages"
         options={{
-          href: null,
+          title: "Inbox",
+          tabBarIcon: ({ color, focused }) => (
+            <Feather name={focused ? "inbox" : "inbox"} size={24} color={color} />
+          ),
         }}
       />
       <Tabs.Screen
         name="saved"
         options={{
-          title: "Saved",
-          tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? "heart" : "heart-outline"} size={26} color={color} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="messages"
-        options={{
-          title: "Chat",
-          tabBarIcon: ({ color, focused }) => (
-            <MaterialCommunityIcons name={focused ? "chat-processing" : "chat-processing-outline"} size={26} color={color} />
-          ),
+          href: null,
         }}
       />
       <Tabs.Screen
