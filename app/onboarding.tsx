@@ -6,11 +6,11 @@ import {
   Pressable,
   ScrollView,
   TextInput,
-  Dimensions,
   Platform,
   ActivityIndicator,
   Animated as RNAnimated,
   Modal,
+  KeyboardAvoidingView,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -23,8 +23,7 @@ import { useToast } from '@/components/Toast';
 import Colors from '@/constants/colors';
 import { COMMUNITY_GROUPS, COMMON_LANGUAGES, SERVICE_CATEGORIES } from '@/lib/data';
 
-const { width } = Dimensions.get('window');
-const TOTAL_STEPS = 4;
+const TOTAL_STEPS = 3;
 
 interface CommunityItem {
   id: string;
@@ -54,13 +53,16 @@ export default function OnboardingScreen() {
   const [countryOfOrigin, setCountryOfOrigin] = useState('');
   const [countrySearch, setCountrySearch] = useState('');
   const [showCountryPicker, setShowCountryPicker] = useState(false);
+  const [cityOfOrigin, setCityOfOrigin] = useState('');
+  const [selectedLanguages, setSelectedLanguages] = useState<string[]>([]);
+  const [languageSearch, setLanguageSearch] = useState('');
+  const [showLanguagePicker, setShowLanguagePicker] = useState(false);
+  const [dialects, setDialects] = useState<string[]>([]);
+  const [dialectInput, setDialectInput] = useState('');
   const [communities, setCommunities] = useState<CommunityItem[]>([]);
   const [selectedCommunities, setSelectedCommunities] = useState<string[]>([]);
   const [primaryCommunity, setPrimaryCommunity] = useState<string | null>(null);
   const [expandedGroups, setExpandedGroups] = useState<string[]>([]);
-  const [selectedLanguages, setSelectedLanguages] = useState<string[]>([]);
-  const [languageSearch, setLanguageSearch] = useState('');
-  const [showLanguagePicker, setShowLanguagePicker] = useState(false);
   const [userType, setUserType] = useState<'seeker' | 'vendor' | null>(null);
   const [selectedInterests, setSelectedInterests] = useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -131,6 +133,20 @@ export default function OnboardingScreen() {
     );
   };
 
+  const addDialect = () => {
+    const trimmed = dialectInput.trim();
+    if (trimmed && !dialects.includes(trimmed)) {
+      if (Platform.OS !== 'web') Haptics.selectionAsync();
+      setDialects(prev => [...prev, trimmed]);
+    }
+    setDialectInput('');
+  };
+
+  const removeDialect = (d: string) => {
+    if (Platform.OS !== 'web') Haptics.selectionAsync();
+    setDialects(prev => prev.filter(x => x !== d));
+  };
+
   const toggleInterest = (catName: string) => {
     if (Platform.OS !== 'web') Haptics.selectionAsync();
     setSelectedInterests(prev =>
@@ -139,10 +155,15 @@ export default function OnboardingScreen() {
   };
 
   const handleStep1Next = async () => {
-    if (!countryOfOrigin) return;
+    if (!countryOfOrigin || selectedLanguages.length === 0) return;
     setIsSubmitting(true);
     try {
-      await apiRequest('PUT', '/api/user/profile', { countryOfOrigin });
+      await apiRequest('PUT', '/api/user/profile', {
+        countryOfOrigin,
+        cityOfOrigin: cityOfOrigin || undefined,
+        languages: selectedLanguages,
+        dialects: dialects.length > 0 ? dialects : undefined,
+      });
       animateToStep(2);
     } catch {
       showToast('Failed to save', 'error');
@@ -162,19 +183,6 @@ export default function OnboardingScreen() {
       animateToStep(3);
     } catch {
       showToast('Failed to save communities', 'error');
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleStep3Next = async () => {
-    if (selectedLanguages.length === 0) return;
-    setIsSubmitting(true);
-    try {
-      await apiRequest('PUT', '/api/user/profile', { languages: selectedLanguages });
-      animateToStep(4);
-    } catch {
-      showToast('Failed to save languages', 'error');
     } finally {
       setIsSubmitting(false);
     }
@@ -209,6 +217,8 @@ export default function OnboardingScreen() {
   );
   const interestCategories = SERVICE_CATEGORIES.filter(c => c.name !== 'More');
 
+  const canContinueStep1 = countryOfOrigin.length > 0 && selectedLanguages.length > 0;
+
   const renderProgress = () => (
     <View style={styles.progressRow}>
       {Array.from({ length: TOTAL_STEPS }).map((_, i) => (
@@ -241,7 +251,10 @@ export default function OnboardingScreen() {
         {isSubmitting ? (
           <ActivityIndicator color="#FFFFFF" />
         ) : (
-          <Text style={[styles.ctaText, disabled && { opacity: 0.6 }]}>{label}</Text>
+          <>
+            <Text style={[styles.ctaText, disabled && { opacity: 0.6 }]}>{label}</Text>
+            <Feather name="arrow-right" size={18} color="#FFFFFF" style={disabled ? { opacity: 0.6 } : undefined} />
+          </>
         )}
       </Pressable>
     </View>
@@ -279,7 +292,7 @@ export default function OnboardingScreen() {
               </Pressable>
             )}
           </View>
-          <ScrollView style={styles.modalList} showsVerticalScrollIndicator={false}>
+          <ScrollView style={styles.modalList} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
             {items.map(item => {
               const isSelected = multiSelect
                 ? (selected as string[]).includes(item)
@@ -319,41 +332,127 @@ export default function OnboardingScreen() {
         <LinearGradient colors={['#FFF7ED', '#FFFFFF']} style={StyleSheet.absoluteFill} />
         <View style={[styles.topBar, { paddingTop: insets.top + webTopInset + 12 }]}>
           {renderProgress()}
-          {renderStepNumber()}
         </View>
-        <RNAnimated.View style={[styles.body, { opacity: fadeAnim, transform: [{ translateY: slideAnim }] }]}>
-          <View style={styles.iconCircle}>
-            <LinearGradient colors={['#FEF3C7', '#FDE68A']} style={styles.iconGradient}>
-              <Feather name="map-pin" size={28} color="#D97706" />
-            </LinearGradient>
-          </View>
-          <Text style={styles.headline}>Where does your{'\n'}story begin?</Text>
-          <Text style={styles.subline}>
-            Knowing your roots helps us connect you with people who share your journey.
-          </Text>
-
-          <Pressable
-            style={[styles.dropdownTrigger, countryOfOrigin ? styles.dropdownSelected : null]}
-            onPress={() => setShowCountryPicker(true)}
+        {renderStepNumber()}
+        <KeyboardAvoidingView
+          style={{ flex: 1 }}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          keyboardVerticalOffset={0}
+        >
+          <ScrollView
+            style={styles.scrollBody}
+            contentContainerStyle={{ paddingBottom: 20 }}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
           >
-            <Feather name="globe" size={20} color={countryOfOrigin ? Colors.primary : '#9CA3AF'} />
-            <Text style={[
-              styles.dropdownText,
-              countryOfOrigin ? styles.dropdownTextFilled : null,
-            ]}>
-              {countryOfOrigin || 'Select your country of origin'}
-            </Text>
-            <Feather name="chevron-down" size={20} color="#9CA3AF" />
-          </Pressable>
+            <RNAnimated.View style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}>
+              <View style={styles.infoBanner}>
+                <Feather name="globe" size={16} color={Colors.primary} />
+                <Text style={styles.infoBannerText}>
+                  {"This helps us connect you with your community"}
+                </Text>
+              </View>
 
-          {countryOfOrigin ? (
-            <View style={styles.selectionConfirm}>
-              <Feather name="check-circle" size={16} color={Colors.success} />
-              <Text style={styles.selectionConfirmText}>{countryOfOrigin}</Text>
-            </View>
-          ) : null}
-        </RNAnimated.View>
-        {renderCTA(handleStep1Next, !countryOfOrigin, 'Continue')}
+              <Text style={styles.fieldLabel}>
+                {"Country of origin "}
+                <Text style={styles.required}>*</Text>
+              </Text>
+              <Text style={styles.fieldHint}>Your birth country or primary country of origin</Text>
+              <Pressable
+                style={[styles.dropdownTrigger, countryOfOrigin ? styles.dropdownSelected : null]}
+                onPress={() => setShowCountryPicker(true)}
+              >
+                <Text style={[
+                  styles.dropdownText,
+                  countryOfOrigin ? styles.dropdownTextFilled : null,
+                ]}>
+                  {countryOfOrigin || 'Select a country'}
+                </Text>
+                <Feather name="chevron-down" size={20} color="#9CA3AF" />
+              </Pressable>
+
+              <Text style={[styles.fieldLabel, { marginTop: 24 }]}>City / Region of origin</Text>
+              <Text style={styles.fieldHint}>Helps refine community matching</Text>
+              <View style={styles.textInputContainer}>
+                <Feather name="map-pin" size={16} color="#9CA3AF" />
+                <TextInput
+                  style={styles.textInputField}
+                  placeholder="e.g., Casablanca, Lagos, Port-au-Prince..."
+                  placeholderTextColor="#9CA3AF"
+                  value={cityOfOrigin}
+                  onChangeText={setCityOfOrigin}
+                />
+              </View>
+
+              <Text style={[styles.fieldLabel, { marginTop: 24 }]}>
+                {"Languages you speak "}
+                <Text style={styles.required}>*</Text>
+              </Text>
+              <Text style={styles.fieldHint}>Select all the languages you speak</Text>
+              <Pressable
+                style={[styles.dropdownTrigger, selectedLanguages.length > 0 ? styles.dropdownSelected : null]}
+                onPress={() => setShowLanguagePicker(true)}
+              >
+                <Text style={[
+                  styles.dropdownText,
+                  selectedLanguages.length > 0 ? styles.dropdownTextFilled : null,
+                ]}>
+                  {selectedLanguages.length > 0
+                    ? `${selectedLanguages.length} selected`
+                    : 'Select languages'}
+                </Text>
+                <Feather name="chevron-down" size={20} color="#9CA3AF" />
+              </Pressable>
+              {selectedLanguages.length > 0 && (
+                <View style={styles.selectedTags}>
+                  {selectedLanguages.map(lang => (
+                    <Pressable
+                      key={lang}
+                      style={styles.selectedTag}
+                      onPress={() => toggleLanguage(lang)}
+                    >
+                      <Text style={styles.selectedTagText}>{lang}</Text>
+                      <Feather name="x" size={13} color={Colors.primary} />
+                    </Pressable>
+                  ))}
+                </View>
+              )}
+
+              <Text style={[styles.fieldLabel, { marginTop: 24 }]}>Dialects you speak</Text>
+              <Text style={styles.fieldHint}>Specific dialects help find the right match</Text>
+              <View style={styles.textInputContainer}>
+                <Feather name="message-circle" size={16} color="#9CA3AF" />
+                <TextInput
+                  style={styles.textInputField}
+                  placeholder="Type a dialect and press Enter..."
+                  placeholderTextColor="#9CA3AF"
+                  value={dialectInput}
+                  onChangeText={setDialectInput}
+                  onSubmitEditing={addDialect}
+                  returnKeyType="done"
+                />
+              </View>
+              <Text style={styles.dialectHelpText}>
+                {"No suggestion? Type freely and press Enter."}
+              </Text>
+              {dialects.length > 0 && (
+                <View style={styles.selectedTags}>
+                  {dialects.map(d => (
+                    <Pressable
+                      key={d}
+                      style={styles.selectedTag}
+                      onPress={() => removeDialect(d)}
+                    >
+                      <Text style={styles.selectedTagText}>{d}</Text>
+                      <Feather name="x" size={13} color={Colors.primary} />
+                    </Pressable>
+                  ))}
+                </View>
+              )}
+            </RNAnimated.View>
+          </ScrollView>
+        </KeyboardAvoidingView>
+        {renderCTA(handleStep1Next, !canContinueStep1, 'Continue')}
         {renderPickerModal(
           showCountryPicker,
           () => setShowCountryPicker(false),
@@ -364,6 +463,17 @@ export default function OnboardingScreen() {
           (c) => { setCountryOfOrigin(c); if (Platform.OS !== 'web') Haptics.selectionAsync(); },
           false,
           'Search countries...',
+        )}
+        {renderPickerModal(
+          showLanguagePicker,
+          () => setShowLanguagePicker(false),
+          languageSearch,
+          setLanguageSearch,
+          filteredLanguages,
+          selectedLanguages,
+          toggleLanguage,
+          true,
+          'Search languages...',
         )}
       </View>
     );
@@ -382,7 +492,7 @@ export default function OnboardingScreen() {
         </View>
         {renderStepNumber()}
         <RNAnimated.ScrollView
-          style={[styles.scrollBody]}
+          style={styles.scrollBody}
           contentContainerStyle={{ paddingBottom: 100 }}
           showsVerticalScrollIndicator={false}
         >
@@ -467,81 +577,11 @@ export default function OnboardingScreen() {
     );
   }
 
-  if (step === 3) {
-    return (
-      <View style={styles.screen}>
-        <LinearGradient colors={['#EFF6FF', '#FFFFFF']} style={StyleSheet.absoluteFill} />
-        <View style={[styles.topBar, { paddingTop: insets.top + webTopInset + 12 }]}>
-          <Pressable onPress={() => animateToStep(2)} style={styles.backBtn} hitSlop={12}>
-            <Feather name="arrow-left" size={22} color="#111827" />
-          </Pressable>
-          <View style={{ flex: 1 }}>{renderProgress()}</View>
-          <View style={{ width: 36 }} />
-        </View>
-        {renderStepNumber()}
-        <RNAnimated.View style={[styles.body, { opacity: fadeAnim, transform: [{ translateY: slideAnim }] }]}>
-          <View style={styles.iconCircle}>
-            <LinearGradient colors={['#DBEAFE', '#BFDBFE']} style={styles.iconGradient}>
-              <Feather name="message-circle" size={28} color="#2563EB" />
-            </LinearGradient>
-          </View>
-          <Text style={styles.headline}>What languages{'\n'}feel like home?</Text>
-          <Text style={styles.subline}>
-            {"We'll match you with community members and services in your languages."}
-          </Text>
-
-          <Pressable
-            style={[styles.dropdownTrigger, selectedLanguages.length > 0 ? styles.dropdownSelected : null]}
-            onPress={() => setShowLanguagePicker(true)}
-          >
-            <Feather name="globe" size={20} color={selectedLanguages.length > 0 ? Colors.primary : '#9CA3AF'} />
-            <Text style={[
-              styles.dropdownText,
-              selectedLanguages.length > 0 ? styles.dropdownTextFilled : null,
-            ]}>
-              {selectedLanguages.length > 0
-                ? `${selectedLanguages.length} language${selectedLanguages.length > 1 ? 's' : ''} selected`
-                : 'Add your languages'}
-            </Text>
-            <Feather name="chevron-down" size={20} color="#9CA3AF" />
-          </Pressable>
-
-          {selectedLanguages.length > 0 && (
-            <View style={styles.selectedTags}>
-              {selectedLanguages.map(lang => (
-                <Pressable
-                  key={lang}
-                  style={styles.selectedTag}
-                  onPress={() => toggleLanguage(lang)}
-                >
-                  <Text style={styles.selectedTagText}>{lang}</Text>
-                  <Feather name="x" size={14} color="#2563EB" />
-                </Pressable>
-              ))}
-            </View>
-          )}
-        </RNAnimated.View>
-        {renderCTA(handleStep3Next, selectedLanguages.length === 0, 'Continue')}
-        {renderPickerModal(
-          showLanguagePicker,
-          () => setShowLanguagePicker(false),
-          languageSearch,
-          setLanguageSearch,
-          filteredLanguages,
-          selectedLanguages,
-          toggleLanguage,
-          true,
-          'Search languages...',
-        )}
-      </View>
-    );
-  }
-
   return (
     <View style={styles.screen}>
       <LinearGradient colors={['#FFF7ED', '#FFFFFF']} style={StyleSheet.absoluteFill} />
       <View style={[styles.topBar, { paddingTop: insets.top + webTopInset + 12 }]}>
-        <Pressable onPress={() => animateToStep(3)} style={styles.backBtn} hitSlop={12}>
+        <Pressable onPress={() => animateToStep(2)} style={styles.backBtn} hitSlop={12}>
           <Feather name="arrow-left" size={22} color="#111827" />
         </Pressable>
         <View style={{ flex: 1 }}>{renderProgress()}</View>
@@ -559,73 +599,69 @@ export default function OnboardingScreen() {
               <Feather name="compass" size={28} color={Colors.primary} />
             </LinearGradient>
           </View>
-          <Text style={styles.headline}>What brings you{'\n'}to VillaGo?</Text>
+          <Text style={styles.headline}>Almost there!</Text>
           <Text style={styles.subline}>
-            VillaGo is where your diaspora community comes together. How would you like to participate?
+            {"How would you like to participate in the VillaGo community?"}
           </Text>
 
           <View style={styles.roleCards}>
             <Pressable
-              style={[
-                styles.roleCard,
-                userType === 'seeker' && styles.roleCardActive,
-              ]}
+              style={[styles.roleCard, userType === 'seeker' && styles.roleCardActive]}
               onPress={() => {
                 if (Platform.OS !== 'web') Haptics.selectionAsync();
                 setUserType('seeker');
               }}
             >
-              <LinearGradient
-                colors={userType === 'seeker' ? ['#DBEAFE', '#EFF6FF'] : ['#F9FAFB', '#F3F4F6']}
-                style={styles.roleIconCircle}
-              >
-                <Feather name="users" size={24} color={userType === 'seeker' ? '#2563EB' : '#9CA3AF'} />
-              </LinearGradient>
-              <Text style={[styles.roleTitle, userType === 'seeker' && { color: '#111827' }]}>
-                Connect with my community
-              </Text>
-              <Text style={styles.roleDesc}>
-                Find events, ask questions, discover trusted professionals from your diaspora
-              </Text>
-              {userType === 'seeker' && (
-                <View style={styles.roleCheckMark}>
-                  <Feather name="check" size={16} color="#FFF" />
+              <View style={styles.roleCardRow}>
+                <View style={[styles.roleIcon, { backgroundColor: '#DBEAFE' }]}>
+                  <Feather name="users" size={20} color="#2563EB" />
                 </View>
-              )}
+                <View style={styles.roleCardContent}>
+                  <Text style={[styles.roleTitle, userType === 'seeker' && { color: '#111827' }]}>
+                    Connect with my community
+                  </Text>
+                  <Text style={styles.roleDesc}>
+                    Events, questions, trusted professionals
+                  </Text>
+                </View>
+                {userType === 'seeker' && (
+                  <View style={styles.roleCheckMark}>
+                    <Feather name="check" size={14} color="#FFF" />
+                  </View>
+                )}
+              </View>
             </Pressable>
 
             <Pressable
-              style={[
-                styles.roleCard,
-                userType === 'vendor' && styles.roleCardActive,
-              ]}
+              style={[styles.roleCard, userType === 'vendor' && styles.roleCardActive]}
               onPress={() => {
                 if (Platform.OS !== 'web') Haptics.selectionAsync();
                 setUserType('vendor');
               }}
             >
-              <LinearGradient
-                colors={userType === 'vendor' ? ['#FEF3C7', '#FDE68A'] : ['#F9FAFB', '#F3F4F6']}
-                style={styles.roleIconCircle}
-              >
-                <Feather name="briefcase" size={24} color={userType === 'vendor' ? '#D97706' : '#9CA3AF'} />
-              </LinearGradient>
-              <Text style={[styles.roleTitle, userType === 'vendor' && { color: '#111827' }]}>
-                Offer my expertise
-              </Text>
-              <Text style={styles.roleDesc}>
-                Share your skills, grow your business within the community you know best
-              </Text>
-              {userType === 'vendor' && (
-                <View style={[styles.roleCheckMark, { backgroundColor: '#D97706' }]}>
-                  <Feather name="check" size={16} color="#FFF" />
+              <View style={styles.roleCardRow}>
+                <View style={[styles.roleIcon, { backgroundColor: '#FEF3C7' }]}>
+                  <Feather name="briefcase" size={20} color="#D97706" />
                 </View>
-              )}
+                <View style={styles.roleCardContent}>
+                  <Text style={[styles.roleTitle, userType === 'vendor' && { color: '#111827' }]}>
+                    Offer my expertise
+                  </Text>
+                  <Text style={styles.roleDesc}>
+                    Share skills, grow your community business
+                  </Text>
+                </View>
+                {userType === 'vendor' && (
+                  <View style={[styles.roleCheckMark, { backgroundColor: '#D97706' }]}>
+                    <Feather name="check" size={14} color="#FFF" />
+                  </View>
+                )}
+              </View>
             </Pressable>
           </View>
 
           <Text style={styles.interestsHeading}>Topics you care about</Text>
-          <Text style={styles.interestsSubheading}>Optional — helps us personalize your feed</Text>
+          <Text style={styles.interestsSubheading}>Optional — helps personalize your feed</Text>
           <View style={styles.interestsWrap}>
             {interestCategories.map(cat => {
               const isSelected = selectedInterests.includes(cat.name);
@@ -638,7 +674,7 @@ export default function OnboardingScreen() {
                   ]}
                   onPress={() => toggleInterest(cat.name)}
                 >
-                  <Feather name={cat.icon as any} size={15} color={isSelected ? cat.color : '#9CA3AF'} />
+                  <Feather name={cat.icon as any} size={14} color={isSelected ? cat.color : '#9CA3AF'} />
                   <Text style={[
                     styles.interestPillText,
                     isSelected && { color: cat.color, fontFamily: 'Inter_600SemiBold' },
@@ -693,105 +729,136 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontFamily: 'Inter_500Medium',
     color: '#9CA3AF',
-    paddingVertical: 8,
-  },
-  body: {
-    flex: 1,
-    paddingHorizontal: 28,
-    paddingTop: 12,
+    paddingVertical: 6,
   },
   scrollBody: {
     flex: 1,
-    paddingHorizontal: 28,
+    paddingHorizontal: 24,
   },
-  iconCircle: {
-    marginBottom: 20,
-  },
-  iconGradient: {
-    width: 60,
-    height: 60,
-    borderRadius: 20,
+  infoBanner: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: 10,
+    backgroundColor: Colors.primary + '08',
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    marginBottom: 24,
   },
-  headline: {
-    fontSize: 30,
-    fontFamily: 'Inter_700Bold',
+  infoBannerText: {
+    flex: 1,
+    fontSize: 14,
+    fontFamily: 'Inter_500Medium',
+    color: Colors.primary,
+    lineHeight: 20,
+  },
+  fieldLabel: {
+    fontSize: 15,
+    fontFamily: 'Inter_600SemiBold',
     color: '#111827',
-    lineHeight: 38,
-    marginBottom: 10,
-    letterSpacing: -0.3,
+    marginBottom: 4,
   },
-  subline: {
-    fontSize: 16,
+  required: {
+    color: Colors.primary,
+  },
+  fieldHint: {
+    fontSize: 13,
     fontFamily: 'Inter_400Regular',
-    color: '#6B7280',
-    lineHeight: 24,
-    marginBottom: 28,
+    color: '#9CA3AF',
+    marginBottom: 10,
   },
   dropdownTrigger: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    paddingHorizontal: 18,
-    height: 56,
-    borderWidth: 1.5,
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    height: 50,
+    borderWidth: 1,
     borderColor: '#E5E7EB',
-    gap: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 4,
-    elevation: 1,
+    gap: 10,
   },
   dropdownSelected: {
     borderColor: Colors.primary + '60',
-    backgroundColor: Colors.primary + '04',
   },
   dropdownText: {
     flex: 1,
-    fontSize: 16,
+    fontSize: 15,
     fontFamily: 'Inter_400Regular',
     color: '#9CA3AF',
   },
   dropdownTextFilled: {
-    color: '#111827',
+    color: Colors.primary,
     fontFamily: 'Inter_500Medium',
   },
-  selectionConfirm: {
+  textInputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    marginTop: 16,
-    paddingHorizontal: 4,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    height: 50,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    gap: 10,
   },
-  selectionConfirmText: {
+  textInputField: {
+    flex: 1,
     fontSize: 15,
-    fontFamily: 'Inter_500Medium',
-    color: Colors.success,
+    fontFamily: 'Inter_400Regular',
+    color: '#111827',
+  },
+  dialectHelpText: {
+    fontSize: 12,
+    fontFamily: 'Inter_400Regular',
+    color: '#9CA3AF',
+    marginTop: 6,
+    marginLeft: 2,
   },
   selectedTags: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
-    marginTop: 16,
+    marginTop: 10,
   },
   selectedTag: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    backgroundColor: '#EFF6FF',
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    backgroundColor: Colors.primary + '10',
     borderRadius: 20,
-    borderWidth: 1,
-    borderColor: '#BFDBFE',
   },
   selectedTagText: {
-    fontSize: 14,
+    fontSize: 13,
     fontFamily: 'Inter_500Medium',
-    color: '#2563EB',
+    color: Colors.primary,
+  },
+  iconCircle: {
+    marginBottom: 16,
+  },
+  iconGradient: {
+    width: 56,
+    height: 56,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headline: {
+    fontSize: 28,
+    fontFamily: 'Inter_700Bold',
+    color: '#111827',
+    lineHeight: 36,
+    marginBottom: 8,
+    letterSpacing: -0.3,
+  },
+  subline: {
+    fontSize: 15,
+    fontFamily: 'Inter_400Regular',
+    color: '#6B7280',
+    lineHeight: 22,
+    marginBottom: 24,
   },
   selectionBar: {
     flexDirection: 'row',
@@ -873,107 +940,106 @@ const styles = StyleSheet.create({
     color: '#6B7280',
   },
   roleCards: {
-    gap: 14,
-    marginBottom: 32,
+    gap: 10,
+    marginBottom: 28,
   },
   roleCard: {
     backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    padding: 20,
+    borderRadius: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
     borderWidth: 1.5,
     borderColor: '#E5E7EB',
-    position: 'relative' as const,
   },
   roleCardActive: {
     borderColor: Colors.primary,
     backgroundColor: Colors.primary + '04',
   },
-  roleIconCircle: {
-    width: 52,
-    height: 52,
-    borderRadius: 16,
+  roleCardRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+  },
+  roleIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 14,
+  },
+  roleCardContent: {
+    flex: 1,
   },
   roleTitle: {
-    fontSize: 17,
+    fontSize: 15,
     fontFamily: 'Inter_600SemiBold',
     color: '#374151',
-    marginBottom: 6,
+    marginBottom: 2,
   },
   roleDesc: {
-    fontSize: 14,
+    fontSize: 13,
     fontFamily: 'Inter_400Regular',
     color: '#9CA3AF',
-    lineHeight: 20,
   },
   roleCheckMark: {
-    position: 'absolute' as const,
-    top: 16,
-    right: 16,
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
     backgroundColor: Colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
   interestsHeading: {
-    fontSize: 17,
+    fontSize: 16,
     fontFamily: 'Inter_600SemiBold',
     color: '#111827',
     marginBottom: 4,
   },
   interestsSubheading: {
-    fontSize: 14,
+    fontSize: 13,
     fontFamily: 'Inter_400Regular',
     color: '#9CA3AF',
-    marginBottom: 14,
+    marginBottom: 12,
   },
   interestsWrap: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 10,
+    gap: 8,
   },
   interestPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 16,
-    paddingVertical: 11,
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
     backgroundColor: '#FFFFFF',
-    borderRadius: 14,
+    borderRadius: 12,
     borderWidth: 1.5,
     borderColor: '#E5E7EB',
   },
   interestPillText: {
-    fontSize: 14,
+    fontSize: 13,
     fontFamily: 'Inter_500Medium',
     color: '#6B7280',
   },
   ctaContainer: {
-    paddingHorizontal: 28,
+    paddingHorizontal: 24,
     paddingTop: 12,
   },
   ctaButton: {
     backgroundColor: Colors.primary,
     borderRadius: 16,
-    paddingVertical: 18,
+    paddingVertical: 16,
+    flexDirection: 'row',
     alignItems: 'center',
-    shadowColor: Colors.primary,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.25,
-    shadowRadius: 12,
-    elevation: 4,
+    justifyContent: 'center',
+    gap: 8,
   },
   ctaDisabled: {
     backgroundColor: '#D1D5DB',
-    shadowOpacity: 0,
-    elevation: 0,
   },
   ctaText: {
-    fontSize: 17,
+    fontSize: 16,
     fontFamily: 'Inter_600SemiBold',
     color: '#FFFFFF',
   },

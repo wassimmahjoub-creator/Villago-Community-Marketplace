@@ -78,7 +78,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
           avatarUrl: user.avatarUrl,
           isOnboarded: user.isOnboarded,
           countryOfOrigin: user.countryOfOrigin,
+          cityOfOrigin: user.cityOfOrigin,
           languages: user.languages,
+          dialects: user.dialects,
           interests: user.interests,
           locationAddress: user.locationAddress,
           communities: userCommunities,
@@ -109,7 +111,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
           avatarUrl: user.avatarUrl,
           isOnboarded: user.isOnboarded,
           countryOfOrigin: user.countryOfOrigin,
+          cityOfOrigin: user.cityOfOrigin,
           languages: user.languages,
+          dialects: user.dialects,
           interests: user.interests,
           locationAddress: user.locationAddress,
           communities: userCommunities,
@@ -189,10 +193,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.put("/api/user/profile", authMiddleware, async (req: AuthRequest, res) => {
     try {
-      const { countryOfOrigin, languages, interests, locationAddress, name } = req.body;
+      const { countryOfOrigin, cityOfOrigin, languages, dialects, interests, locationAddress, name } = req.body;
       const updates: Record<string, any> = {};
       if (countryOfOrigin !== undefined) updates.countryOfOrigin = countryOfOrigin;
+      if (cityOfOrigin !== undefined) updates.cityOfOrigin = cityOfOrigin;
       if (languages !== undefined) updates.languages = languages;
+      if (dialects !== undefined) updates.dialects = dialects;
       if (interests !== undefined) updates.interests = interests;
       if (locationAddress !== undefined) updates.locationAddress = locationAddress;
       if (name !== undefined) updates.name = name;
@@ -211,7 +217,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
           avatarUrl: user.avatarUrl,
           isOnboarded: user.isOnboarded,
           countryOfOrigin: user.countryOfOrigin,
+          cityOfOrigin: user.cityOfOrigin,
           languages: user.languages,
+          dialects: user.dialects,
           interests: user.interests,
           locationAddress: user.locationAddress,
         },
