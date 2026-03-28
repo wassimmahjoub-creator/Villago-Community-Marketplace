@@ -21,7 +21,7 @@ import { apiRequest, apiUpload } from '@/lib/query-client';
 import { useApp } from '@/lib/store';
 import { useToast } from '@/components/Toast';
 import Colors from '@/constants/colors';
-import { COUNTRIES, COMMON_LANGUAGES } from '@/lib/data';
+import { COUNTRIES, COMMON_LANGUAGES, getLanguagesForCountry, getDialectsForCountry } from '@/lib/data';
 
 const LANGUAGE_OPTIONS = [...COMMON_LANGUAGES, 'American Sign Language', 'Other'];
 
@@ -599,7 +599,23 @@ export default function VendorSetupScreen() {
               <SearchableDropdown
                 options={COUNTRIES}
                 selected={countryOfOrigin}
-                onSelect={(c) => { setCountryOfOrigin(c); }}
+                onSelect={(c) => {
+                  setCountryOfOrigin(c);
+                  const suggestedLangs = getLanguagesForCountry(c);
+                  if (suggestedLangs.length > 0) {
+                    setSelectedLanguages(prev => {
+                      const merged = new Set([...prev, ...suggestedLangs.filter(l => LANGUAGE_OPTIONS.includes(l))]);
+                      return Array.from(merged);
+                    });
+                  }
+                  const suggestedDialects = getDialectsForCountry(c);
+                  if (suggestedDialects.length > 0) {
+                    setSelectedDialects(prev => {
+                      const merged = new Set([...prev, ...suggestedDialects]);
+                      return Array.from(merged);
+                    });
+                  }
+                }}
                 isOpen={countryOpen}
                 onToggleOpen={() => { setCountryOpen(!countryOpen); if (!countryOpen) setLanguagesOpen(false); }}
                 placeholder="Select your country..."

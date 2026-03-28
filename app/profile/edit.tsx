@@ -18,7 +18,7 @@ import { apiRequest } from '@/lib/query-client';
 import { useApp } from '@/lib/store';
 import { useToast } from '@/components/Toast';
 import Colors from '@/constants/colors';
-import { COMMUNITY_GROUPS, COMMON_LANGUAGES, SERVICE_CATEGORIES, INTEREST_GROUPS } from '@/lib/data';
+import { COMMUNITY_GROUPS, COMMON_LANGUAGES, SERVICE_CATEGORIES, INTEREST_GROUPS, getLanguagesForCountry, getDialectsForCountry } from '@/lib/data';
 import { useTheme } from '@/lib/theme';
 
 interface CommunityItem {
@@ -128,6 +128,25 @@ export default function EditProfileScreen() {
   const removeDialect = (d: string) => {
     if (Platform.OS !== 'web') Haptics.selectionAsync();
     setDialects(prev => prev.filter(x => x !== d));
+  };
+
+  const handleCountryBlur = () => {
+    const trimmed = countryOfOrigin.trim();
+    if (!trimmed) return;
+    const suggestedLangs = getLanguagesForCountry(trimmed);
+    if (suggestedLangs.length > 0) {
+      setSelectedLanguages(prev => {
+        const merged = new Set([...prev, ...suggestedLangs.filter(l => COMMON_LANGUAGES.includes(l))]);
+        return Array.from(merged);
+      });
+    }
+    const suggestedDialects = getDialectsForCountry(trimmed);
+    if (suggestedDialects.length > 0) {
+      setDialects(prev => {
+        const merged = new Set([...prev, ...suggestedDialects]);
+        return Array.from(merged);
+      });
+    }
   };
 
   const toggleInterest = (catName: string) => {
@@ -294,6 +313,7 @@ export default function EditProfileScreen() {
                 style={[styles.textInput, { color: theme.text, borderColor: theme.border }]}
                 value={countryOfOrigin}
                 onChangeText={setCountryOfOrigin}
+                onBlur={handleCountryBlur}
                 placeholder="Enter your country of origin"
                 placeholderTextColor={theme.textTertiary}
               />

@@ -21,7 +21,7 @@ import { apiRequest } from '@/lib/query-client';
 import { useApp } from '@/lib/store';
 import { useToast } from '@/components/Toast';
 import Colors from '@/constants/colors';
-import { COMMUNITY_GROUPS, COMMON_LANGUAGES, SERVICE_CATEGORIES, INTEREST_GROUPS, COUNTRIES } from '@/lib/data';
+import { COMMUNITY_GROUPS, COMMON_LANGUAGES, SERVICE_CATEGORIES, INTEREST_GROUPS, COUNTRIES, getLanguagesForCountry, getDialectsForCountry } from '@/lib/data';
 
 const TOTAL_STEPS = 3;
 
@@ -456,7 +456,24 @@ export default function OnboardingScreen() {
           setCountrySearch,
           filteredCountries,
           countryOfOrigin,
-          (c) => { setCountryOfOrigin(c); if (Platform.OS !== 'web') Haptics.selectionAsync(); },
+          (c) => {
+            setCountryOfOrigin(c);
+            if (Platform.OS !== 'web') Haptics.selectionAsync();
+            const suggestedLangs = getLanguagesForCountry(c);
+            if (suggestedLangs.length > 0) {
+              setSelectedLanguages(prev => {
+                const merged = new Set([...prev, ...suggestedLangs.filter(l => COMMON_LANGUAGES.includes(l))]);
+                return Array.from(merged);
+              });
+            }
+            const suggestedDialects = getDialectsForCountry(c);
+            if (suggestedDialects.length > 0) {
+              setDialects(prev => {
+                const merged = new Set([...prev, ...suggestedDialects]);
+                return Array.from(merged);
+              });
+            }
+          },
           false,
           'Search countries...',
         )}
