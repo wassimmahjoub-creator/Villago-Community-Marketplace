@@ -42,6 +42,15 @@ export default function ProfileScreen() {
   const communities = currentUser?.communities || [];
   const primaryCommunity = communities.find(c => c.isPrimary);
 
+  const profileFields = [
+    { filled: !!currentUser?.name },
+    { filled: !!currentUser?.countryOfOrigin },
+    { filled: communities.length > 0 },
+    { filled: (currentUser?.languages?.length || 0) > 0 },
+    { filled: (currentUser?.interests?.length || 0) > 0 },
+  ];
+  const completeness = Math.round((profileFields.filter(f => f.filled).length / profileFields.length) * 100);
+
   const menuItems = [
     ...(userType === 'vendor' ? [
       { icon: 'briefcase' as const, label: 'Vendor Profile', route: '/vendor/setup' },
@@ -78,13 +87,45 @@ export default function ProfileScreen() {
               {currentUser.email}
             </Text>
           )}
-          <View style={styles.typeBadge}>
-            <Feather name={userType === 'vendor' ? 'briefcase' : 'search'} size={12} color={Colors.primary} />
-            <Text style={styles.typeText}>
-              {userType === 'vendor' ? 'Service Provider' : 'Service Seeker'}
-            </Text>
+
+          <View style={styles.badgeRow}>
+            <View style={styles.typeBadge}>
+              <Feather name={userType === 'vendor' ? 'briefcase' : 'search'} size={12} color={Colors.primary} />
+              <Text style={styles.typeText}>
+                {userType === 'vendor' ? 'Service Provider' : 'Service Seeker'}
+              </Text>
+            </View>
+            {currentUser?.countryOfOrigin && (
+              <View style={[styles.typeBadge, { backgroundColor: '#F59E0B' + '12' }]}>
+                <Feather name="map-pin" size={12} color="#F59E0B" />
+                <Text style={[styles.typeText, { color: '#F59E0B' }]}>{currentUser.countryOfOrigin}</Text>
+              </View>
+            )}
           </View>
+
+          <Pressable
+            style={[styles.editProfileBtn, { borderColor: theme.border }]}
+            onPress={() => router.push('/profile/edit')}
+          >
+            <Feather name="edit-2" size={14} color={Colors.primary} />
+            <Text style={styles.editProfileText}>Edit Profile</Text>
+          </Pressable>
         </View>
+
+        {completeness < 100 && (
+          <Pressable
+            style={[styles.completenessCard, { backgroundColor: theme.surface, borderColor: theme.border }]}
+            onPress={() => router.push('/profile/edit')}
+          >
+            <View style={styles.completenessRow}>
+              <Text style={[styles.completenessLabel, { color: theme.text }]}>Profile {completeness}% complete</Text>
+              <Feather name="chevron-right" size={16} color={theme.textTertiary} />
+            </View>
+            <View style={[styles.completenessTrack, { backgroundColor: theme.borderLight }]}>
+              <View style={[styles.completenessFill, { width: `${completeness}%` }]} />
+            </View>
+          </Pressable>
+        )}
 
         <View style={[styles.statsRow, { borderColor: theme.border }]}>
           <View style={styles.statItem}>
@@ -121,6 +162,20 @@ export default function ProfileScreen() {
           </View>
         )}
 
+        {(currentUser?.languages?.length || 0) > 0 && (
+          <View style={styles.section}>
+            <Text style={[styles.sectionTitle, { color: theme.text }]}>Languages</Text>
+            <View style={styles.tagRow}>
+              {currentUser?.languages?.map(lang => (
+                <View key={lang} style={[styles.langTag, { backgroundColor: '#3B82F6' + '10', borderColor: '#3B82F6' + '25' }]}>
+                  <Feather name="message-circle" size={12} color="#3B82F6" />
+                  <Text style={[styles.langTagText, { color: '#3B82F6' }]}>{lang}</Text>
+                </View>
+              ))}
+            </View>
+          </View>
+        )}
+
         {communities.length > 0 && (
           <View style={styles.section}>
             <Text style={[styles.sectionTitle, { color: theme.text }]}>My Communities</Text>
@@ -132,6 +187,20 @@ export default function ProfileScreen() {
                   {c.isPrimary && (
                     <View style={[styles.primaryDot, { backgroundColor: c.color }]} />
                   )}
+                </View>
+              ))}
+            </View>
+          </View>
+        )}
+
+        {(currentUser?.interests?.length || 0) > 0 && (
+          <View style={styles.section}>
+            <Text style={[styles.sectionTitle, { color: theme.text }]}>Service Interests</Text>
+            <View style={styles.tagRow}>
+              {currentUser?.interests?.map(interest => (
+                <View key={interest} style={[styles.interestTag, { backgroundColor: Colors.primary + '10', borderColor: Colors.primary + '25' }]}>
+                  <Feather name="compass" size={12} color={Colors.primary} />
+                  <Text style={[styles.interestTagText, { color: Colors.primary }]}>{interest}</Text>
                 </View>
               ))}
             </View>
@@ -195,7 +264,15 @@ const styles = StyleSheet.create({
   userEmail: {
     fontSize: 14,
     fontFamily: 'Inter_400Regular',
-    marginBottom: 8,
+    marginBottom: 10,
+  },
+  badgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    marginBottom: 14,
   },
   typeBadge: {
     flexDirection: 'row',
@@ -211,6 +288,46 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter_500Medium',
     color: Colors.primary,
   },
+  editProfileBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  editProfileText: {
+    fontSize: 14,
+    fontFamily: 'Inter_500Medium',
+    color: Colors.primary,
+  },
+  completenessCard: {
+    marginHorizontal: 20,
+    marginBottom: 16,
+    padding: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+  },
+  completenessRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  completenessLabel: {
+    fontSize: 14,
+    fontFamily: 'Inter_500Medium',
+  },
+  completenessTrack: {
+    height: 5,
+    borderRadius: 3,
+  },
+  completenessFill: {
+    height: 5,
+    borderRadius: 3,
+    backgroundColor: Colors.primary,
+  },
   statsRow: {
     flexDirection: 'row',
     marginHorizontal: 20,
@@ -223,8 +340,29 @@ const styles = StyleSheet.create({
   statNumber: { fontSize: 20, fontFamily: 'Inter_700Bold', marginBottom: 2 },
   statLabel: { fontSize: 12, fontFamily: 'Inter_400Regular' },
   statDivider: { width: 1, height: '100%' },
-  section: { paddingHorizontal: 20, marginBottom: 24 },
+  section: { paddingHorizontal: 20, marginBottom: 20 },
   sectionTitle: { fontSize: 16, fontFamily: 'Inter_600SemiBold', marginBottom: 12 },
+  tagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  langTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  langTagText: { fontSize: 13, fontFamily: 'Inter_500Medium' },
+  interestTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  interestTagText: { fontSize: 13, fontFamily: 'Inter_500Medium' },
   communityTags: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   communityTag: {
     flexDirection: 'row',

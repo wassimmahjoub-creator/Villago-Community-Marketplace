@@ -75,7 +75,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
           email: user.email,
           name: user.name,
           type: user.type,
+          avatarUrl: user.avatarUrl,
           isOnboarded: user.isOnboarded,
+          countryOfOrigin: user.countryOfOrigin,
+          languages: user.languages,
+          interests: user.interests,
+          locationAddress: user.locationAddress,
           communities: userCommunities,
         },
       });
@@ -103,6 +108,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
           type: user.type,
           avatarUrl: user.avatarUrl,
           isOnboarded: user.isOnboarded,
+          countryOfOrigin: user.countryOfOrigin,
+          languages: user.languages,
+          interests: user.interests,
+          locationAddress: user.locationAddress,
           communities: userCommunities,
           vendorProfile,
         },
@@ -136,8 +145,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/user/communities", authMiddleware, async (req: AuthRequest, res) => {
     try {
       const { communityIds, primaryId } = req.body;
-      if (!Array.isArray(communityIds) || communityIds.length === 0 || communityIds.length > 5) {
-        return res.status(400).json({ message: "Select 1 to 5 communities" });
+      if (!Array.isArray(communityIds) || communityIds.length === 0 || communityIds.length > 10) {
+        return res.status(400).json({ message: "Select 1 to 10 communities" });
       }
 
       await storage.setUserCommunities(req.userId!, communityIds, primaryId || null);
@@ -178,6 +187,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.put("/api/user/profile", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const { countryOfOrigin, languages, interests, locationAddress, name } = req.body;
+      const updates: Record<string, any> = {};
+      if (countryOfOrigin !== undefined) updates.countryOfOrigin = countryOfOrigin;
+      if (languages !== undefined) updates.languages = languages;
+      if (interests !== undefined) updates.interests = interests;
+      if (locationAddress !== undefined) updates.locationAddress = locationAddress;
+      if (name !== undefined) updates.name = name;
+
+      const user = await storage.updateUser(req.userId!, updates);
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+
+      return res.json({
+        user: {
+          id: user.id,
+          email: user.email,
+          name: user.name,
+          type: user.type,
+          avatarUrl: user.avatarUrl,
+          isOnboarded: user.isOnboarded,
+          countryOfOrigin: user.countryOfOrigin,
+          languages: user.languages,
+          interests: user.interests,
+          locationAddress: user.locationAddress,
+        },
+      });
+    } catch (err) {
+      console.error("Update profile error:", err);
+      return res.status(500).json({ message: "Failed to update profile" });
+    }
+  });
+
   app.get("/api/user/profile", authMiddleware, async (req: AuthRequest, res) => {
     try {
       const user = await storage.getUser(req.userId!);
@@ -193,35 +237,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         type: user.type,
         avatarUrl: user.avatarUrl,
         isOnboarded: user.isOnboarded,
+        countryOfOrigin: user.countryOfOrigin,
+        languages: user.languages,
+        interests: user.interests,
+        locationAddress: user.locationAddress,
         communities: userCommunities,
         vendorProfile,
       });
     } catch (err) {
       console.error("Profile error:", err);
       return res.status(500).json({ message: "Failed to fetch profile" });
-    }
-  });
-
-  app.put("/api/user/profile", authMiddleware, async (req: AuthRequest, res) => {
-    try {
-      const { name, avatarUrl } = req.body;
-      const updates: Record<string, unknown> = {};
-      if (name) updates.name = name;
-      if (avatarUrl !== undefined) updates.avatarUrl = avatarUrl;
-
-      const user = await storage.updateUser(req.userId!, updates as any);
-      if (!user) return res.status(404).json({ message: "User not found" });
-
-      return res.json({
-        id: user.id,
-        email: user.email,
-        name: user.name,
-        type: user.type,
-        avatarUrl: user.avatarUrl,
-      });
-    } catch (err) {
-      console.error("Update profile error:", err);
-      return res.status(500).json({ message: "Failed to update profile" });
     }
   });
 

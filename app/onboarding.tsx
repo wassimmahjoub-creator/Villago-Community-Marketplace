@@ -19,27 +19,46 @@ import { apiRequest } from '@/lib/query-client';
 import { useApp } from '@/lib/store';
 import { useToast } from '@/components/Toast';
 import Colors from '@/constants/colors';
+import { COMMUNITY_GROUPS, COMMON_LANGUAGES, SERVICE_CATEGORIES } from '@/lib/data';
 
 const { width } = Dimensions.get('window');
+const TOTAL_STEPS = 4;
 
 interface CommunityItem {
   id: string;
   name: string;
-  type: 'nationality' | 'language' | 'identity' | 'life_stage';
+  type: string;
   color: string;
   icon: string;
 }
 
+const COUNTRIES = [
+  'Somalia', 'Ethiopia', 'Nigeria', 'Haiti', 'Jamaica', 'Trinidad & Tobago',
+  'Ghana', 'Kenya', 'DR Congo', 'Cameroon', 'Senegal', 'Eritrea',
+  'India', 'Pakistan', 'Bangladesh', 'Philippines', 'Vietnam', 'China',
+  'Mexico', 'Colombia', 'Venezuela', 'Brazil', 'Cuba', 'El Salvador',
+  'Syria', 'Iraq', 'Afghanistan', 'Iran', 'Lebanon', 'Palestine',
+  'Ukraine', 'Poland', 'Romania', 'Turkey', 'Morocco', 'Algeria',
+  'South Korea', 'Japan', 'Myanmar', 'Nepal', 'Sri Lanka', 'Thailand',
+  'Guatemala', 'Honduras', 'Peru', 'Dominican Republic', 'Ecuador', 'Chile',
+];
+
 export default function OnboardingScreen() {
   const insets = useSafeAreaInsets();
-  const { updateCurrentUser, refreshUser, currentUser } = useApp();
+  const { refreshUser } = useApp();
   const { showToast } = useToast();
+
   const [step, setStep] = useState(1);
+  const [countryOfOrigin, setCountryOfOrigin] = useState('');
+  const [countrySearch, setCountrySearch] = useState('');
   const [communities, setCommunities] = useState<CommunityItem[]>([]);
   const [selectedCommunities, setSelectedCommunities] = useState<string[]>([]);
   const [primaryCommunity, setPrimaryCommunity] = useState<string | null>(null);
+  const [expandedGroups, setExpandedGroups] = useState<string[]>([]);
+  const [selectedLanguages, setSelectedLanguages] = useState<string[]>([]);
+  const [languageSearch, setLanguageSearch] = useState('');
   const [userType, setUserType] = useState<'seeker' | 'vendor' | null>(null);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedInterests, setSelectedInterests] = useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLoadingCommunities, setIsLoadingCommunities] = useState(true);
 
@@ -66,16 +85,23 @@ export default function OnboardingScreen() {
 
   const animateToStep = (nextStep: number) => {
     RNAnimated.parallel([
-      RNAnimated.timing(fadeAnim, { toValue: 0, duration: 200, useNativeDriver: true }),
-      RNAnimated.timing(slideAnim, { toValue: -30, duration: 200, useNativeDriver: true }),
+      RNAnimated.timing(fadeAnim, { toValue: 0, duration: 150, useNativeDriver: true }),
+      RNAnimated.timing(slideAnim, { toValue: -20, duration: 150, useNativeDriver: true }),
     ]).start(() => {
       setStep(nextStep);
-      slideAnim.setValue(30);
+      slideAnim.setValue(20);
       RNAnimated.parallel([
-        RNAnimated.timing(fadeAnim, { toValue: 1, duration: 300, useNativeDriver: true }),
-        RNAnimated.timing(slideAnim, { toValue: 0, duration: 300, useNativeDriver: true }),
+        RNAnimated.timing(fadeAnim, { toValue: 1, duration: 250, useNativeDriver: true }),
+        RNAnimated.timing(slideAnim, { toValue: 0, duration: 250, useNativeDriver: true }),
       ]).start();
     });
+  };
+
+  const toggleGroup = (type: string) => {
+    if (Platform.OS !== 'web') Haptics.selectionAsync();
+    setExpandedGroups(prev =>
+      prev.includes(type) ? prev.filter(g => g !== type) : [...prev, type]
+    );
   };
 
   const toggleCommunity = (id: string) => {
@@ -85,18 +111,40 @@ export default function OnboardingScreen() {
         if (primaryCommunity === id) setPrimaryCommunity(null);
         return prev.filter(c => c !== id);
       }
-      if (prev.length >= 5) return prev;
+      if (prev.length >= 10) return prev;
       if (prev.length === 0) setPrimaryCommunity(id);
       return [...prev, id];
     });
   };
 
-  const setPrimary = (id: string) => {
+  const toggleLanguage = (lang: string) => {
     if (Platform.OS !== 'web') Haptics.selectionAsync();
-    setPrimaryCommunity(id);
+    setSelectedLanguages(prev =>
+      prev.includes(lang) ? prev.filter(l => l !== lang) : [...prev, lang]
+    );
   };
 
-  const handleSaveCommunities = async () => {
+  const toggleInterest = (catName: string) => {
+    if (Platform.OS !== 'web') Haptics.selectionAsync();
+    setSelectedInterests(prev =>
+      prev.includes(catName) ? prev.filter(i => i !== catName) : [...prev, catName]
+    );
+  };
+
+  const handleStep1Next = async () => {
+    if (!countryOfOrigin) return;
+    setIsSubmitting(true);
+    try {
+      await apiRequest('PUT', '/api/user/profile', { countryOfOrigin });
+      animateToStep(2);
+    } catch {
+      showToast('Failed to save', 'error');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleStep2Next = async () => {
     if (selectedCommunities.length === 0) return;
     setIsSubmitting(true);
     try {
@@ -104,9 +152,22 @@ export default function OnboardingScreen() {
         communityIds: selectedCommunities,
         primaryId: primaryCommunity,
       });
-      animateToStep(2);
-    } catch (err) {
+      animateToStep(3);
+    } catch {
       showToast('Failed to save communities', 'error');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleStep3Next = async () => {
+    if (selectedLanguages.length === 0) return;
+    setIsSubmitting(true);
+    try {
+      await apiRequest('PUT', '/api/user/profile', { languages: selectedLanguages });
+      animateToStep(4);
+    } catch {
+      showToast('Failed to save languages', 'error');
     } finally {
       setIsSubmitting(false);
     }
@@ -116,6 +177,7 @@ export default function OnboardingScreen() {
     if (!userType) return;
     setIsSubmitting(true);
     try {
+      await apiRequest('PUT', '/api/user/profile', { interests: selectedInterests });
       await apiRequest('PUT', '/api/user/type', { type: userType });
       if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       await refreshUser();
@@ -126,43 +188,165 @@ export default function OnboardingScreen() {
       } else {
         router.replace('/(tabs)');
       }
-    } catch (err) {
+    } catch {
       showToast('Something went wrong', 'error');
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const filteredCommunities = communities.filter(c =>
-    c.name.toLowerCase().includes(searchQuery.toLowerCase())
+  const filteredCountries = COUNTRIES.filter(c =>
+    c.toLowerCase().includes(countrySearch.toLowerCase())
+  );
+
+  const filteredLanguages = COMMON_LANGUAGES.filter(l =>
+    l.toLowerCase().includes(languageSearch.toLowerCase())
+  );
+
+  const interestCategories = SERVICE_CATEGORIES.filter(c => c.name !== 'More');
+
+  const renderProgressBar = () => (
+    <View style={styles.progressContainer}>
+      {Array.from({ length: TOTAL_STEPS }).map((_, i) => (
+        <View
+          key={i}
+          style={[
+            styles.progressDot,
+            i < step && { backgroundColor: Colors.primary },
+            i === step - 1 && styles.progressDotActive,
+          ]}
+        />
+      ))}
+    </View>
+  );
+
+  const renderBottom = (onPress: () => void, disabled: boolean, label: string) => (
+    <View style={[styles.stepBottom, { paddingBottom: insets.bottom + (Platform.OS === 'web' ? 34 : 16) }]}>
+      <Pressable
+        style={({ pressed }) => [
+          styles.continueButton,
+          (disabled || isSubmitting) && styles.continueButtonDisabled,
+          pressed && !disabled && { transform: [{ scale: 0.98 }] },
+        ]}
+        onPress={onPress}
+        disabled={disabled || isSubmitting}
+      >
+        {isSubmitting ? (
+          <ActivityIndicator color="#FFFFFF" />
+        ) : (
+          <View style={styles.buttonInner}>
+            <Text style={[styles.continueButtonText, disabled && { opacity: 0.5 }]}>
+              {label}
+            </Text>
+            <Feather name="arrow-right" size={20} color="#FFFFFF" style={disabled ? { opacity: 0.5 } : undefined} />
+          </View>
+        )}
+      </Pressable>
+    </View>
   );
 
   if (step === 1) {
     return (
-      <View style={[styles.stepContainer, { backgroundColor: '#F9FAFB' }]}>
-        <View style={[styles.stepHeader, { paddingTop: insets.top + webTopInset + 16 }]}>
+      <View style={[styles.container, { backgroundColor: '#FFFBF8' }]}>
+        <View style={[styles.header, { paddingTop: insets.top + webTopInset + 12 }]}>
           <View style={styles.backPlaceholder} />
-          <View style={styles.progressBar}>
-            <View style={[styles.progressFill, { width: '50%' }]} />
-          </View>
+          {renderProgressBar()}
+          <View style={styles.backPlaceholder} />
         </View>
 
-        <RNAnimated.View style={[styles.stepContent, { opacity: fadeAnim, transform: [{ translateY: slideAnim }] }]}>
-          <Text style={styles.stepTitle}>Which communities do you belong to?</Text>
-          <Text style={styles.stepSubtitle}>
-            Select up to 5. Tap to select, long press to set as primary.
+        <RNAnimated.View style={[styles.content, { opacity: fadeAnim, transform: [{ translateY: slideAnim }] }]}>
+          <View style={styles.stepIndicator}>
+            <View style={[styles.stepIconBg, { backgroundColor: '#FEF3C7' }]}>
+              <Feather name="map-pin" size={24} color="#F59E0B" />
+            </View>
+          </View>
+          <Text style={styles.headline}>Where does your{'\n'}story begin?</Text>
+          <Text style={styles.subtitle}>
+            Your country of origin helps us connect you with your community
           </Text>
 
-          <View style={styles.searchContainer}>
-            <Feather name="search" size={18} color="#9CA3AF" style={styles.searchIcon} />
+          <View style={styles.searchBar}>
+            <Feather name="search" size={18} color="#9CA3AF" />
             <TextInput
               style={styles.searchInput}
-              placeholder="Search communities..."
+              placeholder="Search countries..."
               placeholderTextColor="#9CA3AF"
-              value={searchQuery}
-              onChangeText={setSearchQuery}
+              value={countrySearch}
+              onChangeText={setCountrySearch}
             />
           </View>
+
+          <ScrollView
+            style={styles.listScroll}
+            contentContainerStyle={styles.countryGrid}
+            showsVerticalScrollIndicator={false}
+          >
+            {filteredCountries.map(country => {
+              const isSelected = countryOfOrigin === country;
+              return (
+                <Pressable
+                  key={country}
+                  style={[
+                    styles.countryChip,
+                    isSelected && styles.countryChipSelected,
+                  ]}
+                  onPress={() => {
+                    if (Platform.OS !== 'web') Haptics.selectionAsync();
+                    setCountryOfOrigin(country);
+                  }}
+                >
+                  <Text style={[
+                    styles.countryChipText,
+                    isSelected && styles.countryChipTextSelected,
+                  ]}>
+                    {country}
+                  </Text>
+                  {isSelected && (
+                    <View style={styles.chipCheck}>
+                      <Feather name="check" size={14} color="#FFFFFF" />
+                    </View>
+                  )}
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </RNAnimated.View>
+
+        {renderBottom(handleStep1Next, !countryOfOrigin, 'Continue')}
+      </View>
+    );
+  }
+
+  if (step === 2) {
+    return (
+      <View style={[styles.container, { backgroundColor: '#FFFBF8' }]}>
+        <View style={[styles.header, { paddingTop: insets.top + webTopInset + 12 }]}>
+          <Pressable onPress={() => animateToStep(1)} style={styles.backBtn} hitSlop={12}>
+            <Feather name="arrow-left" size={22} color="#111827" />
+          </Pressable>
+          {renderProgressBar()}
+          <View style={styles.backPlaceholder} />
+        </View>
+
+        <RNAnimated.View style={[styles.content, { opacity: fadeAnim, transform: [{ translateY: slideAnim }] }]}>
+          <View style={styles.stepIndicator}>
+            <View style={[styles.stepIconBg, { backgroundColor: '#F3E8FF' }]}>
+              <Feather name="users" size={24} color="#A855F7" />
+            </View>
+          </View>
+          <Text style={styles.headline}>Find your people</Text>
+          <Text style={styles.subtitle}>
+            Select the communities you identify with. Tap a group to explore.
+          </Text>
+
+          {selectedCommunities.length > 0 && (
+            <View style={styles.selectedBar}>
+              <Text style={styles.selectedBarText}>{selectedCommunities.length} selected</Text>
+              <Pressable onPress={() => { setSelectedCommunities([]); setPrimaryCommunity(null); }}>
+                <Text style={styles.clearText}>Clear all</Text>
+              </Pressable>
+            </View>
+          )}
 
           {isLoadingCommunities ? (
             <View style={styles.loadingContainer}>
@@ -170,225 +354,359 @@ export default function OnboardingScreen() {
             </View>
           ) : (
             <ScrollView
-              style={styles.communityScroll}
-              contentContainerStyle={styles.communityGrid}
+              style={styles.listScroll}
+              contentContainerStyle={{ paddingBottom: 20 }}
               showsVerticalScrollIndicator={false}
             >
-              {filteredCommunities.map(community => {
-                const isSelected = selectedCommunities.includes(community.id);
-                const isPrimary = primaryCommunity === community.id;
+              {COMMUNITY_GROUPS.map(group => {
+                const groupCommunities = communities.filter(c => c.type === group.type);
+                if (groupCommunities.length === 0) return null;
+                const isExpanded = expandedGroups.includes(group.type);
+                const selectedInGroup = groupCommunities.filter(c => selectedCommunities.includes(c.id)).length;
+
                 return (
-                  <Pressable
-                    key={community.id}
-                    style={[
-                      styles.communityCard,
-                      isSelected && { borderColor: community.color, backgroundColor: community.color + '10' },
-                    ]}
-                    onPress={() => toggleCommunity(community.id)}
-                    onLongPress={() => isSelected ? setPrimary(community.id) : undefined}
-                  >
-                    <View style={[styles.communityIconBg, { backgroundColor: community.color + '20' }]}>
-                      <Feather name={community.icon as any} size={20} color={community.color} />
-                    </View>
-                    <Text style={[styles.communityName, isSelected && { color: '#111827', fontFamily: 'Inter_600SemiBold' }]}>
-                      {community.name}
-                    </Text>
-                    {isSelected && (
-                      <View style={[styles.checkBadge, { backgroundColor: community.color }]}>
-                        <Feather name="check" size={12} color="#FFFFFF" />
+                  <View key={group.type} style={styles.groupCard}>
+                    <Pressable
+                      style={styles.groupHeader}
+                      onPress={() => toggleGroup(group.type)}
+                    >
+                      <View style={[styles.groupIconBg, { backgroundColor: group.color + '18' }]}>
+                        <Feather name={group.icon as any} size={18} color={group.color} />
+                      </View>
+                      <View style={styles.groupInfo}>
+                        <Text style={styles.groupLabel}>{group.label}</Text>
+                        <Text style={styles.groupCount}>
+                          {groupCommunities.length} communities
+                          {selectedInGroup > 0 ? ` \u00B7 ${selectedInGroup} joined` : ''}
+                        </Text>
+                      </View>
+                      <Feather
+                        name={isExpanded ? 'chevron-up' : 'chevron-down'}
+                        size={20}
+                        color="#9CA3AF"
+                      />
+                    </Pressable>
+
+                    {isExpanded && (
+                      <View style={styles.groupItems}>
+                        {groupCommunities.map(c => {
+                          const isSelected = selectedCommunities.includes(c.id);
+                          const isPrimary = primaryCommunity === c.id;
+                          return (
+                            <Pressable
+                              key={c.id}
+                              style={[
+                                styles.communityPill,
+                                isSelected && { backgroundColor: group.color + '15', borderColor: group.color + '40' },
+                              ]}
+                              onPress={() => toggleCommunity(c.id)}
+                              onLongPress={() => {
+                                if (isSelected) {
+                                  setPrimaryCommunity(c.id);
+                                  if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                                }
+                              }}
+                            >
+                              <Text style={[
+                                styles.communityPillText,
+                                isSelected && { color: group.color, fontFamily: 'Inter_600SemiBold' },
+                              ]}>
+                                {c.name}
+                              </Text>
+                              {isSelected && (
+                                <View style={[styles.miniCheck, { backgroundColor: group.color }]}>
+                                  <Feather name="check" size={10} color="#FFF" />
+                                </View>
+                              )}
+                              {isPrimary && (
+                                <View style={[styles.primaryTag, { backgroundColor: group.color }]}>
+                                  <Feather name="star" size={8} color="#FFF" />
+                                </View>
+                              )}
+                            </Pressable>
+                          );
+                        })}
                       </View>
                     )}
-                    {isPrimary && (
-                      <View style={styles.primaryBadge}>
-                        <Text style={styles.primaryBadgeText}>Primary</Text>
-                      </View>
-                    )}
-                  </Pressable>
+                  </View>
                 );
               })}
             </ScrollView>
           )}
         </RNAnimated.View>
 
-        <View style={[styles.stepBottom, { paddingBottom: insets.bottom + (Platform.OS === 'web' ? 34 : 16) }]}>
-          {selectedCommunities.length > 0 && (
-            <Text style={styles.selectedCount}>{selectedCommunities.length}/5 selected</Text>
-          )}
-          <Pressable
-            style={({ pressed }) => [
-              styles.continueButton,
-              (selectedCommunities.length === 0 || isSubmitting) && styles.continueButtonDisabled,
-              pressed && selectedCommunities.length > 0 && { transform: [{ scale: 0.98 }] },
-            ]}
-            onPress={handleSaveCommunities}
-            disabled={selectedCommunities.length === 0 || isSubmitting}
-          >
-            {isSubmitting ? (
-              <ActivityIndicator color="#FFFFFF" />
-            ) : (
-              <Text style={[styles.continueButtonText, selectedCommunities.length === 0 && { opacity: 0.5 }]}>
-                Continue
-              </Text>
-            )}
+        {renderBottom(handleStep2Next, selectedCommunities.length === 0, 'Continue')}
+      </View>
+    );
+  }
+
+  if (step === 3) {
+    return (
+      <View style={[styles.container, { backgroundColor: '#FFFBF8' }]}>
+        <View style={[styles.header, { paddingTop: insets.top + webTopInset + 12 }]}>
+          <Pressable onPress={() => animateToStep(2)} style={styles.backBtn} hitSlop={12}>
+            <Feather name="arrow-left" size={22} color="#111827" />
           </Pressable>
+          {renderProgressBar()}
+          <View style={styles.backPlaceholder} />
         </View>
+
+        <RNAnimated.View style={[styles.content, { opacity: fadeAnim, transform: [{ translateY: slideAnim }] }]}>
+          <View style={styles.stepIndicator}>
+            <View style={[styles.stepIconBg, { backgroundColor: '#DBEAFE' }]}>
+              <Feather name="message-circle" size={24} color="#3B82F6" />
+            </View>
+          </View>
+          <Text style={styles.headline}>What languages{'\n'}feel like home?</Text>
+          <Text style={styles.subtitle}>
+            Select all the languages you speak. We'll match you with providers who speak your language.
+          </Text>
+
+          <View style={styles.searchBar}>
+            <Feather name="search" size={18} color="#9CA3AF" />
+            <TextInput
+              style={styles.searchInput}
+              placeholder="Search languages..."
+              placeholderTextColor="#9CA3AF"
+              value={languageSearch}
+              onChangeText={setLanguageSearch}
+            />
+          </View>
+
+          {selectedLanguages.length > 0 && (
+            <View style={styles.selectedBar}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ maxHeight: 36 }}>
+                {selectedLanguages.map(lang => (
+                  <Pressable
+                    key={lang}
+                    style={styles.selectedLangChip}
+                    onPress={() => toggleLanguage(lang)}
+                  >
+                    <Text style={styles.selectedLangText}>{lang}</Text>
+                    <Feather name="x" size={14} color={Colors.primary} />
+                  </Pressable>
+                ))}
+              </ScrollView>
+            </View>
+          )}
+
+          <ScrollView
+            style={styles.listScroll}
+            contentContainerStyle={styles.languageGrid}
+            showsVerticalScrollIndicator={false}
+          >
+            {filteredLanguages.map(lang => {
+              const isSelected = selectedLanguages.includes(lang);
+              return (
+                <Pressable
+                  key={lang}
+                  style={[
+                    styles.langChip,
+                    isSelected && styles.langChipSelected,
+                  ]}
+                  onPress={() => toggleLanguage(lang)}
+                >
+                  <Text style={[
+                    styles.langChipText,
+                    isSelected && styles.langChipTextSelected,
+                  ]}>
+                    {lang}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </RNAnimated.View>
+
+        {renderBottom(handleStep3Next, selectedLanguages.length === 0, 'Continue')}
       </View>
     );
   }
 
   return (
-    <View style={[styles.stepContainer, { backgroundColor: '#F9FAFB' }]}>
-      <View style={[styles.stepHeader, { paddingTop: insets.top + webTopInset + 16 }]}>
-        <Pressable onPress={() => animateToStep(1)} style={styles.backButton}>
-          <Feather name="arrow-left" size={24} color="#111827" />
+    <View style={[styles.container, { backgroundColor: '#FFFBF8' }]}>
+      <View style={[styles.header, { paddingTop: insets.top + webTopInset + 12 }]}>
+        <Pressable onPress={() => animateToStep(3)} style={styles.backBtn} hitSlop={12}>
+          <Feather name="arrow-left" size={22} color="#111827" />
         </Pressable>
-        <View style={styles.progressBar}>
-          <View style={[styles.progressFill, { width: '100%' }]} />
-        </View>
+        {renderProgressBar()}
+        <View style={styles.backPlaceholder} />
       </View>
 
-      <RNAnimated.View style={[styles.stepContent, { opacity: fadeAnim, transform: [{ translateY: slideAnim }] }]}>
-        <Text style={styles.stepTitle}>How will you use VillaGo?</Text>
-        <Text style={styles.stepSubtitle}>You can always change this later.</Text>
-
-        <View style={styles.typeCards}>
-          <Pressable
-            style={[
-              styles.typeCard,
-              userType === 'seeker' && { borderColor: Colors.primary, backgroundColor: Colors.primary + '08' },
-            ]}
-            onPress={() => {
-              if (Platform.OS !== 'web') Haptics.selectionAsync();
-              setUserType('seeker');
-            }}
-          >
-            <View style={[styles.typeIconBg, { backgroundColor: Colors.primary + '15' }]}>
-              <Feather name="search" size={28} color={Colors.primary} />
-            </View>
-            <Text style={styles.typeTitle}>I'm looking for services</Text>
-            <Text style={styles.typeDesc}>Find trusted professionals from your community</Text>
-            {userType === 'seeker' && (
-              <View style={[styles.typeCheck, { backgroundColor: Colors.primary }]}>
-                <Feather name="check" size={16} color="#FFFFFF" />
-              </View>
-            )}
-          </Pressable>
-
-          <Pressable
-            style={[
-              styles.typeCard,
-              userType === 'vendor' && { borderColor: Colors.primary, backgroundColor: Colors.primary + '08' },
-            ]}
-            onPress={() => {
-              if (Platform.OS !== 'web') Haptics.selectionAsync();
-              setUserType('vendor');
-            }}
-          >
-            <View style={[styles.typeIconBg, { backgroundColor: Colors.primary + '15' }]}>
-              <Feather name="briefcase" size={28} color={Colors.primary} />
-            </View>
-            <Text style={styles.typeTitle}>I offer services</Text>
-            <Text style={styles.typeDesc}>Grow your business within your community</Text>
-            <View style={styles.subscriptionBadge}>
-              <Feather name="star" size={10} color={Colors.primary} />
-              <Text style={styles.subscriptionText}>Subscription required later</Text>
-            </View>
-            {userType === 'vendor' && (
-              <View style={[styles.typeCheck, { backgroundColor: Colors.primary }]}>
-                <Feather name="check" size={16} color="#FFFFFF" />
-              </View>
-            )}
-          </Pressable>
+      <RNAnimated.View style={[styles.content, { opacity: fadeAnim, transform: [{ translateY: slideAnim }] }]}>
+        <View style={styles.stepIndicator}>
+          <View style={[styles.stepIconBg, { backgroundColor: Colors.primary + '18' }]}>
+            <Feather name="compass" size={24} color={Colors.primary} />
+          </View>
         </View>
+        <Text style={styles.headline}>How will you{'\n'}use VillaGo?</Text>
+        <Text style={styles.subtitle}>Choose your role and what services interest you.</Text>
+
+        <ScrollView
+          style={styles.listScroll}
+          contentContainerStyle={{ paddingBottom: 20 }}
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={styles.roleCards}>
+            <Pressable
+              style={[
+                styles.roleCard,
+                userType === 'seeker' && { borderColor: Colors.primary, backgroundColor: Colors.primary + '08' },
+              ]}
+              onPress={() => {
+                if (Platform.OS !== 'web') Haptics.selectionAsync();
+                setUserType('seeker');
+              }}
+            >
+              <View style={[styles.roleIconBg, { backgroundColor: '#DBEAFE' }]}>
+                <Feather name="search" size={22} color="#3B82F6" />
+              </View>
+              <View style={styles.roleInfo}>
+                <Text style={styles.roleTitle}>Looking for services</Text>
+                <Text style={styles.roleDesc}>Find trusted community professionals</Text>
+              </View>
+              {userType === 'seeker' && (
+                <View style={[styles.roleCheck, { backgroundColor: Colors.primary }]}>
+                  <Feather name="check" size={14} color="#FFF" />
+                </View>
+              )}
+            </Pressable>
+
+            <Pressable
+              style={[
+                styles.roleCard,
+                userType === 'vendor' && { borderColor: Colors.primary, backgroundColor: Colors.primary + '08' },
+              ]}
+              onPress={() => {
+                if (Platform.OS !== 'web') Haptics.selectionAsync();
+                setUserType('vendor');
+              }}
+            >
+              <View style={[styles.roleIconBg, { backgroundColor: '#FEF3C7' }]}>
+                <Feather name="briefcase" size={22} color="#F59E0B" />
+              </View>
+              <View style={styles.roleInfo}>
+                <Text style={styles.roleTitle}>I offer services</Text>
+                <Text style={styles.roleDesc}>Grow your business in the community</Text>
+              </View>
+              {userType === 'vendor' && (
+                <View style={[styles.roleCheck, { backgroundColor: Colors.primary }]}>
+                  <Feather name="check" size={14} color="#FFF" />
+                </View>
+              )}
+            </Pressable>
+          </View>
+
+          <Text style={styles.interestsLabel}>What services interest you?</Text>
+          <View style={styles.interestsGrid}>
+            {interestCategories.map(cat => {
+              const isSelected = selectedInterests.includes(cat.name);
+              return (
+                <Pressable
+                  key={cat.id}
+                  style={[
+                    styles.interestChip,
+                    isSelected && { backgroundColor: cat.color + '15', borderColor: cat.color + '40' },
+                  ]}
+                  onPress={() => toggleInterest(cat.name)}
+                >
+                  <Feather name={cat.icon as any} size={16} color={isSelected ? cat.color : '#9CA3AF'} />
+                  <Text style={[
+                    styles.interestChipText,
+                    isSelected && { color: cat.color, fontFamily: 'Inter_600SemiBold' },
+                  ]}>
+                    {cat.name}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </ScrollView>
       </RNAnimated.View>
 
-      <View style={[styles.stepBottom, { paddingBottom: insets.bottom + (Platform.OS === 'web' ? 34 : 16) }]}>
-        <Pressable
-          style={({ pressed }) => [
-            styles.continueButton,
-            (!userType || isSubmitting) && styles.continueButtonDisabled,
-            pressed && !!userType && { transform: [{ scale: 0.98 }] },
-          ]}
-          onPress={handleComplete}
-          disabled={!userType || isSubmitting}
-        >
-          {isSubmitting ? (
-            <ActivityIndicator color="#FFFFFF" />
-          ) : (
-            <Text style={[styles.continueButtonText, !userType && { opacity: 0.5 }]}>
-              Get Started
-            </Text>
-          )}
-        </Pressable>
-      </View>
+      {renderBottom(handleComplete, !userType, 'Get Started')}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  stepContainer: {
+  container: {
     flex: 1,
   },
-  stepHeader: {
-    paddingHorizontal: 20,
+  header: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 16,
+    paddingHorizontal: 20,
     paddingBottom: 8,
+    gap: 12,
   },
-  backButton: {
-    width: 40,
-    height: 40,
+  backBtn: {
+    width: 36,
+    height: 36,
     alignItems: 'center',
     justifyContent: 'center',
   },
   backPlaceholder: {
-    width: 40,
-    height: 40,
+    width: 36,
   },
-  progressBar: {
+  progressContainer: {
     flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  progressDot: {
     height: 4,
-    backgroundColor: '#E5E7EB',
-    borderRadius: 2,
-  },
-  progressFill: {
-    height: '100%',
-    backgroundColor: Colors.primary,
-    borderRadius: 2,
-  },
-  stepContent: {
     flex: 1,
-    paddingHorizontal: 20,
-    paddingTop: 24,
+    borderRadius: 2,
+    backgroundColor: '#E5E7EB',
   },
-  stepTitle: {
-    fontSize: 26,
+  progressDotActive: {
+    backgroundColor: Colors.primary,
+    height: 6,
+    borderRadius: 3,
+  },
+  content: {
+    flex: 1,
+    paddingHorizontal: 24,
+    paddingTop: 16,
+  },
+  stepIndicator: {
+    marginBottom: 16,
+  },
+  stepIconBg: {
+    width: 52,
+    height: 52,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headline: {
+    fontSize: 28,
     fontFamily: 'Inter_700Bold',
     color: '#111827',
+    lineHeight: 36,
     marginBottom: 8,
-    lineHeight: 32,
   },
-  stepSubtitle: {
+  subtitle: {
     fontSize: 15,
     fontFamily: 'Inter_400Regular',
     color: '#6B7280',
-    marginBottom: 24,
     lineHeight: 22,
+    marginBottom: 20,
   },
-  searchContainer: {
+  searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
-    borderRadius: 12,
+    borderRadius: 14,
     paddingHorizontal: 14,
     height: 48,
     borderWidth: 1,
     borderColor: '#E5E7EB',
-    marginBottom: 20,
-  },
-  searchIcon: {
-    marginRight: 10,
+    marginBottom: 16,
+    gap: 10,
   },
   searchInput: {
     flex: 1,
@@ -396,78 +714,255 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter_400Regular',
     color: '#111827',
   },
+  listScroll: {
+    flex: 1,
+  },
   loadingContainer: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  communityScroll: {
-    flex: 1,
-  },
-  communityGrid: {
+  countryGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 10,
     paddingBottom: 20,
   },
-  communityCard: {
-    width: (width - 50) / 2,
+  countryChip: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
     backgroundColor: '#FFFFFF',
-    borderRadius: 14,
-    padding: 16,
+    borderRadius: 12,
     borderWidth: 1.5,
     borderColor: '#E5E7EB',
-    position: 'relative',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
-  communityIconBg: {
+  countryChipSelected: {
+    borderColor: Colors.primary,
+    backgroundColor: Colors.primary + '08',
+  },
+  countryChipText: {
+    fontSize: 14,
+    fontFamily: 'Inter_500Medium',
+    color: '#374151',
+  },
+  countryChipTextSelected: {
+    color: Colors.primary,
+    fontFamily: 'Inter_600SemiBold',
+  },
+  chipCheck: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: Colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  selectedBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  selectedBarText: {
+    fontSize: 13,
+    fontFamily: 'Inter_600SemiBold',
+    color: Colors.primary,
+  },
+  clearText: {
+    fontSize: 13,
+    fontFamily: 'Inter_500Medium',
+    color: '#9CA3AF',
+  },
+  groupCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#F3F4F6',
+    marginBottom: 10,
+    overflow: 'hidden',
+  },
+  groupHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 14,
+    gap: 12,
+  },
+  groupIconBg: {
     width: 40,
     height: 40,
     borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 10,
   },
-  communityName: {
+  groupInfo: {
+    flex: 1,
+  },
+  groupLabel: {
+    fontSize: 15,
+    fontFamily: 'Inter_600SemiBold',
+    color: '#111827',
+  },
+  groupCount: {
+    fontSize: 12,
+    fontFamily: 'Inter_400Regular',
+    color: '#9CA3AF',
+    marginTop: 2,
+  },
+  groupItems: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    paddingHorizontal: 14,
+    paddingBottom: 14,
+    gap: 8,
+  },
+  communityPill: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 20,
+    backgroundColor: '#F9FAFB',
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  communityPillText: {
+    fontSize: 13,
+    fontFamily: 'Inter_500Medium',
+    color: '#6B7280',
+  },
+  miniCheck: {
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  primaryTag: {
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  languageGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+    paddingBottom: 20,
+  },
+  langChip: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    borderWidth: 1.5,
+    borderColor: '#E5E7EB',
+  },
+  langChipSelected: {
+    borderColor: '#3B82F6',
+    backgroundColor: '#EFF6FF',
+  },
+  langChipText: {
     fontSize: 14,
     fontFamily: 'Inter_500Medium',
     color: '#374151',
   },
-  checkBadge: {
-    position: 'absolute',
-    top: 10,
-    right: 10,
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  primaryBadge: {
-    marginTop: 6,
-    backgroundColor: Colors.primary + '15',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-    alignSelf: 'flex-start',
-  },
-  primaryBadgeText: {
-    fontSize: 11,
+  langChipTextSelected: {
+    color: '#3B82F6',
     fontFamily: 'Inter_600SemiBold',
-    color: Colors.primary,
   },
-  selectedCount: {
+  selectedLangChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    backgroundColor: Colors.primary + '12',
+    borderRadius: 16,
+    marginRight: 8,
+  },
+  selectedLangText: {
     fontSize: 13,
     fontFamily: 'Inter_500Medium',
     color: Colors.primary,
-    textAlign: 'center',
-    marginBottom: 8,
+  },
+  roleCards: {
+    gap: 12,
+    marginBottom: 24,
+  },
+  roleCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 16,
+    borderWidth: 1.5,
+    borderColor: '#E5E7EB',
+    gap: 14,
+  },
+  roleIconBg: {
+    width: 48,
+    height: 48,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  roleInfo: {
+    flex: 1,
+  },
+  roleTitle: {
+    fontSize: 16,
+    fontFamily: 'Inter_600SemiBold',
+    color: '#111827',
+  },
+  roleDesc: {
+    fontSize: 13,
+    fontFamily: 'Inter_400Regular',
+    color: '#6B7280',
+    marginTop: 2,
+  },
+  roleCheck: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  interestsLabel: {
+    fontSize: 15,
+    fontFamily: 'Inter_600SemiBold',
+    color: '#111827',
+    marginBottom: 12,
+  },
+  interestsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  interestChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: '#E5E7EB',
+  },
+  interestChipText: {
+    fontSize: 14,
+    fontFamily: 'Inter_500Medium',
+    color: '#6B7280',
   },
   stepBottom: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 24,
     paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: '#E5E7EB',
-    backgroundColor: '#F9FAFB',
+    backgroundColor: '#FFFBF8',
   },
   continueButton: {
     backgroundColor: Colors.primary,
@@ -483,62 +978,9 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter_600SemiBold',
     color: '#FFFFFF',
   },
-  typeCards: {
-    gap: 16,
-    marginTop: 8,
-  },
-  typeCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 24,
-    borderWidth: 1.5,
-    borderColor: '#E5E7EB',
-    position: 'relative',
-  },
-  typeIconBg: {
-    width: 56,
-    height: 56,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 16,
-  },
-  typeTitle: {
-    fontSize: 18,
-    fontFamily: 'Inter_600SemiBold',
-    color: '#111827',
-    marginBottom: 6,
-  },
-  typeDesc: {
-    fontSize: 14,
-    fontFamily: 'Inter_400Regular',
-    color: '#6B7280',
-    lineHeight: 20,
-  },
-  typeCheck: {
-    position: 'absolute',
-    top: 16,
-    right: 16,
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  subscriptionBadge: {
+  buttonInner: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    marginTop: 10,
-    backgroundColor: Colors.primary + '10',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8,
-    alignSelf: 'flex-start',
-  },
-  subscriptionText: {
-    fontSize: 11,
-    fontFamily: 'Inter_500Medium',
-    color: Colors.primary,
+    gap: 8,
   },
 });

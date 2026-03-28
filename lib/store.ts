@@ -11,6 +11,10 @@ interface UserData {
   type: 'seeker' | 'vendor' | null;
   avatarUrl: string | null;
   isOnboarded: boolean;
+  countryOfOrigin?: string | null;
+  languages?: string[] | null;
+  interests?: string[] | null;
+  locationAddress?: string | null;
   communities?: Array<{ id: string; name: string; type: string; color: string; icon: string; isPrimary: boolean }>;
   vendorProfile?: any;
 }

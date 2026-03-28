@@ -1183,25 +1183,65 @@ export const storage = new DatabaseStorage();
 
 export async function seedCommunities() {
   const existing = await db.select().from(communities);
-  if (existing.length > 0) return;
 
-  const seedData: Array<{ id: string; name: string; type: "nationality" | "language" | "identity" | "life_stage"; color: string; icon: string }> = [
-    { id: "1", name: "Somali", type: "nationality", color: "#3B82F6", icon: "globe" },
-    { id: "2", name: "Ethiopian", type: "nationality", color: "#3B82F6", icon: "globe" },
-    { id: "3", name: "Nigerian", type: "nationality", color: "#3B82F6", icon: "globe" },
-    { id: "4", name: "Haitian", type: "nationality", color: "#3B82F6", icon: "globe" },
-    { id: "5", name: "French-speaking", type: "language", color: "#22C55E", icon: "message-circle" },
-    { id: "6", name: "Arabic-speaking", type: "language", color: "#22C55E", icon: "message-circle" },
-    { id: "7", name: "Swahili", type: "language", color: "#22C55E", icon: "message-circle" },
-    { id: "8", name: "Spanish-speaking", type: "language", color: "#22C55E", icon: "message-circle" },
-    { id: "9", name: "LGBTQ+", type: "identity", color: "#8B5CF6", icon: "heart" },
-    { id: "10", name: "Muslim", type: "identity", color: "#8B5CF6", icon: "heart" },
-    { id: "11", name: "Christian", type: "identity", color: "#8B5CF6", icon: "heart" },
-    { id: "12", name: "Newcomer", type: "life_stage", color: "#F97316", icon: "compass" },
-    { id: "13", name: "Established", type: "life_stage", color: "#F97316", icon: "compass" },
-    { id: "14", name: "Elder", type: "life_stage", color: "#F97316", icon: "compass" },
+  type CommunityType = "identity" | "indigenous" | "migration" | "diaspora" | "religion" | "life_stage" | "accessibility" | "nationality" | "language";
+  const seedData: Array<{ id: string; name: string; type: CommunityType; color: string; icon: string }> = [
+    { id: "id_lgbtq", name: "LGBTQ+", type: "identity", color: "#A855F7", icon: "heart" },
+    { id: "id_lgbtq_poc", name: "LGBTQ+ People of Color", type: "identity", color: "#A855F7", icon: "heart" },
+    { id: "id_trans", name: "Trans & Non-binary", type: "identity", color: "#A855F7", icon: "heart" },
+    { id: "id_mixed", name: "Mixed Heritage", type: "identity", color: "#A855F7", icon: "globe" },
+
+    { id: "ind_first_nations", name: "First Nations", type: "indigenous", color: "#65A30D", icon: "feather" },
+    { id: "ind_metis", name: "Metis", type: "indigenous", color: "#65A30D", icon: "feather" },
+    { id: "ind_inuit", name: "Inuit", type: "indigenous", color: "#65A30D", icon: "feather" },
+    { id: "ind_intl", name: "Indigenous (International)", type: "indigenous", color: "#65A30D", icon: "feather" },
+
+    { id: "mig_refugee", name: "Refugees", type: "migration", color: "#0EA5E9", icon: "shield" },
+    { id: "mig_asylum", name: "Asylum Seekers", type: "migration", color: "#0EA5E9", icon: "home" },
+    { id: "mig_undoc", name: "Undocumented", type: "migration", color: "#0EA5E9", icon: "unlock" },
+    { id: "mig_temp_worker", name: "Temporary Workers", type: "migration", color: "#0EA5E9", icon: "clock" },
+    { id: "mig_student", name: "International Students", type: "migration", color: "#0EA5E9", icon: "book-open" },
+
+    { id: "dia_black", name: "Black Community", type: "diaspora", color: "#F59E0B", icon: "users" },
+    { id: "dia_afrocarib", name: "Afro-Caribbean", type: "diaspora", color: "#F59E0B", icon: "sun" },
+    { id: "dia_latinx", name: "Latinx / Latino", type: "diaspora", color: "#F59E0B", icon: "sun" },
+    { id: "dia_south_asian", name: "South Asian", type: "diaspora", color: "#F59E0B", icon: "globe" },
+    { id: "dia_east_asian", name: "East Asian", type: "diaspora", color: "#F59E0B", icon: "globe" },
+    { id: "dia_arab", name: "Arab Diaspora", type: "diaspora", color: "#F59E0B", icon: "moon" },
+    { id: "dia_2g", name: "2nd Generation", type: "diaspora", color: "#F59E0B", icon: "trending-up" },
+    { id: "dia_polish", name: "Polish Diaspora", type: "diaspora", color: "#F59E0B", icon: "globe" },
+    { id: "dia_lusophone", name: "Lusophone (Portuguese)", type: "diaspora", color: "#F59E0B", icon: "globe" },
+    { id: "dia_italian", name: "Italian Diaspora", type: "diaspora", color: "#F59E0B", icon: "globe" },
+    { id: "dia_greek", name: "Greek Diaspora", type: "diaspora", color: "#F59E0B", icon: "globe" },
+    { id: "dia_romanian", name: "Romanian Diaspora", type: "diaspora", color: "#F59E0B", icon: "globe" },
+    { id: "dia_ukrainian", name: "Ukrainian Diaspora", type: "diaspora", color: "#F59E0B", icon: "globe" },
+    { id: "dia_roma", name: "Roma Community", type: "diaspora", color: "#F59E0B", icon: "globe" },
+
+    { id: "rel_jewish", name: "Jewish Community", type: "religion", color: "#8B5CF6", icon: "star" },
+    { id: "rel_muslim", name: "Muslim Community", type: "religion", color: "#8B5CF6", icon: "moon" },
+    { id: "rel_christian", name: "Christian Diaspora", type: "religion", color: "#8B5CF6", icon: "heart" },
+    { id: "rel_hindu", name: "Hindu Community", type: "religion", color: "#8B5CF6", icon: "sun" },
+    { id: "rel_sikh", name: "Sikh Community", type: "religion", color: "#8B5CF6", icon: "circle" },
+
+    { id: "ls_elderly", name: "Elderly Immigrants", type: "life_stage", color: "#F97316", icon: "user" },
+    { id: "ls_single_parent", name: "Single Parents", type: "life_stage", color: "#F97316", icon: "users" },
+    { id: "ls_newcomer", name: "Newcomers", type: "life_stage", color: "#F97316", icon: "compass" },
+
+    { id: "acc_disability", name: "People with Disabilities", type: "accessibility", color: "#EC4899", icon: "shield" },
+    { id: "acc_deaf", name: "Deaf & Hard of Hearing", type: "accessibility", color: "#EC4899", icon: "volume-x" },
+    { id: "acc_mental", name: "Mental Health & Immigrants", type: "accessibility", color: "#EC4899", icon: "heart" },
   ];
 
+  if (existing.length > 0) {
+    const existingIds = new Set(existing.map(c => c.id));
+    const newOnes = seedData.filter(c => !existingIds.has(c.id));
+    if (newOnes.length > 0) {
+      await db.insert(communities).values(newOnes).onConflictDoNothing();
+      console.log(`Seeded ${newOnes.length} new communities`);
+    }
+    return;
+  }
+
   await db.insert(communities).values(seedData);
-  console.log("Communities seeded successfully");
+  console.log("Communities seeded successfully (" + seedData.length + " communities)");
 }

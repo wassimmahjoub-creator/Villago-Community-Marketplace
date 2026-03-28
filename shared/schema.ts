@@ -13,6 +13,10 @@ export const users = pgTable("users", {
   type: text("type").$type<"seeker" | "vendor">().default("seeker"),
   avatarUrl: text("avatar_url"),
   isOnboarded: boolean("is_onboarded").default(false),
+  countryOfOrigin: text("country_of_origin"),
+  languages: text("languages").array(),
+  interests: text("interests").array(),
+  locationAddress: text("location_address"),
   reputationScore: integer("reputation_score").default(0),
   bestAnswerCount: integer("best_answer_count").default(0),
   referralCode: text("referral_code").unique(),
@@ -23,7 +27,7 @@ export const users = pgTable("users", {
 export const communities = pgTable("communities", {
   id: varchar("id").primaryKey(),
   name: text("name").notNull(),
-  type: text("type").$type<"nationality" | "language" | "identity" | "life_stage">().notNull(),
+  type: text("type").$type<"identity" | "indigenous" | "migration" | "diaspora" | "religion" | "life_stage" | "accessibility" | "nationality" | "language">().notNull(),
   color: text("color").notNull(),
   icon: text("icon").notNull(),
 });

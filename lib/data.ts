@@ -1,10 +1,32 @@
+export type CommunityType = 'identity' | 'indigenous' | 'migration' | 'diaspora' | 'religion' | 'life_stage' | 'accessibility' | 'nationality' | 'language';
+
 export interface Community {
   id: string;
   name: string;
-  type: 'nationality' | 'language' | 'identity' | 'life_stage';
+  type: CommunityType;
   color: string;
   icon: string;
 }
+
+export const COMMUNITY_GROUPS: { type: CommunityType; label: string; icon: string; color: string }[] = [
+  { type: 'identity', label: 'Identity', icon: 'heart', color: '#A855F7' },
+  { type: 'indigenous', label: 'Indigenous', icon: 'feather', color: '#65A30D' },
+  { type: 'migration', label: 'Migration Status', icon: 'shield', color: '#0EA5E9' },
+  { type: 'diaspora', label: 'Diaspora', icon: 'globe', color: '#F59E0B' },
+  { type: 'religion', label: 'Religion & Culture', icon: 'star', color: '#8B5CF6' },
+  { type: 'life_stage', label: 'Life Stage', icon: 'users', color: '#F97316' },
+  { type: 'accessibility', label: 'Accessibility', icon: 'shield', color: '#EC4899' },
+];
+
+export const COMMON_LANGUAGES = [
+  'English', 'French', 'Spanish', 'Arabic', 'Portuguese', 'Mandarin', 'Cantonese',
+  'Hindi', 'Urdu', 'Bengali', 'Punjabi', 'Tamil', 'Tagalog', 'Vietnamese',
+  'Korean', 'Japanese', 'Somali', 'Swahili', 'Amharic', 'Tigrinya', 'Oromo',
+  'Yoruba', 'Igbo', 'Hausa', 'Twi', 'Wolof', 'Creole (Haitian)', 'Creole (French)',
+  'Turkish', 'Persian (Farsi)', 'Pashto', 'Dari', 'Kurdish', 'Romanian', 'Polish',
+  'Ukrainian', 'Russian', 'Italian', 'Greek', 'German', 'Dutch', 'Gujarati',
+  'Nepali', 'Burmese', 'Thai', 'Khmer', 'Lingala', 'Kirundi', 'Kinyarwanda',
+];
 
 export interface VendorProfile {
   id: string;

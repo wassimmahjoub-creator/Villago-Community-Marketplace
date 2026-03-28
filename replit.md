@@ -18,8 +18,8 @@ VillaGo (villago.io) is a mobile-first community marketplace app that connects d
 - Success: Green #22C55E
 
 ## Database Schema
-- `users`: id (uuid), email, name, password_hash, type (seeker/vendor), avatar_url, is_onboarded, created_at
-- `communities`: id, name, type (nationality/language/identity/life_stage), color, icon
+- `users`: id (uuid), email, name, password_hash, type (seeker/vendor), avatar_url, is_onboarded, country_of_origin, languages[], interests[], location_address, created_at
+- `communities`: id, name, type (identity/indigenous/migration/diaspora/religion/life_stage/accessibility), color, icon
 - `user_communities`: user_id, community_id, is_primary (composite PK)
 - `vendor_profiles`: user_id (FK/PK), business_name, services[] (sub-specialties), languages[], dialects[], country_of_origin, city_of_origin, location_address, hide_full_address, location_lat/lng, phone, whatsapp, photo_url, video_url, is_active, subscription_tier, newcomer_friendly, rating, review_count, professional_order, license_number, created_at
 - `community_confirmations`: id (serial), vendor_id, community_id, confirmed_by_user_id, created_at (unique on vendor+community+user)
@@ -32,7 +32,7 @@ VillaGo (villago.io) is a mobile-first community marketplace app that connects d
 ## Auth Flow
 1. Unauthenticated -> `/welcome` (animated logo, sign up/login buttons)
 2. `/auth/register` or `/auth/login` -> JWT token stored
-3. Authenticated but not onboarded -> `/onboarding` (2 steps: community selection, user type)
+3. Authenticated but not onboarded -> `/onboarding` (4 steps: country of origin, communities, languages, role + interests)
 4. If vendor type -> `/vendor/setup` (business profile form)
 5. Fully onboarded -> `/(tabs)` (main app)
 
@@ -79,7 +79,8 @@ VillaGo (villago.io) is a mobile-first community marketplace app that connects d
 - `/welcome` - Animated welcome screen with sign up/login
 - `/auth/register` - Registration form
 - `/auth/login` - Login form
-- `/onboarding` - 2-step: community selection + user type
+- `/onboarding` - 4-step: country of origin, community selection, languages, role + interests
+- `/profile/edit` - Edit profile (name, country, communities, languages, interests)
 - `/vendor/setup` - Vendor business profile form
 - `/(tabs)/` - Main tab navigation (Home, Explore, Community, Inbox, Profile) — Saved accessible from Profile menu
 - `/(tabs)/messages` - Inbox with Messages/Activity segments (DMs with unread dots, community notifications)
