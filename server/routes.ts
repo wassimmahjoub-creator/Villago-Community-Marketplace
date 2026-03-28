@@ -191,6 +191,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.delete("/api/user/account", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const deleted = await storage.deleteUser(req.userId!);
+      if (!deleted) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      return res.json({ message: "Account deleted successfully" });
+    } catch (err) {
+      console.error("Delete account error:", err);
+      return res.status(500).json({ message: "Failed to delete account" });
+    }
+  });
+
   app.put("/api/user/profile", authMiddleware, async (req: AuthRequest, res) => {
     try {
       const { countryOfOrigin, cityOfOrigin, languages, dialects, interests, locationAddress, name } = req.body;

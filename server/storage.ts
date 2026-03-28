@@ -73,13 +73,18 @@ export class DatabaseStorage implements IStorage {
     return user;
   }
 
-  async updateUser(id: string, data: Partial<Pick<User, "name" | "type" | "avatarUrl" | "isOnboarded">>): Promise<User | undefined> {
+  async updateUser(id: string, data: Partial<Pick<User, "name" | "type" | "avatarUrl" | "isOnboarded" | "countryOfOrigin" | "cityOfOrigin" | "languages" | "dialects" | "interests" | "locationAddress">>): Promise<User | undefined> {
     const [user] = await db
       .update(users)
       .set(data)
       .where(eq(users.id, id))
       .returning();
     return user;
+  }
+
+  async deleteUser(id: string): Promise<boolean> {
+    const result = await db.delete(users).where(eq(users.id, id)).returning();
+    return result.length > 0;
   }
 
   async getCommunities(): Promise<Community[]> {

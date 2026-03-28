@@ -8,6 +8,7 @@ import {
   TextInput,
   Platform,
   ActivityIndicator,
+  Alert,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,7 +18,7 @@ import { apiRequest } from '@/lib/query-client';
 import { useApp } from '@/lib/store';
 import { useToast } from '@/components/Toast';
 import Colors from '@/constants/colors';
-import { COMMUNITY_GROUPS, COMMON_LANGUAGES, SERVICE_CATEGORIES } from '@/lib/data';
+import { COMMUNITY_GROUPS, COMMON_LANGUAGES, SERVICE_CATEGORIES, INTEREST_GROUPS } from '@/lib/data';
 import { useTheme } from '@/lib/theme';
 
 interface CommunityItem {
@@ -31,12 +32,15 @@ interface CommunityItem {
 export default function EditProfileScreen() {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
-  const { currentUser, refreshUser } = useApp();
+  const { currentUser, refreshUser, logout } = useApp();
   const { showToast } = useToast();
 
   const [name, setName] = useState(currentUser?.name || '');
   const [countryOfOrigin, setCountryOfOrigin] = useState(currentUser?.countryOfOrigin || '');
+  const [cityOfOrigin, setCityOfOrigin] = useState(currentUser?.cityOfOrigin || '');
   const [selectedLanguages, setSelectedLanguages] = useState<string[]>(currentUser?.languages || []);
+  const [dialects, setDialects] = useState<string[]>(currentUser?.dialects || []);
+  const [dialectInput, setDialectInput] = useState('');
   const [selectedInterests, setSelectedInterests] = useState<string[]>(currentUser?.interests || []);
   const [communities, setCommunities] = useState<CommunityItem[]>([]);
   const [selectedCommunities, setSelectedCommunities] = useState<string[]>(
@@ -46,8 +50,11 @@ export default function EditProfileScreen() {
     currentUser?.communities?.find(c => c.isPrimary)?.id || null
   );
   const [expandedSections, setExpandedSections] = useState<string[]>([]);
+  const [expandedInterestGroups, setExpandedInterestGroups] = useState<string[]>([]);
   const [isSaving, setIsSaving] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
   const [isLoadingCommunities, setIsLoadingCommunities] = useState(true);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
   const webTopInset = Platform.OS === 'web' ? 67 : 0;
 
@@ -61,7 +68,7 @@ export default function EditProfileScreen() {
       const data = await res.json();
       setCommunities(data.communities);
     } catch {
-      console.error('Failed to fetch communities');
+      showToast('Failed to load communities', 'error');
     } finally {
       setIsLoadingCommunities(false);
     }
@@ -79,6 +86,13 @@ export default function EditProfileScreen() {
   const toggleSection = (section: string) => {
     setExpandedSections(prev =>
       prev.includes(section) ? prev.filter(s => s !== section) : [...prev, section]
+    );
+  };
+
+  const toggleInterestGroup = (groupLabel: string) => {
+    if (Platform.OS !== 'web') Haptics.selectionAsync();
+    setExpandedInterestGroups(prev =>
+      prev.includes(groupLabel) ? prev.filter(g => g !== groupLabel) : [...prev, groupLabel]
     );
   };
 
@@ -102,6 +116,20 @@ export default function EditProfileScreen() {
     );
   };
 
+  const addDialect = () => {
+    const trimmed = dialectInput.trim();
+    if (trimmed && !dialects.includes(trimmed)) {
+      if (Platform.OS !== 'web') Haptics.selectionAsync();
+      setDialects(prev => [...prev, trimmed]);
+    }
+    setDialectInput('');
+  };
+
+  const removeDialect = (d: string) => {
+    if (Platform.OS !== 'web') Haptics.selectionAsync();
+    setDialects(prev => prev.filter(x => x !== d));
+  };
+
   const toggleInterest = (catName: string) => {
     if (Platform.OS !== 'web') Haptics.selectionAsync();
     setSelectedInterests(prev =>
@@ -115,14 +143,19 @@ export default function EditProfileScreen() {
       await apiRequest('PUT', '/api/user/profile', {
         name,
         countryOfOrigin,
+        cityOfOrigin: cityOfOrigin.trim() || null,
         languages: selectedLanguages,
+        dialects,
         interests: selectedInterests,
       });
 
       if (selectedCommunities.length > 0) {
+        const effectivePrimary = primaryCommunity && selectedCommunities.includes(primaryCommunity)
+          ? primaryCommunity
+          : selectedCommunities[0];
         await apiRequest('POST', '/api/user/communities', {
           communityIds: selectedCommunities,
-          primaryId: primaryCommunity,
+          primaryId: effectivePrimary,
         });
       } else {
         const origCommunities = currentUser?.communities || [];
@@ -145,7 +178,36 @@ export default function EditProfileScreen() {
     }
   };
 
-  const interestCategories = SERVICE_CATEGORIES.filter(c => c.name !== 'More');
+  const handleDeleteAccount = async () => {
+    setIsDeleting(true);
+    try {
+      await apiRequest('DELETE', '/api/user/account');
+      if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      await logout();
+      showToast('Account deleted', 'success');
+      router.replace('/welcome');
+    } catch {
+      showToast('Failed to delete account', 'error');
+    } finally {
+      setIsDeleting(false);
+      setShowDeleteConfirm(false);
+    }
+  };
+
+  const confirmDeleteAccount = () => {
+    if (Platform.OS === 'web') {
+      setShowDeleteConfirm(true);
+    } else {
+      Alert.alert(
+        'Delete Account',
+        'This will permanently delete your account and all your data. This action cannot be undone.',
+        [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Delete', style: 'destructive', onPress: handleDeleteAccount },
+        ],
+      );
+    }
+  };
 
   const renderCompletenessBar = () => (
     <View style={[styles.completenessCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
@@ -157,7 +219,7 @@ export default function EditProfileScreen() {
       </View>
       <View style={[styles.completenessTrack, { backgroundColor: theme.borderLight }]}>
         <View style={[styles.completenessFill, {
-          width: `${completeness}%`,
+          width: `${completeness}%` as any,
           backgroundColor: completeness === 100 ? Colors.success : Colors.primary,
         }]} />
       </View>
@@ -207,24 +269,40 @@ export default function EditProfileScreen() {
         </View>
 
         <View style={[styles.section, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-          <Pressable style={styles.sectionHeader} onPress={() => toggleSection('country')}>
+          <Pressable style={styles.sectionHeader} onPress={() => toggleSection('origin')}>
             <View style={styles.sectionHeaderLeft}>
-              <Feather name="map-pin" size={18} color={Colors.primary} />
-              <Text style={[styles.sectionTitle, { color: theme.text }]}>Country of Origin</Text>
+              <Feather name="globe" size={18} color={Colors.primary} />
+              <Text style={[styles.sectionTitle, { color: theme.text }]}>Origin</Text>
             </View>
-            {countryOfOrigin ? (
-              <Text style={[styles.sectionValue, { color: theme.textSecondary }]}>{countryOfOrigin}</Text>
-            ) : (
-              <Feather name="chevron-down" size={18} color={theme.textTertiary} />
-            )}
+            <View style={styles.sectionHeaderRight}>
+              {(countryOfOrigin || cityOfOrigin) && (
+                <Text style={[styles.sectionValue, { color: theme.textSecondary }]} numberOfLines={1}>
+                  {[countryOfOrigin, cityOfOrigin].filter(Boolean).join(', ')}
+                </Text>
+              )}
+              <Feather
+                name={expandedSections.includes('origin') ? 'chevron-up' : 'chevron-down'}
+                size={18}
+                color={theme.textTertiary}
+              />
+            </View>
           </Pressable>
-          {expandedSections.includes('country') && (
+          {expandedSections.includes('origin') && (
             <View style={styles.sectionContent}>
+              <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>Country of origin</Text>
               <TextInput
                 style={[styles.textInput, { color: theme.text, borderColor: theme.border }]}
                 value={countryOfOrigin}
                 onChangeText={setCountryOfOrigin}
                 placeholder="Enter your country of origin"
+                placeholderTextColor={theme.textTertiary}
+              />
+              <Text style={[styles.fieldLabel, { color: theme.textSecondary, marginTop: 14 }]}>City / Region</Text>
+              <TextInput
+                style={[styles.textInput, { color: theme.text, borderColor: theme.border }]}
+                value={cityOfOrigin}
+                onChangeText={setCityOfOrigin}
+                placeholder="e.g., Lagos, Casablanca..."
                 placeholderTextColor={theme.textTertiary}
               />
             </View>
@@ -342,6 +420,63 @@ export default function EditProfileScreen() {
         </View>
 
         <View style={[styles.section, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+          <Pressable style={styles.sectionHeader} onPress={() => toggleSection('dialects')}>
+            <View style={styles.sectionHeaderLeft}>
+              <Feather name="mic" size={18} color="#8B5CF6" />
+              <Text style={[styles.sectionTitle, { color: theme.text }]}>Dialects</Text>
+            </View>
+            <View style={styles.sectionHeaderRight}>
+              {dialects.length > 0 && (
+                <View style={[styles.countBadge, { backgroundColor: '#8B5CF6' + '18' }]}>
+                  <Text style={[styles.countBadgeText, { color: '#8B5CF6' }]}>{dialects.length}</Text>
+                </View>
+              )}
+              <Feather
+                name={expandedSections.includes('dialects') ? 'chevron-up' : 'chevron-down'}
+                size={18}
+                color={theme.textTertiary}
+              />
+            </View>
+          </Pressable>
+          {expandedSections.includes('dialects') && (
+            <View style={styles.sectionContent}>
+              <View style={[styles.dialectInputRow, { borderColor: theme.border }]}>
+                <TextInput
+                  style={[styles.dialectInputField, { color: theme.text }]}
+                  placeholder="Type a dialect and press Enter..."
+                  placeholderTextColor={theme.textTertiary}
+                  value={dialectInput}
+                  onChangeText={setDialectInput}
+                  onSubmitEditing={addDialect}
+                  returnKeyType="done"
+                />
+                {dialectInput.trim().length > 0 && (
+                  <Pressable onPress={addDialect} style={styles.dialectAddBtn}>
+                    <Feather name="plus" size={18} color={Colors.primary} />
+                  </Pressable>
+                )}
+              </View>
+              {dialects.length > 0 && (
+                <View style={[styles.editGroupPills, { marginTop: 10 }]}>
+                  {dialects.map(d => (
+                    <Pressable
+                      key={d}
+                      style={[styles.editPill, { backgroundColor: '#8B5CF6' + '12', borderColor: '#8B5CF6' + '40' }]}
+                      onPress={() => removeDialect(d)}
+                    >
+                      <Text style={[styles.editPillText, { color: '#8B5CF6', fontFamily: 'Inter_600SemiBold' }]}>
+                        {d}
+                      </Text>
+                      <Feather name="x" size={12} color="#8B5CF6" />
+                    </Pressable>
+                  ))}
+                </View>
+              )}
+            </View>
+          )}
+        </View>
+
+        <View style={[styles.section, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           <Pressable style={styles.sectionHeader} onPress={() => toggleSection('interests')}>
             <View style={styles.sectionHeaderLeft}>
               <Feather name="compass" size={18} color={Colors.primary} />
@@ -362,32 +497,91 @@ export default function EditProfileScreen() {
           </Pressable>
           {expandedSections.includes('interests') && (
             <View style={styles.sectionContent}>
-              <View style={styles.editGroupPills}>
-                {interestCategories.map(cat => {
-                  const isSelected = selectedInterests.includes(cat.name);
-                  return (
-                    <Pressable
-                      key={cat.id}
-                      style={[
-                        styles.editPill,
-                        { borderColor: theme.border },
-                        isSelected && { backgroundColor: cat.color + '12', borderColor: cat.color + '40' },
-                      ]}
-                      onPress={() => toggleInterest(cat.name)}
-                    >
-                      <Feather name={cat.icon as any} size={14} color={isSelected ? cat.color : theme.textTertiary} />
-                      <Text style={[
-                        styles.editPillText,
-                        { color: theme.textSecondary },
-                        isSelected && { color: cat.color, fontFamily: 'Inter_600SemiBold' },
-                      ]}>
-                        {cat.name}
-                      </Text>
+              {INTEREST_GROUPS.map(group => {
+                const groupTopics = SERVICE_CATEGORIES.filter(c => c.group === group.label);
+                const isGroupExpanded = expandedInterestGroups.includes(group.label);
+                const selectedCount = groupTopics.filter(t => selectedInterests.includes(t.name)).length;
+                return (
+                  <View key={group.label} style={[styles.interestGroupCard, { borderColor: theme.border }]}>
+                    <Pressable style={styles.interestGroupHeader} onPress={() => toggleInterestGroup(group.label)}>
+                      <View style={[styles.interestGroupDot, { backgroundColor: group.color }]} />
+                      <View style={styles.interestGroupInfo}>
+                        <Text style={[styles.interestGroupName, { color: theme.text }]}>{group.label}</Text>
+                        {selectedCount > 0 && (
+                          <View style={[styles.countBadge, { backgroundColor: group.color + '18' }]}>
+                            <Text style={[styles.countBadgeText, { color: group.color }]}>{selectedCount}</Text>
+                          </View>
+                        )}
+                      </View>
+                      <Feather name={isGroupExpanded ? 'chevron-up' : 'chevron-down'} size={16} color={theme.textTertiary} />
                     </Pressable>
-                  );
-                })}
-              </View>
+                    {isGroupExpanded && (
+                      <View style={[styles.editGroupPills, { paddingHorizontal: 12, paddingBottom: 10 }]}>
+                        {groupTopics.map(cat => {
+                          const isSelected = selectedInterests.includes(cat.name);
+                          return (
+                            <Pressable
+                              key={cat.id}
+                              style={[
+                                styles.editPill,
+                                { borderColor: theme.border },
+                                isSelected && { backgroundColor: group.color + '12', borderColor: group.color + '40' },
+                              ]}
+                              onPress={() => toggleInterest(cat.name)}
+                            >
+                              <Feather name={cat.icon as any} size={13} color={isSelected ? group.color : theme.textTertiary} />
+                              <Text style={[
+                                styles.editPillText,
+                                { color: theme.textSecondary },
+                                isSelected && { color: group.color, fontFamily: 'Inter_600SemiBold' },
+                              ]}>
+                                {cat.name}
+                              </Text>
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+                    )}
+                  </View>
+                );
+              })}
             </View>
+          )}
+        </View>
+
+        <View style={[styles.dangerSection, { borderColor: '#FEE2E2' }]}>
+          <View style={styles.dangerHeader}>
+            <Feather name="alert-triangle" size={18} color="#EF4444" />
+            <Text style={styles.dangerTitle}>Danger Zone</Text>
+          </View>
+          <Text style={styles.dangerDesc}>
+            Deleting your account is permanent. All your data, communities, and conversations will be removed.
+          </Text>
+          {showDeleteConfirm ? (
+            <View style={styles.deleteConfirmRow}>
+              <Pressable
+                style={styles.deleteConfirmCancel}
+                onPress={() => setShowDeleteConfirm(false)}
+              >
+                <Text style={styles.deleteConfirmCancelText}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                style={styles.deleteConfirmBtn}
+                onPress={handleDeleteAccount}
+                disabled={isDeleting}
+              >
+                {isDeleting ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.deleteConfirmBtnText}>Yes, Delete</Text>
+                )}
+              </Pressable>
+            </View>
+          ) : (
+            <Pressable style={styles.deleteBtn} onPress={confirmDeleteAccount}>
+              <Feather name="trash-2" size={16} color="#EF4444" />
+              <Text style={styles.deleteBtnText}>Delete my account</Text>
+            </Pressable>
           )}
         </View>
       </ScrollView>
@@ -485,6 +679,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    flex: 1,
+    justifyContent: 'flex-end',
   },
   sectionTitle: {
     fontSize: 15,
@@ -493,9 +689,15 @@ const styles = StyleSheet.create({
   sectionValue: {
     fontSize: 14,
     fontFamily: 'Inter_500Medium',
+    maxWidth: 150,
   },
   sectionContent: {
     marginTop: 14,
+  },
+  fieldLabel: {
+    fontSize: 13,
+    fontFamily: 'Inter_500Medium',
+    marginBottom: 6,
   },
   countBadge: {
     paddingHorizontal: 8,
@@ -539,5 +741,127 @@ const styles = StyleSheet.create({
   editPillText: {
     fontSize: 13,
     fontFamily: 'Inter_500Medium',
+  },
+  dialectInputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    height: 48,
+  },
+  dialectInputField: {
+    flex: 1,
+    fontSize: 15,
+    fontFamily: 'Inter_400Regular',
+  },
+  dialectAddBtn: {
+    width: 32,
+    height: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 16,
+    backgroundColor: Colors.primary + '12',
+  },
+  interestGroupCard: {
+    borderRadius: 12,
+    borderWidth: 1,
+    marginBottom: 8,
+    overflow: 'hidden',
+  },
+  interestGroupHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    gap: 8,
+  },
+  interestGroupDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  interestGroupInfo: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  interestGroupName: {
+    fontSize: 13,
+    fontFamily: 'Inter_600SemiBold',
+  },
+  dangerSection: {
+    marginHorizontal: 16,
+    marginTop: 12,
+    marginBottom: 24,
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 16,
+    backgroundColor: '#FEF2F2',
+  },
+  dangerHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 8,
+  },
+  dangerTitle: {
+    fontSize: 15,
+    fontFamily: 'Inter_600SemiBold',
+    color: '#EF4444',
+  },
+  dangerDesc: {
+    fontSize: 13,
+    fontFamily: 'Inter_400Regular',
+    color: '#991B1B',
+    lineHeight: 19,
+    marginBottom: 14,
+  },
+  deleteBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#EF4444',
+    backgroundColor: '#FFFFFF',
+  },
+  deleteBtnText: {
+    fontSize: 14,
+    fontFamily: 'Inter_600SemiBold',
+    color: '#EF4444',
+  },
+  deleteConfirmRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  deleteConfirmCancel: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 12,
+    alignItems: 'center',
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#D1D5DB',
+  },
+  deleteConfirmCancelText: {
+    fontSize: 14,
+    fontFamily: 'Inter_600SemiBold',
+    color: '#6B7280',
+  },
+  deleteConfirmBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 12,
+    alignItems: 'center',
+    backgroundColor: '#EF4444',
+  },
+  deleteConfirmBtnText: {
+    fontSize: 14,
+    fontFamily: 'Inter_600SemiBold',
+    color: '#FFFFFF',
   },
 });

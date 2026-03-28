@@ -12,7 +12,9 @@ interface UserData {
   avatarUrl: string | null;
   isOnboarded: boolean;
   countryOfOrigin?: string | null;
+  cityOfOrigin?: string | null;
   languages?: string[] | null;
+  dialects?: string[] | null;
   interests?: string[] | null;
   locationAddress?: string | null;
   communities?: Array<{ id: string; name: string; type: string; color: string; icon: string; isPrimary: boolean }>;
