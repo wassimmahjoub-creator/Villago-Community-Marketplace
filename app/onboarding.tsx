@@ -21,7 +21,7 @@ import { apiRequest } from '@/lib/query-client';
 import { useApp } from '@/lib/store';
 import { useToast } from '@/components/Toast';
 import Colors from '@/constants/colors';
-import { COMMUNITY_GROUPS, COMMON_LANGUAGES, SERVICE_CATEGORIES, INTEREST_GROUPS } from '@/lib/data';
+import { COMMUNITY_GROUPS, COMMON_LANGUAGES, SERVICE_CATEGORIES, INTEREST_GROUPS, COUNTRIES } from '@/lib/data';
 
 const TOTAL_STEPS = 3;
 
@@ -32,17 +32,6 @@ interface CommunityItem {
   color: string;
   icon: string;
 }
-
-const COUNTRIES = [
-  'Afghanistan', 'Algeria', 'Bangladesh', 'Brazil', 'Cameroon', 'Chile',
-  'China', 'Colombia', 'Cuba', 'Dominican Republic', 'DR Congo', 'Ecuador',
-  'El Salvador', 'Eritrea', 'Ethiopia', 'Ghana', 'Guatemala', 'Haiti',
-  'Honduras', 'India', 'Iran', 'Iraq', 'Jamaica', 'Japan', 'Kenya',
-  'Lebanon', 'Mexico', 'Morocco', 'Myanmar', 'Nepal', 'Nigeria',
-  'Pakistan', 'Palestine', 'Peru', 'Philippines', 'Poland', 'Romania',
-  'Senegal', 'Somalia', 'South Korea', 'Sri Lanka', 'Syria', 'Thailand',
-  'Trinidad & Tobago', 'Turkey', 'Ukraine', 'Venezuela', 'Vietnam',
-];
 
 export default function OnboardingScreen() {
   const insets = useSafeAreaInsets();

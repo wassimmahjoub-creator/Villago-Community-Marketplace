@@ -25,36 +25,9 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { useTheme } from '@/lib/theme';
 import { VendorSearchCard } from '@/components/VendorCard';
 import { AnimatedListItem } from '@/components/AnimatedList';
-import { SERVICE_CATEGORIES } from '@/lib/data';
+import { SERVICE_CATEGORIES, COUNTRIES } from '@/lib/data';
 import Colors from '@/constants/colors';
 import { apiRequest, getApiUrl, getAuthToken } from '@/lib/query-client';
-
-const COUNTRIES = [
-  'Afghanistan','Albania','Algeria','Angola','Argentina','Armenia','Australia','Austria','Azerbaijan',
-  'Bahrain','Bangladesh','Belarus','Belgium','Benin','Bolivia','Bosnia & Herzegovina','Brazil','Bulgaria','Burkina Faso','Burundi',
-  'Cambodia','Cameroon','Canada','Central African Republic','Chad','Chile','China','Colombia','Comoros','Congo (DRC)','Congo (Republic)','Costa Rica','Croatia','Cuba','Cyprus','Czech Republic',
-  'Denmark','Djibouti','Dominican Republic',
-  'Ecuador','Egypt','El Salvador','Equatorial Guinea','Eritrea','Estonia','Eswatini','Ethiopia',
-  'Finland','France',
-  'Gabon','Gambia','Georgia','Germany','Ghana','Greece','Guatemala','Guinea','Guinea-Bissau','Guyana',
-  'Haiti','Honduras','Hungary',
-  'India','Indonesia','Iran','Iraq','Ireland','Israel','Italy','Ivory Coast',
-  'Jamaica','Japan','Jordan',
-  'Kazakhstan','Kenya','Kosovo','Kuwait','Kyrgyzstan',
-  'Laos','Latvia','Lebanon','Lesotho','Liberia','Libya','Lithuania',
-  'Madagascar','Malawi','Malaysia','Mali','Mauritania','Mauritius','Mexico','Moldova','Mongolia','Montenegro','Morocco','Mozambique','Myanmar',
-  'Namibia','Nepal','Netherlands','New Zealand','Nicaragua','Niger','Nigeria','North Korea','North Macedonia','Norway',
-  'Oman',
-  'Pakistan','Palestine','Panama','Paraguay','Peru','Philippines','Poland','Portugal',
-  'Qatar',
-  'Romania','Russia','Rwanda',
-  'Saudi Arabia','Senegal','Serbia','Sierra Leone','Singapore','Slovakia','Slovenia','Somalia','South Africa','South Korea','South Sudan','Spain','Sri Lanka','Sudan','Sweden','Switzerland','Syria',
-  'Taiwan','Tajikistan','Tanzania','Thailand','Togo','Trinidad & Tobago','Tunisia','Turkey','Turkmenistan',
-  'Uganda','Ukraine','United Arab Emirates','United Kingdom','United States','Uruguay','Uzbekistan',
-  'Venezuela','Vietnam',
-  'Yemen',
-  'Zambia','Zimbabwe',
-];
 
 const SORT_OPTIONS = [
   { key: 'best_match', label: 'Best Match' },
