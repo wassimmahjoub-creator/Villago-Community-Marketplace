@@ -21,7 +21,7 @@ import { apiRequest } from '@/lib/query-client';
 import { useApp } from '@/lib/store';
 import { useToast } from '@/components/Toast';
 import Colors from '@/constants/colors';
-import { COMMUNITY_GROUPS, COMMON_LANGUAGES, SERVICE_CATEGORIES } from '@/lib/data';
+import { COMMUNITY_GROUPS, COMMON_LANGUAGES, SERVICE_CATEGORIES, INTEREST_GROUPS } from '@/lib/data';
 
 const TOTAL_STEPS = 3;
 
@@ -67,6 +67,7 @@ export default function OnboardingScreen() {
   const [selectedInterests, setSelectedInterests] = useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLoadingCommunities, setIsLoadingCommunities] = useState(true);
+  const [expandedInterestGroups, setExpandedInterestGroups] = useState<string[]>(['Settling In']);
 
   const fadeAnim = useRef(new RNAnimated.Value(1)).current;
   const slideAnim = useRef(new RNAnimated.Value(0)).current;
@@ -147,6 +148,13 @@ export default function OnboardingScreen() {
     setDialects(prev => prev.filter(x => x !== d));
   };
 
+  const toggleInterestGroup = (groupLabel: string) => {
+    if (Platform.OS !== 'web') Haptics.selectionAsync();
+    setExpandedInterestGroups(prev =>
+      prev.includes(groupLabel) ? prev.filter(g => g !== groupLabel) : [...prev, groupLabel]
+    );
+  };
+
   const toggleInterest = (catName: string) => {
     if (Platform.OS !== 'web') Haptics.selectionAsync();
     setSelectedInterests(prev =>
@@ -215,7 +223,6 @@ export default function OnboardingScreen() {
   const filteredLanguages = COMMON_LANGUAGES.filter(l =>
     l.toLowerCase().includes(languageSearch.toLowerCase())
   );
-  const interestCategories = SERVICE_CATEGORIES.filter(c => c.name !== 'More');
 
   const canContinueStep1 = countryOfOrigin.length > 0 && selectedLanguages.length > 0;
 
@@ -645,10 +652,10 @@ export default function OnboardingScreen() {
                 </View>
                 <View style={styles.roleCardContent}>
                   <Text style={[styles.roleTitle, userType === 'vendor' && { color: '#111827' }]}>
-                    Offer my expertise
+                    Offer my services
                   </Text>
                   <Text style={styles.roleDesc}>
-                    Share skills, grow your community business
+                    List your business, reach your community
                   </Text>
                 </View>
                 {userType === 'vendor' && (
@@ -660,29 +667,53 @@ export default function OnboardingScreen() {
             </Pressable>
           </View>
 
-          <Text style={styles.interestsHeading}>Topics you care about</Text>
-          <Text style={styles.interestsSubheading}>Optional — helps personalize your feed</Text>
-          <View style={styles.interestsWrap}>
-            {interestCategories.map(cat => {
-              const isSelected = selectedInterests.includes(cat.name);
-              return (
-                <Pressable
-                  key={cat.id}
-                  style={[
-                    styles.interestPill,
-                    isSelected && { backgroundColor: cat.color + '12', borderColor: cat.color },
-                  ]}
-                  onPress={() => toggleInterest(cat.name)}
-                >
-                  <Feather name={cat.icon as any} size={14} color={isSelected ? cat.color : '#9CA3AF'} />
-                  <Text style={[
-                    styles.interestPillText,
-                    isSelected && { color: cat.color, fontFamily: 'Inter_600SemiBold' },
-                  ]}>{cat.name}</Text>
+          <Text style={styles.interestsHeading}>{"What topics matter to you?"}</Text>
+          <Text style={styles.interestsSubheading}>{"Select all that apply — this shapes your feed and recommendations"}</Text>
+
+          {INTEREST_GROUPS.map(group => {
+            const groupTopics = SERVICE_CATEGORIES.filter(c => c.group === group.label);
+            const isExpanded = expandedInterestGroups.includes(group.label);
+            const selectedCount = groupTopics.filter(t => selectedInterests.includes(t.name)).length;
+            return (
+              <View key={group.label} style={styles.interestGroupCard}>
+                <Pressable style={styles.interestGroupHeader} onPress={() => toggleInterestGroup(group.label)}>
+                  <View style={[styles.interestGroupDot, { backgroundColor: group.color }]} />
+                  <View style={styles.interestGroupInfo}>
+                    <Text style={styles.interestGroupName}>{group.label}</Text>
+                    {selectedCount > 0 && (
+                      <View style={[styles.interestGroupBadge, { backgroundColor: group.color + '18' }]}>
+                        <Text style={[styles.interestGroupBadgeText, { color: group.color }]}>{selectedCount}</Text>
+                      </View>
+                    )}
+                  </View>
+                  <Feather name={isExpanded ? 'chevron-up' : 'chevron-down'} size={18} color="#9CA3AF" />
                 </Pressable>
-              );
-            })}
-          </View>
+                {isExpanded && (
+                  <View style={styles.interestGroupPills}>
+                    {groupTopics.map(cat => {
+                      const isSelected = selectedInterests.includes(cat.name);
+                      return (
+                        <Pressable
+                          key={cat.id}
+                          style={[
+                            styles.interestPill,
+                            isSelected && { backgroundColor: group.color + '12', borderColor: group.color },
+                          ]}
+                          onPress={() => toggleInterest(cat.name)}
+                        >
+                          <Feather name={cat.icon as any} size={13} color={isSelected ? group.color : '#9CA3AF'} />
+                          <Text style={[
+                            styles.interestPillText,
+                            isSelected && { color: group.color, fontFamily: 'Inter_600SemiBold' },
+                          ]}>{cat.name}</Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                )}
+              </View>
+            );
+          })}
         </RNAnimated.View>
       </RNAnimated.ScrollView>
       {renderCTA(handleComplete, !userType, 'Get Started')}
@@ -999,26 +1030,68 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontFamily: 'Inter_400Regular',
     color: '#9CA3AF',
-    marginBottom: 12,
+    marginBottom: 14,
   },
-  interestsWrap: {
+  interestGroupCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    marginBottom: 8,
+    borderWidth: 1,
+    borderColor: '#F3F4F6',
+    overflow: 'hidden',
+  },
+  interestGroupHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    gap: 10,
+  },
+  interestGroupDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  interestGroupInfo: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  interestGroupName: {
+    fontSize: 14,
+    fontFamily: 'Inter_600SemiBold',
+    color: '#111827',
+  },
+  interestGroupBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 6,
+  },
+  interestGroupBadgeText: {
+    fontSize: 11,
+    fontFamily: 'Inter_600SemiBold',
+  },
+  interestGroupPills: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingBottom: 12,
   },
   interestPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 12,
-    borderWidth: 1.5,
+    gap: 5,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    backgroundColor: '#F9FAFB',
+    borderRadius: 20,
+    borderWidth: 1,
     borderColor: '#E5E7EB',
   },
   interestPillText: {
-    fontSize: 13,
+    fontSize: 12,
     fontFamily: 'Inter_500Medium',
     color: '#6B7280',
   },

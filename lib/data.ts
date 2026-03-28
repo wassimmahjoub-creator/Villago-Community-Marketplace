@@ -67,6 +67,7 @@ export interface ServiceCategory {
   icon: string;
   iconFamily: string;
   color: string;
+  group?: string;
 }
 
 export const COMMUNITIES: Community[] = [
@@ -87,14 +88,40 @@ export const COMMUNITIES: Community[] = [
 ];
 
 export const SERVICE_CATEGORIES: ServiceCategory[] = [
-  { id: '1', name: 'Health', icon: 'heart', iconFamily: 'Feather', color: '#3B82F6' },
-  { id: '2', name: 'Legal', icon: 'briefcase', iconFamily: 'Feather', color: '#F59E0B' },
-  { id: '3', name: 'Home', icon: 'tool', iconFamily: 'Feather', color: '#22C55E' },
-  { id: '4', name: 'Food', icon: 'coffee', iconFamily: 'Feather', color: '#F97316' },
-  { id: '5', name: 'Finance', icon: 'dollar-sign', iconFamily: 'Feather', color: '#10B981' },
-  { id: '6', name: 'Education', icon: 'book', iconFamily: 'Feather', color: '#F08C6A' },
-  { id: '7', name: 'Beauty', icon: 'scissors', iconFamily: 'Feather', color: '#EC4899' },
-  { id: '8', name: 'More', icon: 'grid', iconFamily: 'Feather', color: '#6B7280' },
+  { id: '1', name: 'Immigration & Visas', icon: 'file-text', iconFamily: 'Feather', color: '#3B82F6', group: 'Settling In' },
+  { id: '2', name: 'Housing & Rentals', icon: 'home', iconFamily: 'Feather', color: '#3B82F6', group: 'Settling In' },
+  { id: '3', name: 'Jobs & Careers', icon: 'briefcase', iconFamily: 'Feather', color: '#3B82F6', group: 'Settling In' },
+  { id: '4', name: 'Language Help', icon: 'message-circle', iconFamily: 'Feather', color: '#3B82F6', group: 'Settling In' },
+  { id: '5', name: 'Healthcare', icon: 'heart', iconFamily: 'Feather', color: '#22C55E', group: 'Health & Wellness' },
+  { id: '6', name: 'Mental Health', icon: 'smile', iconFamily: 'Feather', color: '#22C55E', group: 'Health & Wellness' },
+  { id: '7', name: 'Fitness & Wellness', icon: 'activity', iconFamily: 'Feather', color: '#22C55E', group: 'Health & Wellness' },
+  { id: '8', name: 'Legal Aid', icon: 'shield', iconFamily: 'Feather', color: '#F59E0B', group: 'Professional Services' },
+  { id: '9', name: 'Finance & Banking', icon: 'dollar-sign', iconFamily: 'Feather', color: '#F59E0B', group: 'Professional Services' },
+  { id: '10', name: 'Money Transfers', icon: 'send', iconFamily: 'Feather', color: '#F59E0B', group: 'Professional Services' },
+  { id: '11', name: 'Tax & Accounting', icon: 'clipboard', iconFamily: 'Feather', color: '#F59E0B', group: 'Professional Services' },
+  { id: '12', name: 'Education & Tutoring', icon: 'book', iconFamily: 'Feather', color: '#F08C6A', group: 'Family & Education' },
+  { id: '13', name: 'Childcare & Parenting', icon: 'users', iconFamily: 'Feather', color: '#F08C6A', group: 'Family & Education' },
+  { id: '14', name: 'Schools & Programs', icon: 'book-open', iconFamily: 'Feather', color: '#F08C6A', group: 'Family & Education' },
+  { id: '15', name: 'Cultural Food & Grocery', icon: 'coffee', iconFamily: 'Feather', color: '#F97316', group: 'Culture & Lifestyle' },
+  { id: '16', name: 'Beauty & Hair', icon: 'scissors', iconFamily: 'Feather', color: '#EC4899', group: 'Culture & Lifestyle' },
+  { id: '17', name: 'Cultural Events', icon: 'calendar', iconFamily: 'Feather', color: '#F97316', group: 'Culture & Lifestyle' },
+  { id: '18', name: 'Religious Services', icon: 'star', iconFamily: 'Feather', color: '#8B5CF6', group: 'Culture & Lifestyle' },
+  { id: '19', name: 'Home Services', icon: 'tool', iconFamily: 'Feather', color: '#10B981', group: 'Daily Life' },
+  { id: '20', name: 'Transportation', icon: 'truck', iconFamily: 'Feather', color: '#10B981', group: 'Daily Life' },
+  { id: '21', name: 'Technology & IT', icon: 'monitor', iconFamily: 'Feather', color: '#10B981', group: 'Daily Life' },
+  { id: '22', name: 'Entrepreneurship', icon: 'trending-up', iconFamily: 'Feather', color: '#A855F7', group: 'Business & Growth' },
+  { id: '23', name: 'Networking', icon: 'link', iconFamily: 'Feather', color: '#A855F7', group: 'Business & Growth' },
+  { id: '24', name: 'Community Support', icon: 'heart', iconFamily: 'Feather', color: '#A855F7', group: 'Business & Growth' },
+];
+
+export const INTEREST_GROUPS: { label: string; color: string; icon: string }[] = [
+  { label: 'Settling In', color: '#3B82F6', icon: 'compass' },
+  { label: 'Health & Wellness', color: '#22C55E', icon: 'heart' },
+  { label: 'Professional Services', color: '#F59E0B', icon: 'briefcase' },
+  { label: 'Family & Education', color: '#F08C6A', icon: 'book-open' },
+  { label: 'Culture & Lifestyle', color: '#F97316', icon: 'music' },
+  { label: 'Daily Life', color: '#10B981', icon: 'home' },
+  { label: 'Business & Growth', color: '#A855F7', icon: 'trending-up' },
 ];
 
 export const VENDORS: VendorProfile[] = [
