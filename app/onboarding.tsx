@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -8,7 +8,6 @@ import {
   TextInput,
   Platform,
   ActivityIndicator,
-  Animated as RNAnimated,
   Modal,
   KeyboardAvoidingView,
 } from 'react-native';
@@ -58,8 +57,6 @@ export default function OnboardingScreen() {
   const [isLoadingCommunities, setIsLoadingCommunities] = useState(true);
   const [expandedInterestGroups, setExpandedInterestGroups] = useState<string[]>(['Settling In']);
 
-  const fadeAnim = useRef(new RNAnimated.Value(1)).current;
-  const slideAnim = useRef(new RNAnimated.Value(0)).current;
 
   const webTopInset = Platform.OS === 'web' ? 67 : 0;
 
@@ -80,17 +77,7 @@ export default function OnboardingScreen() {
   };
 
   const animateToStep = (nextStep: number) => {
-    RNAnimated.parallel([
-      RNAnimated.timing(fadeAnim, { toValue: 0, duration: 150, useNativeDriver: false }),
-      RNAnimated.timing(slideAnim, { toValue: -20, duration: 150, useNativeDriver: false }),
-    ]).start(() => {
-      setStep(nextStep);
-      slideAnim.setValue(20);
-      RNAnimated.parallel([
-        RNAnimated.timing(fadeAnim, { toValue: 1, duration: 250, useNativeDriver: false }),
-        RNAnimated.timing(slideAnim, { toValue: 0, duration: 250, useNativeDriver: false }),
-      ]).start();
-    });
+    setStep(nextStep);
   };
 
   const toggleGroup = (type: string) => {
@@ -341,7 +328,7 @@ export default function OnboardingScreen() {
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
           >
-            <RNAnimated.View style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}>
+            <View>
               <View style={styles.infoBanner}>
                 <Feather name="globe" size={16} color={Colors.primary} />
                 <Text style={styles.infoBannerText}>
@@ -445,7 +432,7 @@ export default function OnboardingScreen() {
                   ))}
                 </View>
               )}
-            </RNAnimated.View>
+            </View>
           </ScrollView>
         </KeyboardAvoidingView>
         {renderCTA(handleStep1Next, !canContinueStep1, 'Continue')}
@@ -504,12 +491,12 @@ export default function OnboardingScreen() {
           <View style={{ width: 36 }} />
         </View>
         {renderStepNumber()}
-        <RNAnimated.ScrollView
+        <ScrollView
           style={styles.scrollBody}
           contentContainerStyle={{ paddingBottom: 100 }}
           showsVerticalScrollIndicator={false}
         >
-          <RNAnimated.View style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}>
+          <View>
             <View style={styles.iconCircle}>
               <LinearGradient colors={['#F3E8FF', '#E9D5FF']} style={styles.iconGradient}>
                 <Feather name="users" size={28} color="#7C3AED" />
@@ -583,8 +570,8 @@ export default function OnboardingScreen() {
                 );
               })
             )}
-          </RNAnimated.View>
-        </RNAnimated.ScrollView>
+          </View>
+        </ScrollView>
         {renderCTA(handleStep2Next, selectedCommunities.length === 0, 'Continue')}
       </View>
     );
@@ -601,12 +588,12 @@ export default function OnboardingScreen() {
         <View style={{ width: 36 }} />
       </View>
       {renderStepNumber()}
-      <RNAnimated.ScrollView
+      <ScrollView
         style={styles.scrollBody}
         contentContainerStyle={{ paddingBottom: 100 }}
         showsVerticalScrollIndicator={false}
       >
-        <RNAnimated.View style={{ opacity: fadeAnim, transform: [{ translateY: slideAnim }] }}>
+        <View>
           <View style={styles.iconCircle}>
             <LinearGradient colors={[Colors.primary + '25', Colors.primary + '15']} style={styles.iconGradient}>
               <Feather name="compass" size={28} color={Colors.primary} />
@@ -720,8 +707,8 @@ export default function OnboardingScreen() {
               </View>
             );
           })}
-        </RNAnimated.View>
-      </RNAnimated.ScrollView>
+        </View>
+      </ScrollView>
       {renderCTA(handleComplete, !userType, 'Get Started')}
     </View>
   );
