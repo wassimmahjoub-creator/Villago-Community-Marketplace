@@ -81,14 +81,14 @@ export default function OnboardingScreen() {
 
   const animateToStep = (nextStep: number) => {
     RNAnimated.parallel([
-      RNAnimated.timing(fadeAnim, { toValue: 0, duration: 150, useNativeDriver: true }),
-      RNAnimated.timing(slideAnim, { toValue: -20, duration: 150, useNativeDriver: true }),
+      RNAnimated.timing(fadeAnim, { toValue: 0, duration: 150, useNativeDriver: false }),
+      RNAnimated.timing(slideAnim, { toValue: -20, duration: 150, useNativeDriver: false }),
     ]).start(() => {
       setStep(nextStep);
       slideAnim.setValue(20);
       RNAnimated.parallel([
-        RNAnimated.timing(fadeAnim, { toValue: 1, duration: 250, useNativeDriver: true }),
-        RNAnimated.timing(slideAnim, { toValue: 0, duration: 250, useNativeDriver: true }),
+        RNAnimated.timing(fadeAnim, { toValue: 1, duration: 250, useNativeDriver: false }),
+        RNAnimated.timing(slideAnim, { toValue: 0, duration: 250, useNativeDriver: false }),
       ]).start();
     });
   };
