@@ -11,7 +11,7 @@ import {
   ScrollView,
 } from 'react-native';
 import { Image } from 'expo-image';
-import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
+import { Feather } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
@@ -236,13 +236,6 @@ export default function InboxScreen() {
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       <View style={[styles.header, { paddingTop: insets.top + webTopInset + 8, backgroundColor: theme.surface, borderBottomColor: theme.border }]}>
         <Text style={[styles.headerTitle, { color: theme.text }]}>Inbox</Text>
-        <Pressable
-          style={[styles.aiBtn, { backgroundColor: Colors.primary + '12' }]}
-          onPress={() => router.push('/chat')}
-        >
-          <MaterialCommunityIcons name="creation" size={18} color={Colors.primary} />
-          <Text style={[styles.aiBtnText, { color: Colors.primary }]}>AI</Text>
-        </Pressable>
       </View>
 
       <View style={[styles.tabRow, { backgroundColor: theme.surface }]}>
@@ -359,15 +352,6 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
   },
   headerTitle: { fontSize: 28, fontFamily: 'Inter_700Bold' },
-  aiBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 20,
-  },
-  aiBtnText: { fontSize: 13, fontFamily: 'Inter_600SemiBold' },
   tabRow: {
     flexDirection: 'row',
     paddingHorizontal: 16,
