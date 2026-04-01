@@ -11,16 +11,49 @@ export interface Community {
 
 export type CommunityVisibility = 'visible' | 'matching' | 'hidden';
 
-export const COMMUNITY_GROUPS: { type: CommunityType; label: string; icon: string; color: string }[] = [
-  { type: 'cultural', label: 'Cultural & Diaspora Communities', icon: 'globe', color: '#F59E0B' },
-  { type: 'language', label: 'Language Communities', icon: 'message-circle', color: '#3B82F6' },
-  { type: 'faith', label: 'Faith & Spiritual Communities', icon: 'star', color: '#8B5CF6' },
-  { type: 'life_stage', label: 'Life Stage & Household', icon: 'users', color: '#F97316' },
-  { type: 'migration', label: 'Migration & Settlement', icon: 'compass', color: '#0EA5E9' },
-  { type: 'accessibility', label: 'Accessibility, Health & Support Needs', icon: 'heart', color: '#EC4899' },
-  { type: 'identity', label: 'Identity & Social Experience', icon: 'shield', color: '#A855F7' },
-  { type: 'intent', label: 'What You\'re Looking For on VillaGo', icon: 'search', color: '#22C55E' },
+export const COMMUNITY_GROUPS: { type: CommunityType; label: string; shortLabel: string; icon: string; color: string; defaultVisibility: CommunityVisibility }[] = [
+  { type: 'cultural', label: 'Cultural & Diaspora Communities', shortLabel: 'Heritage', icon: 'globe', color: '#F59E0B', defaultVisibility: 'matching' },
+  { type: 'language', label: 'Language Communities', shortLabel: 'Language', icon: 'message-circle', color: '#3B82F6', defaultVisibility: 'visible' },
+  { type: 'faith', label: 'Faith & Spiritual Communities', shortLabel: 'Faith', icon: 'star', color: '#8B5CF6', defaultVisibility: 'matching' },
+  { type: 'life_stage', label: 'Life Stage & Household', shortLabel: 'Life Stage', icon: 'users', color: '#F97316', defaultVisibility: 'matching' },
+  { type: 'migration', label: 'Migration & Settlement', shortLabel: 'Migration', icon: 'compass', color: '#0EA5E9', defaultVisibility: 'matching' },
+  { type: 'accessibility', label: 'Accessibility, Health & Support Needs', shortLabel: 'Access', icon: 'heart', color: '#EC4899', defaultVisibility: 'hidden' },
+  { type: 'identity', label: 'Identity & Social Experience', shortLabel: 'Identity', icon: 'shield', color: '#A855F7', defaultVisibility: 'matching' },
+  { type: 'intent', label: 'What You\'re Looking For on VillaGo', shortLabel: 'Goals', icon: 'search', color: '#22C55E', defaultVisibility: 'hidden' },
 ];
+
+export const COMMUNITY_SYNONYMS: Record<string, string[]> = {
+  'arabic': ['Arab Diaspora', 'Arabic'],
+  'arab': ['Arab Diaspora', 'Arabic', 'Middle Eastern'],
+  'muslim': ['Muslim', 'Muslim Community'],
+  'indian': ['South Asian', 'Indian'],
+  'african': ['African', 'Sub-Saharan African', 'Pan-African'],
+  'french': ['Francophone', 'French', 'French-speaking'],
+  'spanish': ['Hispanic', 'Latino/Latina', 'Spanish'],
+  'chinese': ['East Asian', 'Chinese', 'Mandarin', 'Cantonese'],
+  'jewish': ['Jewish', 'Jewish Community'],
+  'christian': ['Christian', 'Christian Community'],
+  'hindu': ['Hindu', 'Hindu Community', 'South Asian'],
+  'sikh': ['Sikh', 'Sikh Community', 'South Asian'],
+  'caribbean': ['Caribbean', 'West Indian'],
+  'somali': ['Somali', 'East African', 'Horn of Africa'],
+  'ethiopian': ['Ethiopian', 'East African', 'Horn of Africa'],
+  'haitian': ['Haitian', 'Caribbean', 'Haitian Creole'],
+  'nigerian': ['Nigerian', 'West African'],
+  'mexican': ['Mexican', 'Hispanic', 'Latino/Latina'],
+  'refugee': ['Refugee', 'Newcomer', 'Asylum Seeker'],
+  'newcomer': ['Newcomer', 'New Immigrant', 'Recently Arrived'],
+  'adhd': ['ADHD', 'Neurodivergent'],
+  'autism': ['Autism', 'Neurodivergent'],
+  'deaf': ['Deaf / Hard of Hearing', 'Sign Language'],
+  'lgbtq': ['LGBTQ+', 'Queer', 'Pride'],
+  'queer': ['LGBTQ+', 'Queer'],
+  'trans': ['Trans & Non-Binary', 'LGBTQ+'],
+  'student': ['Student', 'International Student'],
+  'parent': ['Parent', 'Family'],
+  'senior': ['Senior', 'Elder', 'Retiree'],
+  'veteran': ['Veteran', 'Military Family'],
+};
 
 export const VISIBILITY_OPTIONS: { value: CommunityVisibility; label: string; icon: string; description: string }[] = [
   { value: 'visible', label: 'Visible', icon: 'eye', description: 'Shown on your profile' },

@@ -526,6 +526,7 @@ export default function OnboardingScreen() {
               onSetVisibility={(id, vis) => setVisibilityMap(prev => ({ ...prev, [id]: vis }))}
               onClearAll={() => { setSelectedCommunities([]); setPrimaryCommunity(null); setVisibilityMap({}); }}
               showPrivacyControls={true}
+              isOnboarding={true}
             />
           </View>
         </ScrollView>

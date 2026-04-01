@@ -1,9 +1,9 @@
 import React, { useState, useMemo, useCallback } from 'react';
-import { View, Text, TextInput, Pressable, ActivityIndicator, StyleSheet, Platform } from 'react-native';
+import { View, Text, TextInput, Pressable, ActivityIndicator, StyleSheet, Platform, ScrollView, FlatList } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import Colors from '@/constants/colors';
-import { COMMUNITY_GROUPS, VISIBILITY_OPTIONS, type CommunityVisibility } from '@/lib/data';
+import { COMMUNITY_GROUPS, VISIBILITY_OPTIONS, COMMUNITY_SYNONYMS, type CommunityVisibility } from '@/lib/data';
 
 interface CommunityItem {
   id: string;
@@ -26,6 +26,17 @@ interface CommunitySelectorProps {
   onClearAll: () => void;
   maxSelections?: number;
   showPrivacyControls?: boolean;
+  isOnboarding?: boolean;
+  subtitle?: string;
+}
+
+function normalizeText(text: string): string {
+  return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+
+function getDefaultVisibility(type: string): CommunityVisibility {
+  const group = COMMUNITY_GROUPS.find(g => g.type === type);
+  return group?.defaultVisibility || 'matching';
 }
 
 export default function CommunitySelector({
@@ -40,334 +51,468 @@ export default function CommunitySelector({
   onClearAll,
   maxSelections = 50,
   showPrivacyControls = true,
+  isOnboarding = false,
+  subtitle,
 }: CommunitySelectorProps) {
   const [searchQuery, setSearchQuery] = useState('');
-  const [expandedGroups, setExpandedGroups] = useState<string[]>([]);
-  const [visibilityMenuId, setVisibilityMenuId] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<string>(COMMUNITY_GROUPS[0]?.type || 'cultural');
+  const [panelExpanded, setPanelExpanded] = useState(false);
+  const [privacyItemId, setPrivacyItemId] = useState<string | null>(null);
+  const [firstSelectionMade, setFirstSelectionMade] = useState(selectedIds.length > 0);
 
-  const toggleGroup = useCallback((type: string) => {
-    setExpandedGroups(prev =>
-      prev.includes(type) ? prev.filter(g => g !== type) : [...prev, type]
-    );
-  }, []);
+  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+
+  const handleToggle = useCallback((id: string) => {
+    if (Platform.OS !== 'web') Haptics.selectionAsync();
+    const isAdding = !selectedSet.has(id);
+    if (isAdding && selectedSet.size >= maxSelections) return;
+    onToggle(id);
+    if (isAdding) {
+      const community = communities.find(c => c.id === id);
+      if (community && !visibilityMap[id]) {
+        onSetVisibility(id, getDefaultVisibility(community.type));
+      }
+      if (!firstSelectionMade) setFirstSelectionMade(true);
+    }
+  }, [communities, selectedSet, visibilityMap, onToggle, onSetVisibility, firstSelectionMade, maxSelections]);
 
   const filteredCommunities = useMemo(() => {
-    if (!searchQuery.trim()) return communities;
-    const q = searchQuery.toLowerCase();
-    return communities.filter(c => c.name.toLowerCase().includes(q));
+    if (!searchQuery.trim()) return [];
+    const q = normalizeText(searchQuery.trim());
+
+    const synonymMatches = new Set<string>();
+    Object.entries(COMMUNITY_SYNONYMS).forEach(([key, names]) => {
+      if (q.includes(key) || key.includes(q)) {
+        names.forEach(n => synonymMatches.add(normalizeText(n)));
+      }
+    });
+
+    return communities.filter(c => {
+      const normalized = normalizeText(c.name);
+      return normalized.includes(q) || synonymMatches.has(normalized) ||
+        Array.from(synonymMatches).some(s => normalized.includes(s));
+    });
   }, [communities, searchQuery]);
 
   const suggestedCommunities = useMemo(() => {
-    if (selectedIds.length === 0) return [];
+    if (selectedSet.size === 0) {
+      return communities
+        .filter(c => !c.parentId && ['cultural', 'language', 'migration'].includes(c.type))
+        .slice(0, 8);
+    }
     const selectedTypes = new Set(
-      communities.filter(c => selectedIds.includes(c.id)).map(c => c.type)
+      communities.filter(c => selectedSet.has(c.id)).map(c => c.type)
     );
-    const selectedParents = new Set(
-      communities.filter(c => selectedIds.includes(c.id) && c.parentId).map(c => c.parentId)
+    const selectedParentIds = new Set(
+      communities.filter(c => selectedSet.has(c.id) && c.parentId).map(c => c.parentId)
     );
     return communities.filter(c =>
-      !selectedIds.includes(c.id) &&
-      (selectedTypes.has(c.type) || selectedParents.has(c.id) ||
-        (c.parentId && selectedIds.includes(c.parentId)))
-    ).slice(0, 8);
-  }, [communities, selectedIds]);
+      !selectedSet.has(c.id) &&
+      (selectedTypes.has(c.type) || selectedParentIds.has(c.id) ||
+        (c.parentId && selectedSet.has(c.parentId)))
+    ).slice(0, 6);
+  }, [communities, selectedSet]);
+
+  const tabCommunities = useMemo(() => {
+    const group = communities.filter(c => c.type === activeTab);
+    const parents = group.filter(c => !c.parentId);
+    const childMap: Record<string, CommunityItem[]> = {};
+    group.filter(c => !!c.parentId).forEach(c => {
+      if (c.parentId) {
+        if (!childMap[c.parentId]) childMap[c.parentId] = [];
+        childMap[c.parentId].push(c);
+      }
+    });
+    const result: { item: CommunityItem; isChild: boolean; parentName?: string }[] = [];
+    parents.forEach(p => {
+      result.push({ item: p, isChild: false });
+      (childMap[p.id] || []).forEach(child => {
+        result.push({ item: child, isChild: true, parentName: p.name });
+      });
+    });
+    return result;
+  }, [communities, activeTab]);
+
+  const selectedCommunities = useMemo(() => {
+    return communities.filter(c => selectedSet.has(c.id));
+  }, [communities, selectedSet]);
+
+  const selectedByGroup = useMemo(() => {
+    const groups: Record<string, CommunityItem[]> = {};
+    selectedCommunities.forEach(c => {
+      if (!groups[c.type]) groups[c.type] = [];
+      groups[c.type].push(c);
+    });
+    return groups;
+  }, [selectedCommunities]);
 
   const isSearching = searchQuery.trim().length > 0;
+  const activeGroup = COMMUNITY_GROUPS.find(g => g.type === activeTab);
 
   if (isLoading) {
-    return <ActivityIndicator size="small" color={Colors.primary} style={{ marginTop: 16 }} />;
+    return (
+      <View style={s.loadingContainer}>
+        <ActivityIndicator size="small" color={Colors.primary} />
+        <Text style={s.loadingText}>Loading communities...</Text>
+      </View>
+    );
   }
 
+  const renderSearchResults = () => {
+    if (filteredCommunities.length === 0) {
+      return (
+        <View style={s.emptyState}>
+          <Feather name="search" size={24} color="#D1D5DB" />
+          <Text style={s.emptyTitle}>No communities found</Text>
+          <Text style={s.emptySubtitle}>Try a different search term</Text>
+        </View>
+      );
+    }
+
+    const grouped: Record<string, CommunityItem[]> = {};
+    filteredCommunities.forEach(c => {
+      if (!grouped[c.type]) grouped[c.type] = [];
+      grouped[c.type].push(c);
+    });
+
+    return (
+      <View style={s.searchResultsContainer}>
+        {Object.entries(grouped).map(([type, items]) => {
+          const group = COMMUNITY_GROUPS.find(g => g.type === type);
+          if (!group) return null;
+          return (
+            <View key={type} style={s.searchGroup}>
+              <View style={s.searchGroupHeader}>
+                <View style={[s.searchGroupDot, { backgroundColor: group.color }]} />
+                <Text style={s.searchGroupLabel}>{group.shortLabel}</Text>
+              </View>
+              {items.map(item => {
+                const isSelected = selectedSet.has(item.id);
+                return (
+                  <Pressable
+                    key={item.id}
+                    style={[s.listRow, isSelected && { backgroundColor: group.color + '0A' }]}
+                    onPress={() => handleToggle(item.id)}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: isSelected }}
+                    accessibilityLabel={`${item.name}, ${group.shortLabel} community`}
+                  >
+                    <Text style={[s.listRowText, isSelected && { color: group.color, fontFamily: 'Inter_600SemiBold' }]}>
+                      {item.name}
+                    </Text>
+                    {isSelected && <Feather name="check" size={18} color={group.color} />}
+                  </Pressable>
+                );
+              })}
+            </View>
+          );
+        })}
+      </View>
+    );
+  };
+
+  const renderRow = ({ item: entry }: { item: { item: CommunityItem; isChild: boolean; parentName?: string } }) => {
+    const { item, isChild } = entry;
+    const isSelected = selectedSet.has(item.id);
+    const group = activeGroup;
+    const color = group?.color || '#6B7280';
+
+    return (
+      <Pressable
+        style={[
+          s.listRow,
+          isChild && s.listRowChild,
+          isSelected && { backgroundColor: color + '0A' },
+        ]}
+        onPress={() => handleToggle(item.id)}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: isSelected }}
+        accessibilityLabel={`${item.name}${isChild ? ', sub-community' : ''}`}
+      >
+        <View style={s.listRowContent}>
+          {isChild && <View style={[s.childIndicator, { backgroundColor: color + '30' }]} />}
+          <View style={{ flex: 1 }}>
+            <Text style={[
+              s.listRowText,
+              isChild && s.listRowTextChild,
+              isSelected && { color, fontFamily: 'Inter_600SemiBold' },
+            ]}>
+              {item.name}
+            </Text>
+            {isSelected && !isChild && (
+              <Text style={s.listRowHint}>Broad match — connects you with the wider community</Text>
+            )}
+            {isSelected && isChild && (
+              <Text style={s.listRowHint}>More specific — improves relevance</Text>
+            )}
+          </View>
+        </View>
+        {isSelected && <Feather name="check" size={18} color={color} />}
+      </Pressable>
+    );
+  };
+
   return (
-    <View>
+    <View style={s.container}>
       <View style={s.searchContainer}>
-        <Feather name="search" size={16} color="#9CA3AF" />
+        <Feather name="search" size={18} color="#9CA3AF" />
         <TextInput
           style={s.searchInput}
-          placeholder="Search communities..."
+          placeholder="Search Arab, French, Newcomers, ADHD..."
           placeholderTextColor="#9CA3AF"
           value={searchQuery}
           onChangeText={setSearchQuery}
+          accessibilityLabel="Search communities"
         />
         {searchQuery.length > 0 && (
-          <Pressable onPress={() => setSearchQuery('')}>
-            <Feather name="x" size={16} color="#9CA3AF" />
+          <Pressable onPress={() => setSearchQuery('')} hitSlop={8} accessibilityLabel="Clear search">
+            <Feather name="x-circle" size={18} color="#9CA3AF" />
           </Pressable>
         )}
       </View>
 
-      {selectedIds.length > 0 && (
-        <View style={s.selectedHeader}>
-          <Text style={s.selectedCount}>{selectedIds.length} selected</Text>
-          <Pressable onPress={onClearAll}>
-            <Text style={s.clearText}>Clear all</Text>
-          </Pressable>
+      {firstSelectionMade && selectedIds.length > 0 && selectedIds.length <= 2 && (
+        <View style={s.microcopyContainer}>
+          <Feather name="info" size={14} color={Colors.primary} />
+          <Text style={s.microcopyText}>
+            We'll use this to connect you with trusted people and professionals.
+          </Text>
         </View>
       )}
 
-      {suggestedCommunities.length > 0 && !isSearching && (
+      {isOnboarding && selectedIds.length === 0 && (
+        <View style={s.microcopyContainer}>
+          <Feather name="star" size={14} color={Colors.primary} />
+          <Text style={s.microcopyText}>
+            Pick 3-5 that matter most. You can add more later.
+          </Text>
+        </View>
+      )}
+
+      {!isSearching && suggestedCommunities.length > 0 && (
         <View style={s.suggestedSection}>
-          <Text style={s.suggestedLabel}>Suggested for you</Text>
-          <View style={s.chipRow}>
-            {suggestedCommunities.map(c => (
-              <Pressable
-                key={c.id}
-                style={[s.chip, { borderColor: '#E5E7EB', backgroundColor: '#F9FAFB' }]}
-                onPress={() => {
-                  if (Platform.OS !== 'web') Haptics.selectionAsync();
-                  onToggle(c.id);
-                }}
-              >
-                <Feather name="plus" size={12} color="#6B7280" />
-                <Text style={[s.chipText, { color: '#6B7280' }]}>{c.name}</Text>
-              </Pressable>
-            ))}
+          <Text style={s.suggestedLabel}>
+            {selectedIds.length === 0 ? 'Popular communities' : 'Suggested for you'}
+          </Text>
+          <View style={s.suggestedRow}>
+            {suggestedCommunities.map(c => {
+              const group = COMMUNITY_GROUPS.find(g => g.type === c.type);
+              const isSelected = selectedSet.has(c.id);
+              return (
+                <Pressable
+                  key={c.id}
+                  style={[s.suggestedChip, isSelected && { backgroundColor: (group?.color || Colors.primary) + '12', borderColor: (group?.color || Colors.primary) + '40' }]}
+                  onPress={() => handleToggle(c.id)}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: isSelected }}
+                >
+                  {isSelected ? (
+                    <Feather name="check" size={12} color={group?.color || Colors.primary} />
+                  ) : (
+                    <Feather name="plus" size={12} color="#6B7280" />
+                  )}
+                  <Text style={[s.suggestedChipText, isSelected && { color: group?.color || Colors.primary, fontFamily: 'Inter_600SemiBold' }]}>{c.name}</Text>
+                </Pressable>
+              );
+            })}
           </View>
         </View>
       )}
 
       {isSearching ? (
-        <View style={s.searchResults}>
-          {filteredCommunities.length === 0 ? (
-            <Text style={s.noResults}>No communities found</Text>
-          ) : (
-            <View style={s.chipRow}>
-              {filteredCommunities.map(c => {
-                const isSelected = selectedIds.includes(c.id);
-                const group = COMMUNITY_GROUPS.find(g => g.type === c.type);
-                const color = group?.color || '#6B7280';
-                return (
-                  <Pressable
-                    key={c.id}
-                    style={[s.chip, {
-                      borderColor: isSelected ? color + '40' : '#E5E7EB',
-                      backgroundColor: isSelected ? color + '12' : '#FFFFFF',
-                    }]}
-                    onPress={() => {
-                      if (Platform.OS !== 'web') Haptics.selectionAsync();
-                      onToggle(c.id);
-                    }}
-                  >
-                    <Text style={[s.chipText, {
-                      color: isSelected ? color : '#6B7280',
-                      fontFamily: isSelected ? 'Inter_600SemiBold' : 'Inter_400Regular',
-                    }]}>{c.name}</Text>
-                    {isSelected && <Feather name="check" size={12} color={color} />}
-                  </Pressable>
-                );
-              })}
-            </View>
-          )}
-        </View>
+        renderSearchResults()
       ) : (
-        COMMUNITY_GROUPS.map(group => {
-          const groupCommunities = filteredCommunities.filter(c => c.type === group.type);
-          if (groupCommunities.length === 0) return null;
-          const isExpanded = expandedGroups.includes(group.type);
-          const selectedInGroup = groupCommunities.filter(c => selectedIds.includes(c.id)).length;
+        <>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={s.tabBar}
+            contentContainerStyle={s.tabBarContent}
+          >
+            {COMMUNITY_GROUPS.map((group) => {
+              const isActive = activeTab === group.type;
+              const count = communities.filter(c => c.type === group.type && selectedSet.has(c.id)).length;
+              return (
+                <Pressable
+                  key={group.type}
+                  style={[s.tab, isActive && { borderBottomColor: group.color, borderBottomWidth: 2 }]}
+                  onPress={() => setActiveTab(group.type)}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: isActive }}
+                  accessibilityLabel={`${group.shortLabel} tab${count > 0 ? `, ${count} selected` : ''}`}
+                >
+                  <Text style={[s.tabText, isActive && { color: group.color, fontFamily: 'Inter_600SemiBold' }]}>
+                    {group.shortLabel}
+                  </Text>
+                  {count > 0 && (
+                    <View style={[s.tabBadge, { backgroundColor: group.color }]}>
+                      <Text style={s.tabBadgeText}>{count}</Text>
+                    </View>
+                  )}
+                </Pressable>
+              );
+            })}
+          </ScrollView>
 
-          const parents = groupCommunities.filter(c => !c.parentId);
-          const children = groupCommunities.filter(c => !!c.parentId);
-          const childMap: Record<string, CommunityItem[]> = {};
-          children.forEach(c => {
-            if (c.parentId) {
-              if (!childMap[c.parentId]) childMap[c.parentId] = [];
-              childMap[c.parentId].push(c);
-            }
-          });
+          <View style={s.tabContentHeader}>
+            <Text style={s.tabContentTitle}>{activeGroup?.label}</Text>
+          </View>
 
-          return (
-            <View key={group.type} style={s.groupContainer}>
-              <Pressable
-                style={s.groupHeader}
-                onPress={() => toggleGroup(group.type)}
-              >
-                <View style={[s.groupDot, { backgroundColor: group.color }]} />
-                <Text style={s.groupLabel}>{group.label}</Text>
-                {selectedInGroup > 0 && (
-                  <View style={[s.countBadge, { backgroundColor: group.color + '18' }]}>
-                    <Text style={[s.countText, { color: group.color }]}>{selectedInGroup}</Text>
-                  </View>
-                )}
-                <Feather name={isExpanded ? 'chevron-up' : 'chevron-down'} size={16} color="#9CA3AF" />
-              </Pressable>
-              {isExpanded && (
-                <View style={s.groupContent}>
-                  {parents.map(parent => {
-                    const isSelected = selectedIds.includes(parent.id);
-                    const subs = childMap[parent.id] || [];
-                    return (
-                      <View key={parent.id}>
-                        <View style={s.parentRow}>
-                          <Pressable
-                            style={[s.chip, {
-                              borderColor: isSelected ? group.color + '40' : '#E5E7EB',
-                              backgroundColor: isSelected ? group.color + '12' : '#FFFFFF',
-                            }]}
-                            onPress={() => {
-                              if (Platform.OS !== 'web') Haptics.selectionAsync();
-                              onToggle(parent.id);
-                            }}
-                          >
-                            <Text style={[s.chipText, {
-                              color: isSelected ? group.color : '#6B7280',
-                              fontFamily: isSelected ? 'Inter_600SemiBold' : 'Inter_400Regular',
-                            }]}>{parent.name}</Text>
-                            {isSelected && showPrivacyControls && (
+          <FlatList
+            data={tabCommunities}
+            renderItem={renderRow}
+            keyExtractor={(entry) => entry.item.id}
+            scrollEnabled={false}
+            contentContainerStyle={s.listContainer}
+          />
+        </>
+      )}
+
+      {selectedIds.length > 0 && (
+        <View style={s.bottomPanel}>
+          <View style={s.bottomPanelHeader}>
+            <Pressable
+              style={s.bottomPanelToggle}
+              onPress={() => setPanelExpanded(!panelExpanded)}
+              accessibilityRole="button"
+              accessibilityLabel={`Your communities, ${selectedIds.length} selected. ${panelExpanded ? 'Collapse' : 'Expand'}`}
+            >
+              <View style={s.bottomPanelLeft}>
+                <Feather name="users" size={16} color={Colors.primary} />
+                <Text style={s.bottomPanelTitle}>Your communities ({selectedIds.length})</Text>
+              </View>
+              <Feather
+                name={panelExpanded ? 'chevron-down' : 'chevron-up'}
+                size={18}
+                color="#6B7280"
+              />
+            </Pressable>
+            <Pressable onPress={onClearAll} hitSlop={8} accessibilityLabel="Clear all selections">
+              <Text style={s.clearAllText}>Clear all</Text>
+            </Pressable>
+          </View>
+
+          {panelExpanded && (
+            <View style={s.bottomPanelContent}>
+              {Object.entries(selectedByGroup).map(([type, items]) => {
+                const group = COMMUNITY_GROUPS.find(g => g.type === type);
+                if (!group) return null;
+                return (
+                  <View key={type} style={s.panelGroup}>
+                    <Text style={[s.panelGroupLabel, { color: group.color }]}>{group.shortLabel}</Text>
+                    {items.map(item => {
+                      const currentVis = visibilityMap[item.id] || getDefaultVisibility(item.type);
+                      const visOption = VISIBILITY_OPTIONS.find(v => v.value === currentVis);
+                      return (
+                        <View key={item.id} style={s.panelItem}>
+                          <Text style={s.panelItemName}>{item.name}</Text>
+                          <View style={s.panelItemActions}>
+                            {showPrivacyControls && (
                               <Pressable
-                                onPress={(e) => {
-                                  e.stopPropagation?.();
-                                  setVisibilityMenuId(visibilityMenuId === parent.id ? null : parent.id);
-                                }}
-                                hitSlop={8}
+                                style={s.privacyButton}
+                                onPress={() => setPrivacyItemId(privacyItemId === item.id ? null : item.id)}
+                                accessibilityLabel={`Privacy: ${visOption?.label || 'visible'}. Tap to change.`}
+                                hitSlop={4}
                               >
-                                <Feather
-                                  name={VISIBILITY_OPTIONS.find(v => v.value === (visibilityMap[parent.id] || 'visible'))?.icon as any || 'eye'}
-                                  size={12}
-                                  color={group.color}
-                                />
+                                <Feather name={visOption?.icon as any || 'eye'} size={14} color="#6B7280" />
                               </Pressable>
                             )}
-                            {isSelected && !showPrivacyControls && (
-                              <Feather name="check" size={12} color={group.color} />
-                            )}
-                          </Pressable>
-                          {visibilityMenuId === parent.id && (
-                            <View style={s.visibilityMenu}>
+                            <Pressable
+                              onPress={() => handleToggle(item.id)}
+                              hitSlop={8}
+                              accessibilityLabel={`Remove ${item.name}`}
+                            >
+                              <Feather name="x" size={16} color="#9CA3AF" />
+                            </Pressable>
+                          </View>
+                          {privacyItemId === item.id && (
+                            <View style={s.privacyMenu}>
                               {VISIBILITY_OPTIONS.map(opt => (
                                 <Pressable
                                   key={opt.value}
-                                  style={[s.visibilityOption, (visibilityMap[parent.id] || 'visible') === opt.value && s.visibilityOptionActive]}
+                                  style={[s.privacyOption, currentVis === opt.value && s.privacyOptionActive]}
                                   onPress={() => {
-                                    onSetVisibility(parent.id, opt.value);
-                                    setVisibilityMenuId(null);
+                                    onSetVisibility(item.id, opt.value);
+                                    setPrivacyItemId(null);
                                   }}
+                                  accessibilityRole="radio"
+                                  accessibilityState={{ selected: currentVis === opt.value }}
+                                  accessibilityLabel={`${opt.label}: ${opt.description}`}
                                 >
-                                  <Feather name={opt.icon as any} size={14} color={(visibilityMap[parent.id] || 'visible') === opt.value ? Colors.primary : '#6B7280'} />
+                                  <Feather name={opt.icon as any} size={16} color={currentVis === opt.value ? Colors.primary : '#6B7280'} />
                                   <View style={{ flex: 1 }}>
-                                    <Text style={s.visibilityLabel}>{opt.label}</Text>
-                                    <Text style={s.visibilityDesc}>{opt.description}</Text>
+                                    <Text style={[s.privacyLabel, currentVis === opt.value && { color: Colors.primary }]}>{opt.label}</Text>
+                                    <Text style={s.privacyDesc}>{opt.description}</Text>
                                   </View>
+                                  {currentVis === opt.value && <Feather name="check" size={14} color={Colors.primary} />}
                                 </Pressable>
                               ))}
                             </View>
                           )}
                         </View>
-                        {subs.length > 0 && (
-                          <View style={s.subRow}>
-                            {subs.map(sub => {
-                              const subSelected = selectedIds.includes(sub.id);
-                              return (
-                                <View key={sub.id}>
-                                  <Pressable
-                                    style={[s.chip, s.subChip, {
-                                      borderColor: subSelected ? group.color + '40' : '#E5E7EB',
-                                      backgroundColor: subSelected ? group.color + '12' : '#FFFFFF',
-                                    }]}
-                                    onPress={() => {
-                                      if (Platform.OS !== 'web') Haptics.selectionAsync();
-                                      onToggle(sub.id);
-                                    }}
-                                  >
-                                    <Text style={[s.chipText, s.subChipText, {
-                                      color: subSelected ? group.color : '#9CA3AF',
-                                      fontFamily: subSelected ? 'Inter_600SemiBold' : 'Inter_400Regular',
-                                    }]}>{sub.name}</Text>
-                                    {subSelected && showPrivacyControls && (
-                                      <Pressable
-                                        onPress={(e) => {
-                                          e.stopPropagation?.();
-                                          setVisibilityMenuId(visibilityMenuId === sub.id ? null : sub.id);
-                                        }}
-                                        hitSlop={8}
-                                      >
-                                        <Feather
-                                          name={VISIBILITY_OPTIONS.find(v => v.value === (visibilityMap[sub.id] || 'visible'))?.icon as any || 'eye'}
-                                          size={11}
-                                          color={group.color}
-                                        />
-                                      </Pressable>
-                                    )}
-                                    {subSelected && !showPrivacyControls && (
-                                      <Feather name="check" size={11} color={group.color} />
-                                    )}
-                                  </Pressable>
-                                  {visibilityMenuId === sub.id && (
-                                    <View style={s.visibilityMenu}>
-                                      {VISIBILITY_OPTIONS.map(opt => (
-                                        <Pressable
-                                          key={opt.value}
-                                          style={[s.visibilityOption, (visibilityMap[sub.id] || 'visible') === opt.value && s.visibilityOptionActive]}
-                                          onPress={() => {
-                                            onSetVisibility(sub.id, opt.value);
-                                            setVisibilityMenuId(null);
-                                          }}
-                                        >
-                                          <Feather name={opt.icon as any} size={14} color={(visibilityMap[sub.id] || 'visible') === opt.value ? Colors.primary : '#6B7280'} />
-                                          <View style={{ flex: 1 }}>
-                                            <Text style={s.visibilityLabel}>{opt.label}</Text>
-                                            <Text style={s.visibilityDesc}>{opt.description}</Text>
-                                          </View>
-                                        </Pressable>
-                                      ))}
-                                    </View>
-                                  )}
-                                </View>
-                              );
-                            })}
-                          </View>
-                        )}
-                      </View>
-                    );
-                  })}
-                </View>
-              )}
+                      );
+                    })}
+                  </View>
+                );
+              })}
             </View>
-          );
-        })
+          )}
+        </View>
       )}
     </View>
   );
 }
 
 const s = StyleSheet.create({
+  container: {},
+  loadingContainer: {
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 24,
+  },
+  loadingText: {
+    fontSize: 13,
+    fontFamily: 'Inter_400Regular',
+    color: '#9CA3AF',
+  },
   searchContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    borderWidth: 1,
+    gap: 10,
+    borderWidth: 1.5,
     borderColor: '#E5E7EB',
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
     backgroundColor: '#FFFFFF',
     marginBottom: 12,
   },
   searchInput: {
     flex: 1,
-    fontSize: 14,
+    fontSize: 15,
     fontFamily: 'Inter_400Regular',
     color: '#374151',
-    outlineStyle: 'none' as any,
+    ...(Platform.OS === 'web' ? { outlineStyle: 'none' as any } : {}),
   },
-  selectedHeader: {
+  microcopyContainer: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 8,
+    gap: 8,
+    backgroundColor: Colors.primary + '08',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginBottom: 12,
   },
-  selectedCount: {
+  microcopyText: {
+    flex: 1,
     fontSize: 13,
-    fontFamily: 'Inter_500Medium',
+    fontFamily: 'Inter_400Regular',
     color: '#6B7280',
-  },
-  clearText: {
-    fontSize: 13,
-    fontFamily: 'Inter_500Medium',
-    color: Colors.primary,
+    lineHeight: 18,
   },
   suggestedSection: {
-    marginBottom: 12,
+    marginBottom: 16,
   },
   suggestedLabel: {
     fontSize: 12,
@@ -377,114 +522,274 @@ const s = StyleSheet.create({
     letterSpacing: 0.5,
     marginBottom: 8,
   },
-  chipRow: {
+  suggestedRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
   },
-  chip: {
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 20,
-    borderWidth: 1,
+  suggestedChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    backgroundColor: '#F9FAFB',
+    minHeight: 44,
   },
-  chipText: {
+  suggestedChipText: {
     fontSize: 13,
     fontFamily: 'Inter_400Regular',
+    color: '#6B7280',
   },
-  subChip: {
+  tabBar: {
+    marginBottom: 4,
+    maxHeight: 44,
+  },
+  tabBarContent: {
+    gap: 0,
+  },
+  tab: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderBottomWidth: 2,
+    borderBottomColor: 'transparent',
+    minHeight: 44,
+  },
+  tabText: {
+    fontSize: 13,
+    fontFamily: 'Inter_500Medium',
+    color: '#9CA3AF',
+  },
+  tabBadge: {
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+  },
+  tabBadgeText: {
+    fontSize: 10,
+    fontFamily: 'Inter_700Bold',
+    color: '#FFFFFF',
+  },
+  tabContentHeader: {
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F3F4F6',
+    marginBottom: 4,
+  },
+  tabContentTitle: {
+    fontSize: 13,
+    fontFamily: 'Inter_500Medium',
+    color: '#9CA3AF',
+  },
+  listContainer: {
+    paddingBottom: 8,
+  },
+  listRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 12,
+    paddingVertical: 14,
+    minHeight: 48,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#F3F4F6',
+  },
+  listRowChild: {
+    paddingLeft: 28,
+  },
+  listRowContent: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  childIndicator: {
+    width: 3,
+    height: 20,
+    borderRadius: 1.5,
+    marginRight: 4,
+  },
+  listRowText: {
+    fontSize: 15,
+    fontFamily: 'Inter_400Regular',
+    color: '#374151',
+  },
+  listRowTextChild: {
+    fontSize: 14,
+    color: '#6B7280',
+  },
+  listRowHint: {
+    fontSize: 11,
+    fontFamily: 'Inter_400Regular',
+    color: '#9CA3AF',
+    marginTop: 2,
+  },
+  searchResultsContainer: {
+    paddingTop: 4,
+  },
+  searchGroup: {
+    marginBottom: 12,
+  },
+  searchGroupHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
     paddingHorizontal: 12,
     paddingVertical: 6,
   },
-  subChipText: {
+  searchGroupDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  searchGroupLabel: {
     fontSize: 12,
-  },
-  searchResults: {
-    paddingTop: 4,
-  },
-  noResults: {
-    fontSize: 14,
-    fontFamily: 'Inter_400Regular',
+    fontFamily: 'Inter_600SemiBold',
     color: '#9CA3AF',
-    textAlign: 'center',
-    paddingVertical: 20,
+    textTransform: 'uppercase' as const,
+    letterSpacing: 0.3,
   },
-  groupContainer: {
-    marginBottom: 4,
-  },
-  groupHeader: {
-    flexDirection: 'row',
+  emptyState: {
     alignItems: 'center',
-    paddingVertical: 10,
+    paddingVertical: 32,
     gap: 8,
   },
-  groupDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
+  emptyTitle: {
+    fontSize: 15,
+    fontFamily: 'Inter_600SemiBold',
+    color: '#6B7280',
   },
-  groupLabel: {
+  emptySubtitle: {
+    fontSize: 13,
+    fontFamily: 'Inter_400Regular',
+    color: '#9CA3AF',
+  },
+  bottomPanel: {
+    marginTop: 12,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+    borderRadius: 14,
+    backgroundColor: '#FFFFFF',
+    overflow: 'hidden',
+    ...Platform.select({
+      web: { boxShadow: '0 -2px 8px rgba(0,0,0,0.04)' },
+      default: { elevation: 2 },
+    }),
+  },
+  bottomPanelHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingLeft: 0,
+    paddingRight: 16,
+    minHeight: 48,
+  },
+  bottomPanelToggle: {
     flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    minHeight: 48,
+  },
+  bottomPanelLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  bottomPanelTitle: {
     fontSize: 14,
     fontFamily: 'Inter_600SemiBold',
     color: '#374151',
   },
-  countBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 10,
+  clearAllText: {
+    fontSize: 13,
+    fontFamily: 'Inter_500Medium',
+    color: Colors.primary,
   },
-  countText: {
-    fontSize: 12,
-    fontFamily: 'Inter_600SemiBold',
+  bottomPanelContent: {
+    borderTopWidth: 1,
+    borderTopColor: '#F3F4F6',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
   },
-  groupContent: {
-    paddingBottom: 8,
+  panelGroup: {
+    marginBottom: 12,
   },
-  parentRow: {
+  panelGroupLabel: {
+    fontSize: 11,
+    fontFamily: 'Inter_700Bold',
+    textTransform: 'uppercase' as const,
+    letterSpacing: 0.5,
+    marginBottom: 6,
+  },
+  panelItem: {
     marginBottom: 4,
   },
-  subRow: {
+  panelItemName: {
+    fontSize: 14,
+    fontFamily: 'Inter_500Medium',
+    color: '#374151',
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-    paddingLeft: 16,
-    paddingBottom: 8,
+    alignItems: 'center',
   },
-  visibilityMenu: {
+  panelItemActions: {
+    position: 'absolute',
+    right: 0,
+    top: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  privacyButton: {
+    padding: 4,
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  privacyMenu: {
     backgroundColor: '#FFFFFF',
     borderRadius: 12,
     borderWidth: 1,
     borderColor: '#E5E7EB',
     padding: 4,
-    marginTop: 4,
-    marginBottom: 8,
+    marginTop: 6,
+    marginBottom: 4,
     ...Platform.select({
       web: { boxShadow: '0 4px 12px rgba(0,0,0,0.1)' },
       default: { elevation: 4 },
     }),
   },
-  visibilityOption: {
+  privacyOption: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    paddingVertical: 8,
+    paddingVertical: 10,
     paddingHorizontal: 12,
     borderRadius: 8,
+    minHeight: 44,
   },
-  visibilityOptionActive: {
-    backgroundColor: Colors.primary + '0A',
+  privacyOptionActive: {
+    backgroundColor: Colors.primary + '08',
   },
-  visibilityLabel: {
-    fontSize: 13,
+  privacyLabel: {
+    fontSize: 14,
     fontFamily: 'Inter_600SemiBold',
     color: '#374151',
   },
-  visibilityDesc: {
-    fontSize: 11,
+  privacyDesc: {
+    fontSize: 12,
     fontFamily: 'Inter_400Regular',
     color: '#9CA3AF',
   },
