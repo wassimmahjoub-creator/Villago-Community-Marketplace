@@ -91,7 +91,12 @@ export class DatabaseStorage implements IStorage {
     return db.select().from(communities);
   }
 
-  async setUserCommunities(userId: string, communityIds: string[], primaryId: string | null): Promise<void> {
+  async setUserCommunities(
+    userId: string,
+    communityIds: string[],
+    primaryId: string | null,
+    visibilityMap?: Record<string, "visible" | "matching" | "hidden">
+  ): Promise<void> {
     await db.delete(userCommunities).where(eq(userCommunities.userId, userId));
 
     if (communityIds.length > 0) {
@@ -100,12 +105,13 @@ export class DatabaseStorage implements IStorage {
           userId,
           communityId: cId,
           isPrimary: cId === primaryId,
+          visibility: visibilityMap?.[cId] || "visible",
         }))
       );
     }
   }
 
-  async getUserCommunities(userId: string): Promise<Array<Community & { isPrimary: boolean }>> {
+  async getUserCommunities(userId: string): Promise<Array<Community & { isPrimary: boolean; visibility: string }>> {
     const rows = await db
       .select({
         id: communities.id,
@@ -113,13 +119,15 @@ export class DatabaseStorage implements IStorage {
         type: communities.type,
         color: communities.color,
         icon: communities.icon,
+        parentId: communities.parentId,
         isPrimary: userCommunities.isPrimary,
+        visibility: userCommunities.visibility,
       })
       .from(userCommunities)
       .innerJoin(communities, eq(userCommunities.communityId, communities.id))
       .where(eq(userCommunities.userId, userId));
 
-    return rows.map(r => ({ ...r, isPrimary: r.isPrimary ?? false }));
+    return rows.map(r => ({ ...r, isPrimary: r.isPrimary ?? false, visibility: r.visibility ?? "visible" }));
   }
 
   async getVendorProfile(userId: string): Promise<VendorProfile | undefined> {
@@ -1187,66 +1195,225 @@ export class DatabaseStorage implements IStorage {
 export const storage = new DatabaseStorage();
 
 export async function seedCommunities() {
-  const existing = await db.select().from(communities);
+  type CT = "cultural" | "language" | "faith" | "life_stage" | "migration" | "accessibility" | "identity" | "intent";
+  const C = (id: string, name: string, type: CT, color: string, icon: string, parentId?: string) =>
+    ({ id, name, type, color, icon, parentId: parentId || null });
 
-  type CommunityType = "identity" | "indigenous" | "migration" | "diaspora" | "religion" | "life_stage" | "accessibility" | "nationality" | "language";
-  const seedData: Array<{ id: string; name: string; type: CommunityType; color: string; icon: string }> = [
-    { id: "id_lgbtq", name: "LGBTQ+", type: "identity", color: "#A855F7", icon: "heart" },
-    { id: "id_lgbtq_poc", name: "LGBTQ+ People of Color", type: "identity", color: "#A855F7", icon: "heart" },
-    { id: "id_trans", name: "Trans & Non-binary", type: "identity", color: "#A855F7", icon: "heart" },
-    { id: "id_mixed", name: "Mixed Heritage", type: "identity", color: "#A855F7", icon: "globe" },
+  const seedData = [
+    C("cul_north_african", "North African", "cultural", "#F59E0B", "globe"),
+    C("cul_amazigh", "Amazigh / Berber", "cultural", "#F59E0B", "globe", "cul_north_african"),
+    C("cul_arab", "Arab Diaspora", "cultural", "#F59E0B", "globe"),
+    C("cul_lebanese", "Lebanese", "cultural", "#F59E0B", "globe", "cul_arab"),
+    C("cul_syrian", "Syrian", "cultural", "#F59E0B", "globe", "cul_arab"),
+    C("cul_palestinian", "Palestinian", "cultural", "#F59E0B", "globe", "cul_arab"),
+    C("cul_jordanian", "Jordanian", "cultural", "#F59E0B", "globe", "cul_arab"),
+    C("cul_iraqi", "Iraqi", "cultural", "#F59E0B", "globe", "cul_arab"),
+    C("cul_egyptian", "Egyptian", "cultural", "#F59E0B", "globe", "cul_arab"),
+    C("cul_yemeni", "Yemeni", "cultural", "#F59E0B", "globe", "cul_arab"),
+    C("cul_gulf_arab", "Gulf Arab", "cultural", "#F59E0B", "globe", "cul_arab"),
+    C("cul_persian", "Persian / Iranian", "cultural", "#F59E0B", "globe"),
+    C("cul_turkish", "Turkish", "cultural", "#F59E0B", "globe"),
+    C("cul_kurdish", "Kurdish", "cultural", "#F59E0B", "globe"),
+    C("cul_armenian", "Armenian", "cultural", "#F59E0B", "globe"),
+    C("cul_assyrian", "Assyrian / Chaldean", "cultural", "#F59E0B", "globe"),
+    C("cul_west_african", "West African", "cultural", "#F59E0B", "globe"),
+    C("cul_east_african", "East African", "cultural", "#F59E0B", "globe"),
+    C("cul_central_african", "Central African", "cultural", "#F59E0B", "globe"),
+    C("cul_southern_african", "Southern African", "cultural", "#F59E0B", "globe"),
+    C("cul_ethiopian", "Ethiopian", "cultural", "#F59E0B", "globe", "cul_east_african"),
+    C("cul_eritrean", "Eritrean", "cultural", "#F59E0B", "globe", "cul_east_african"),
+    C("cul_somali", "Somali", "cultural", "#F59E0B", "globe", "cul_east_african"),
+    C("cul_sudanese", "Sudanese / South Sudanese", "cultural", "#F59E0B", "globe", "cul_east_african"),
+    C("cul_nigerian", "Nigerian", "cultural", "#F59E0B", "globe", "cul_west_african"),
+    C("cul_ghanaian", "Ghanaian", "cultural", "#F59E0B", "globe", "cul_west_african"),
+    C("cul_senegalese", "Senegalese", "cultural", "#F59E0B", "globe", "cul_west_african"),
+    C("cul_ivorian", "Ivorian", "cultural", "#F59E0B", "globe", "cul_west_african"),
+    C("cul_congolese", "Congolese", "cultural", "#F59E0B", "globe", "cul_central_african"),
+    C("cul_rwandan", "Rwandan", "cultural", "#F59E0B", "globe", "cul_central_african"),
+    C("cul_burundian", "Burundian", "cultural", "#F59E0B", "globe", "cul_central_african"),
+    C("cul_cameroonian", "Cameroonian", "cultural", "#F59E0B", "globe", "cul_central_african"),
+    C("cul_kenyan", "Kenyan", "cultural", "#F59E0B", "globe", "cul_east_african"),
+    C("cul_ugandan", "Ugandan", "cultural", "#F59E0B", "globe", "cul_east_african"),
+    C("cul_tanzanian", "Tanzanian", "cultural", "#F59E0B", "globe", "cul_east_african"),
+    C("cul_zimbabwean", "Zimbabwean", "cultural", "#F59E0B", "globe", "cul_southern_african"),
+    C("cul_south_african", "South African", "cultural", "#F59E0B", "globe", "cul_southern_african"),
+    C("cul_black", "Black Community", "cultural", "#F59E0B", "users"),
+    C("cul_afrocarib", "Afro-Caribbean", "cultural", "#F59E0B", "globe"),
+    C("cul_haitian", "Haitian", "cultural", "#F59E0B", "globe", "cul_afrocarib"),
+    C("cul_jamaican", "Jamaican", "cultural", "#F59E0B", "globe", "cul_afrocarib"),
+    C("cul_trinidadian", "Trinidadian", "cultural", "#F59E0B", "globe", "cul_afrocarib"),
+    C("cul_latinx", "Latinx / Latino", "cultural", "#F59E0B", "globe"),
+    C("cul_mexican", "Mexican", "cultural", "#F59E0B", "globe", "cul_latinx"),
+    C("cul_colombian", "Colombian", "cultural", "#F59E0B", "globe", "cul_latinx"),
+    C("cul_brazilian", "Brazilian", "cultural", "#F59E0B", "globe", "cul_latinx"),
+    C("cul_south_asian", "South Asian", "cultural", "#F59E0B", "globe"),
+    C("cul_indian", "Indian", "cultural", "#F59E0B", "globe", "cul_south_asian"),
+    C("cul_pakistani", "Pakistani", "cultural", "#F59E0B", "globe", "cul_south_asian"),
+    C("cul_bangladeshi", "Bangladeshi", "cultural", "#F59E0B", "globe", "cul_south_asian"),
+    C("cul_sri_lankan", "Sri Lankan", "cultural", "#F59E0B", "globe", "cul_south_asian"),
+    C("cul_east_asian", "East Asian", "cultural", "#F59E0B", "globe"),
+    C("cul_chinese", "Chinese", "cultural", "#F59E0B", "globe", "cul_east_asian"),
+    C("cul_korean", "Korean", "cultural", "#F59E0B", "globe", "cul_east_asian"),
+    C("cul_japanese", "Japanese", "cultural", "#F59E0B", "globe", "cul_east_asian"),
+    C("cul_vietnamese", "Vietnamese", "cultural", "#F59E0B", "globe", "cul_east_asian"),
+    C("cul_filipino", "Filipino", "cultural", "#F59E0B", "globe", "cul_east_asian"),
+    C("cul_indigenous", "Indigenous Communities", "cultural", "#F59E0B", "feather"),
+    C("cul_first_nations", "First Nations", "cultural", "#F59E0B", "feather", "cul_indigenous"),
+    C("cul_metis", "Metis", "cultural", "#F59E0B", "feather", "cul_indigenous"),
+    C("cul_inuit", "Inuit", "cultural", "#F59E0B", "feather", "cul_indigenous"),
+    C("cul_2g", "2nd Generation", "cultural", "#F59E0B", "trending-up"),
+    C("cul_mixed", "Mixed Heritage", "cultural", "#F59E0B", "globe"),
+    C("cul_polish", "Polish Diaspora", "cultural", "#F59E0B", "globe"),
+    C("cul_romanian", "Romanian Diaspora", "cultural", "#F59E0B", "globe"),
+    C("cul_ukrainian", "Ukrainian Diaspora", "cultural", "#F59E0B", "globe"),
+    C("cul_italian", "Italian Diaspora", "cultural", "#F59E0B", "globe"),
+    C("cul_greek", "Greek Diaspora", "cultural", "#F59E0B", "globe"),
+    C("cul_lusophone", "Lusophone (Portuguese)", "cultural", "#F59E0B", "globe"),
+    C("cul_roma", "Roma Community", "cultural", "#F59E0B", "globe"),
 
-    { id: "ind_first_nations", name: "First Nations", type: "indigenous", color: "#65A30D", icon: "feather" },
-    { id: "ind_metis", name: "Metis", type: "indigenous", color: "#65A30D", icon: "feather" },
-    { id: "ind_inuit", name: "Inuit", type: "indigenous", color: "#65A30D", icon: "feather" },
-    { id: "ind_intl", name: "Indigenous (International)", type: "indigenous", color: "#65A30D", icon: "feather" },
+    C("lang_english", "English", "language", "#3B82F6", "message-circle"),
+    C("lang_french", "French", "language", "#3B82F6", "message-circle"),
+    C("lang_arabic", "Arabic", "language", "#3B82F6", "message-circle"),
+    C("lang_spanish", "Spanish", "language", "#3B82F6", "message-circle"),
+    C("lang_portuguese", "Portuguese", "language", "#3B82F6", "message-circle"),
+    C("lang_mandarin", "Mandarin", "language", "#3B82F6", "message-circle"),
+    C("lang_cantonese", "Cantonese", "language", "#3B82F6", "message-circle"),
+    C("lang_hindi", "Hindi", "language", "#3B82F6", "message-circle"),
+    C("lang_urdu", "Urdu", "language", "#3B82F6", "message-circle"),
+    C("lang_punjabi", "Punjabi", "language", "#3B82F6", "message-circle"),
+    C("lang_bengali", "Bengali", "language", "#3B82F6", "message-circle"),
+    C("lang_tamil", "Tamil", "language", "#3B82F6", "message-circle"),
+    C("lang_tagalog", "Tagalog / Filipino", "language", "#3B82F6", "message-circle"),
+    C("lang_vietnamese", "Vietnamese", "language", "#3B82F6", "message-circle"),
+    C("lang_korean", "Korean", "language", "#3B82F6", "message-circle"),
+    C("lang_japanese", "Japanese", "language", "#3B82F6", "message-circle"),
+    C("lang_turkish", "Turkish", "language", "#3B82F6", "message-circle"),
+    C("lang_persian", "Persian / Farsi", "language", "#3B82F6", "message-circle"),
+    C("lang_kurdish", "Kurdish", "language", "#3B82F6", "message-circle"),
+    C("lang_russian", "Russian", "language", "#3B82F6", "message-circle"),
+    C("lang_ukrainian", "Ukrainian", "language", "#3B82F6", "message-circle"),
+    C("lang_polish", "Polish", "language", "#3B82F6", "message-circle"),
+    C("lang_romanian", "Romanian", "language", "#3B82F6", "message-circle"),
+    C("lang_greek", "Greek", "language", "#3B82F6", "message-circle"),
+    C("lang_italian", "Italian", "language", "#3B82F6", "message-circle"),
+    C("lang_german", "German", "language", "#3B82F6", "message-circle"),
+    C("lang_haitian_creole", "Haitian Creole", "language", "#3B82F6", "message-circle"),
+    C("lang_somali", "Somali", "language", "#3B82F6", "message-circle"),
+    C("lang_amharic", "Amharic", "language", "#3B82F6", "message-circle"),
+    C("lang_tigrinya", "Tigrinya", "language", "#3B82F6", "message-circle"),
 
-    { id: "mig_refugee", name: "Refugees", type: "migration", color: "#0EA5E9", icon: "shield" },
-    { id: "mig_asylum", name: "Asylum Seekers", type: "migration", color: "#0EA5E9", icon: "home" },
-    { id: "mig_undoc", name: "Undocumented", type: "migration", color: "#0EA5E9", icon: "unlock" },
-    { id: "mig_temp_worker", name: "Temporary Workers", type: "migration", color: "#0EA5E9", icon: "clock" },
-    { id: "mig_student", name: "International Students", type: "migration", color: "#0EA5E9", icon: "book-open" },
+    C("faith_muslim", "Muslim Community", "faith", "#8B5CF6", "star"),
+    C("faith_christian", "Christian Community", "faith", "#8B5CF6", "star"),
+    C("faith_catholic", "Catholic Community", "faith", "#8B5CF6", "star", "faith_christian"),
+    C("faith_orthodox", "Orthodox Christian Community", "faith", "#8B5CF6", "star", "faith_christian"),
+    C("faith_protestant", "Protestant / Evangelical Community", "faith", "#8B5CF6", "star", "faith_christian"),
+    C("faith_jewish", "Jewish Community", "faith", "#8B5CF6", "star"),
+    C("faith_hindu", "Hindu Community", "faith", "#8B5CF6", "star"),
+    C("faith_sikh", "Sikh Community", "faith", "#8B5CF6", "star"),
+    C("faith_buddhist", "Buddhist Community", "faith", "#8B5CF6", "star"),
+    C("faith_spiritual", "Spiritual / Non-denominational", "faith", "#8B5CF6", "star"),
+    C("faith_interfaith", "Interfaith Household", "faith", "#8B5CF6", "star"),
 
-    { id: "dia_black", name: "Black Community", type: "diaspora", color: "#F59E0B", icon: "users" },
-    { id: "dia_afrocarib", name: "Afro-Caribbean", type: "diaspora", color: "#F59E0B", icon: "sun" },
-    { id: "dia_latinx", name: "Latinx / Latino", type: "diaspora", color: "#F59E0B", icon: "sun" },
-    { id: "dia_south_asian", name: "South Asian", type: "diaspora", color: "#F59E0B", icon: "globe" },
-    { id: "dia_east_asian", name: "East Asian", type: "diaspora", color: "#F59E0B", icon: "globe" },
-    { id: "dia_arab", name: "Arab Diaspora", type: "diaspora", color: "#F59E0B", icon: "moon" },
-    { id: "dia_2g", name: "2nd Generation", type: "diaspora", color: "#F59E0B", icon: "trending-up" },
-    { id: "dia_polish", name: "Polish Diaspora", type: "diaspora", color: "#F59E0B", icon: "globe" },
-    { id: "dia_lusophone", name: "Lusophone (Portuguese)", type: "diaspora", color: "#F59E0B", icon: "globe" },
-    { id: "dia_italian", name: "Italian Diaspora", type: "diaspora", color: "#F59E0B", icon: "globe" },
-    { id: "dia_greek", name: "Greek Diaspora", type: "diaspora", color: "#F59E0B", icon: "globe" },
-    { id: "dia_romanian", name: "Romanian Diaspora", type: "diaspora", color: "#F59E0B", icon: "globe" },
-    { id: "dia_ukrainian", name: "Ukrainian Diaspora", type: "diaspora", color: "#F59E0B", icon: "globe" },
-    { id: "dia_roma", name: "Roma Community", type: "diaspora", color: "#F59E0B", icon: "globe" },
+    C("ls_single", "Single", "life_stage", "#F97316", "user"),
+    C("ls_couples", "Couples", "life_stage", "#F97316", "users"),
+    C("ls_newly_married", "Newly Married", "life_stage", "#F97316", "heart"),
+    C("ls_young_children", "Families with Young Children", "life_stage", "#F97316", "users"),
+    C("ls_teens", "Families with Teens", "life_stage", "#F97316", "users"),
+    C("ls_single_parent", "Single Parents", "life_stage", "#F97316", "user"),
+    C("ls_multigenerational", "Multigenerational Households", "life_stage", "#F97316", "home"),
+    C("ls_caregivers", "Caregivers", "life_stage", "#F97316", "heart"),
+    C("ls_elderly", "Elderly Adults", "life_stage", "#F97316", "user"),
+    C("ls_seniors_alone", "Seniors Aging Alone", "life_stage", "#F97316", "user"),
+    C("ls_new_parents", "New Parents", "life_stage", "#F97316", "users"),
+    C("ls_expecting", "Expecting Parents", "life_stage", "#F97316", "heart"),
+    C("ls_blended", "Blended Families", "life_stage", "#F97316", "users"),
+    C("ls_teen", "Teens", "life_stage", "#F97316", "user"),
+    C("ls_young_adults", "Young Adults", "life_stage", "#F97316", "user"),
+    C("ls_students", "Students", "life_stage", "#F97316", "book-open"),
+    C("ls_intl_students", "International Students", "life_stage", "#F97316", "book-open"),
+    C("ls_early_career", "Early Career Professionals", "life_stage", "#F97316", "briefcase"),
+    C("ls_mid_career", "Mid-Career Professionals", "life_stage", "#F97316", "briefcase"),
+    C("ls_retirees", "Retirees", "life_stage", "#F97316", "sun"),
 
-    { id: "rel_jewish", name: "Jewish Community", type: "religion", color: "#8B5CF6", icon: "star" },
-    { id: "rel_muslim", name: "Muslim Community", type: "religion", color: "#8B5CF6", icon: "moon" },
-    { id: "rel_christian", name: "Christian Diaspora", type: "religion", color: "#8B5CF6", icon: "heart" },
-    { id: "rel_hindu", name: "Hindu Community", type: "religion", color: "#8B5CF6", icon: "sun" },
-    { id: "rel_sikh", name: "Sikh Community", type: "religion", color: "#8B5CF6", icon: "circle" },
+    C("mig_newcomers", "Newcomers", "migration", "#0EA5E9", "compass"),
+    C("mig_recent", "Recent Immigrants", "migration", "#0EA5E9", "compass"),
+    C("mig_long_settled", "Long-settled Immigrants", "migration", "#0EA5E9", "home"),
+    C("mig_refugees", "Refugees", "migration", "#0EA5E9", "shield"),
+    C("mig_asylum", "Asylum Seekers", "migration", "#0EA5E9", "shield"),
+    C("mig_temp_workers", "Temporary Workers", "migration", "#0EA5E9", "clock"),
+    C("mig_intl_students", "International Students", "migration", "#0EA5E9", "book-open"),
+    C("mig_permanent", "Permanent Residents", "migration", "#0EA5E9", "check-circle"),
+    C("mig_sponsored", "Sponsored Families", "migration", "#0EA5E9", "users"),
+    C("mig_undocumented", "Undocumented", "migration", "#0EA5E9", "shield"),
+    C("mig_waiting", "Waiting on Status", "migration", "#0EA5E9", "clock"),
+    C("mig_cross_border", "Cross-border Families", "migration", "#0EA5E9", "map"),
+    C("mig_new_city", "New to the City", "migration", "#0EA5E9", "map-pin"),
+    C("mig_new_canada", "New to Canada", "migration", "#0EA5E9", "flag"),
+    C("mig_relocating", "Relocating Families", "migration", "#0EA5E9", "truck"),
+    C("mig_returning", "Returning Diaspora", "migration", "#0EA5E9", "corner-down-left"),
+    C("mig_first_winter", "First Winter in Canada", "migration", "#0EA5E9", "cloud-snow"),
+    C("mig_building_credit", "Building Credit", "migration", "#0EA5E9", "credit-card"),
+    C("mig_first_renters", "First-Time Renters", "migration", "#0EA5E9", "home"),
+    C("mig_first_buyers", "First-Time Homebuyers", "migration", "#0EA5E9", "home"),
 
-    { id: "ls_elderly", name: "Elderly Immigrants", type: "life_stage", color: "#F97316", icon: "user" },
-    { id: "ls_single_parent", name: "Single Parents", type: "life_stage", color: "#F97316", icon: "users" },
-    { id: "ls_newcomer", name: "Newcomers", type: "life_stage", color: "#F97316", icon: "compass" },
+    C("acc_disabilities", "People with Disabilities", "accessibility", "#EC4899", "heart"),
+    C("acc_mobility", "Mobility Support Needs", "accessibility", "#EC4899", "heart"),
+    C("acc_wheelchair", "Wheelchair Users", "accessibility", "#EC4899", "heart", "acc_mobility"),
+    C("acc_blind", "Blind / Low Vision", "accessibility", "#EC4899", "eye-off"),
+    C("acc_deaf", "Deaf & Hard of Hearing", "accessibility", "#EC4899", "volume-x"),
+    C("acc_neurodivergent", "Neurodivergent", "accessibility", "#EC4899", "zap"),
+    C("acc_autism", "Autism Community", "accessibility", "#EC4899", "zap", "acc_neurodivergent"),
+    C("acc_adhd", "ADHD Community", "accessibility", "#EC4899", "zap", "acc_neurodivergent"),
+    C("acc_learning", "Learning Differences", "accessibility", "#EC4899", "book-open"),
+    C("acc_chronic", "Chronic Illness", "accessibility", "#EC4899", "heart"),
+    C("acc_mental_health", "Mental Health Support", "accessibility", "#EC4899", "heart"),
+    C("acc_care_disabled", "Caregivers of Persons with Disabilities", "accessibility", "#EC4899", "users"),
+    C("acc_care_aging", "Caring for Aging Parents", "accessibility", "#EC4899", "users"),
+    C("acc_care_child", "Caring for a Child with Special Needs", "accessibility", "#EC4899", "users"),
+    C("acc_health_nav", "Health Navigation Support Needed", "accessibility", "#EC4899", "navigation"),
 
-    { id: "acc_disability", name: "People with Disabilities", type: "accessibility", color: "#EC4899", icon: "shield" },
-    { id: "acc_deaf", name: "Deaf & Hard of Hearing", type: "accessibility", color: "#EC4899", icon: "volume-x" },
-    { id: "acc_mental", name: "Mental Health & Immigrants", type: "accessibility", color: "#EC4899", icon: "heart" },
+    C("id_women", "Women", "identity", "#A855F7", "user"),
+    C("id_men", "Men", "identity", "#A855F7", "user"),
+    C("id_nonbinary", "Non-binary", "identity", "#A855F7", "user"),
+    C("id_trans", "Trans Community", "identity", "#A855F7", "heart"),
+    C("id_lgbtq", "LGBTQ+", "identity", "#A855F7", "heart"),
+    C("id_lgbtq_poc", "LGBTQ+ People of Color", "identity", "#A855F7", "heart", "id_lgbtq"),
+    C("id_queer", "Queer Community", "identity", "#A855F7", "heart"),
+    C("id_mixed_heritage", "Mixed Heritage", "identity", "#A855F7", "globe"),
+    C("id_racialized", "Racialized Communities", "identity", "#A855F7", "users"),
+    C("id_underrep_pro", "Underrepresented Professionals", "identity", "#A855F7", "briefcase"),
+    C("id_organizers", "Community Organizers", "identity", "#A855F7", "users"),
+    C("id_minority_lang", "Minority-language Speakers", "identity", "#A855F7", "message-circle"),
+
+    C("int_trusted_pros", "Trusted Professionals", "intent", "#22C55E", "check-circle"),
+    C("int_community_advice", "Community Advice", "intent", "#22C55E", "message-circle"),
+    C("int_similar_exp", "People with Similar Experience", "intent", "#22C55E", "users"),
+    C("int_local_recs", "Local Recommendations", "intent", "#22C55E", "map-pin"),
+    C("int_cultural_svc", "Culturally Familiar Services", "intent", "#22C55E", "globe"),
+    C("int_faith_svc", "Faith-aligned Services", "intent", "#22C55E", "star"),
+    C("int_lang_svc", "Language-matched Services", "intent", "#22C55E", "message-circle"),
+    C("int_newcomer", "Newcomer Support", "intent", "#22C55E", "compass"),
+    C("int_parenting", "Parenting Support", "intent", "#22C55E", "users"),
+    C("int_housing", "Housing Help", "intent", "#22C55E", "home"),
+    C("int_legal", "Legal Help", "intent", "#22C55E", "shield"),
+    C("int_immigration", "Immigration Support", "intent", "#22C55E", "flag"),
+    C("int_financial", "Financial Guidance", "intent", "#22C55E", "dollar-sign"),
+    C("int_healthcare", "Healthcare Navigation", "intent", "#22C55E", "heart"),
+    C("int_mental_health", "Mental Health Support", "intent", "#22C55E", "heart"),
+    C("int_career", "Career Support", "intent", "#22C55E", "briefcase"),
+    C("int_business", "Business Support", "intent", "#22C55E", "trending-up"),
+    C("int_elder_care", "Elder Care Support", "intent", "#22C55E", "user"),
+    C("int_accessibility", "Accessibility-friendly Services", "intent", "#22C55E", "shield"),
   ];
 
-  if (existing.length > 0) {
-    const existingIds = new Set(existing.map(c => c.id));
-    const newOnes = seedData.filter(c => !existingIds.has(c.id));
-    if (newOnes.length > 0) {
-      await db.insert(communities).values(newOnes).onConflictDoNothing();
-      console.log(`Seeded ${newOnes.length} new communities`);
-    }
-    return;
+  const existing = await db.select().from(communities);
+  const existingIds = new Set(existing.map(c => c.id));
+  const newOnes = seedData.filter(c => !existingIds.has(c.id));
+  if (newOnes.length > 0) {
+    await db.insert(communities).values(newOnes).onConflictDoNothing();
+    console.log(`Seeded ${newOnes.length} new communities (total: ${existing.length + newOnes.length})`);
+  } else if (existing.length === 0) {
+    await db.insert(communities).values(seedData);
+    console.log("Communities seeded successfully (" + seedData.length + " communities)");
   }
-
-  await db.insert(communities).values(seedData);
-  console.log("Communities seeded successfully (" + seedData.length + " communities)");
 }

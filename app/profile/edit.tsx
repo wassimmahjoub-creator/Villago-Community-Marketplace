@@ -18,8 +18,9 @@ import { apiRequest } from '@/lib/query-client';
 import { useApp } from '@/lib/store';
 import { useToast } from '@/components/Toast';
 import Colors from '@/constants/colors';
-import { COMMUNITY_GROUPS, COMMON_LANGUAGES, SERVICE_CATEGORIES, INTEREST_GROUPS, getLanguagesForCountry, getDialectsForCountry } from '@/lib/data';
+import { COMMON_LANGUAGES, SERVICE_CATEGORIES, INTEREST_GROUPS, getLanguagesForCountry, getDialectsForCountry, type CommunityVisibility } from '@/lib/data';
 import { useTheme } from '@/lib/theme';
+import CommunitySelector from '@/components/CommunitySelector';
 
 interface CommunityItem {
   id: string;
@@ -54,6 +55,11 @@ export default function EditProfileScreen() {
   const [primaryCommunity, setPrimaryCommunity] = useState<string | null>(
     currentUser?.communities?.find(c => c.isPrimary)?.id || null
   );
+  const [visibilityMap, setVisibilityMap] = useState<Record<string, CommunityVisibility>>(() => {
+    const map: Record<string, CommunityVisibility> = {};
+    currentUser?.communities?.forEach((c: any) => { if (c.visibility) map[c.id] = c.visibility; });
+    return map;
+  });
   const [expandedSections, setExpandedSections] = useState<string[]>([]);
   const [expandedInterestGroups, setExpandedInterestGroups] = useState<string[]>([]);
   const [isSaving, setIsSaving] = useState(false);
@@ -173,23 +179,14 @@ export default function EditProfileScreen() {
         interests: selectedInterests,
       });
 
-      if (selectedCommunities.length > 0) {
-        const effectivePrimary = primaryCommunity && selectedCommunities.includes(primaryCommunity)
-          ? primaryCommunity
-          : selectedCommunities[0];
-        await apiRequest('POST', '/api/user/communities', {
-          communityIds: selectedCommunities,
-          primaryId: effectivePrimary,
-        });
-      } else {
-        const origCommunities = currentUser?.communities || [];
-        if (origCommunities.length > 0) {
-          await apiRequest('POST', '/api/user/communities', {
-            communityIds: [origCommunities[0].id],
-            primaryId: origCommunities[0].id,
-          });
-        }
-      }
+      const effectivePrimary = primaryCommunity && selectedCommunities.includes(primaryCommunity)
+        ? primaryCommunity
+        : selectedCommunities[0] || null;
+      await apiRequest('POST', '/api/user/communities', {
+        communityIds: selectedCommunities,
+        primaryId: effectivePrimary,
+        visibilityMap,
+      });
 
       await refreshUser();
       if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -353,44 +350,20 @@ export default function EditProfileScreen() {
               />
             </View>
           </Pressable>
-          {expandedSections.includes('communities') && !isLoadingCommunities && (
+          {expandedSections.includes('communities') && (
             <View style={styles.sectionContent}>
-              {COMMUNITY_GROUPS.map(group => {
-                const groupCommunities = communities.filter(c => c.type === group.type);
-                if (groupCommunities.length === 0) return null;
-                return (
-                  <View key={group.type} style={styles.editGroupSection}>
-                    <Text style={[styles.editGroupLabel, { color: group.color }]}>{group.label}</Text>
-                    <View style={styles.editGroupPills}>
-                      {groupCommunities.map(c => {
-                        const isSelected = selectedCommunities.includes(c.id);
-                        return (
-                          <Pressable
-                            key={c.id}
-                            style={[
-                              styles.editPill,
-                              { borderColor: theme.border },
-                              isSelected && { backgroundColor: group.color + '12', borderColor: group.color + '40' },
-                            ]}
-                            onPress={() => toggleCommunity(c.id)}
-                          >
-                            <Text style={[
-                              styles.editPillText,
-                              { color: theme.textSecondary },
-                              isSelected && { color: group.color, fontFamily: 'Inter_600SemiBold' },
-                            ]}>
-                              {c.name}
-                            </Text>
-                            {isSelected && (
-                              <Feather name="check" size={12} color={group.color} />
-                            )}
-                          </Pressable>
-                        );
-                      })}
-                    </View>
-                  </View>
-                );
-              })}
+              <CommunitySelector
+                communities={communities}
+                isLoading={isLoadingCommunities}
+                selectedIds={selectedCommunities}
+                visibilityMap={visibilityMap}
+                primaryId={primaryCommunity}
+                onToggle={toggleCommunity}
+                onSetPrimary={(id) => setPrimaryCommunity(id)}
+                onSetVisibility={(id, vis) => setVisibilityMap(prev => ({ ...prev, [id]: vis }))}
+                onClearAll={() => { setSelectedCommunities([]); setPrimaryCommunity(null); setVisibilityMap({}); }}
+                showPrivacyControls={true}
+              />
             </View>
           )}
         </View>

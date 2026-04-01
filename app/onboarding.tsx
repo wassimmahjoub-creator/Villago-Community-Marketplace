@@ -20,7 +20,8 @@ import { apiRequest } from '@/lib/query-client';
 import { useApp } from '@/lib/store';
 import { useToast } from '@/components/Toast';
 import Colors from '@/constants/colors';
-import { COMMUNITY_GROUPS, COMMON_LANGUAGES, SERVICE_CATEGORIES, INTEREST_GROUPS, COUNTRIES, getLanguagesForCountry, getDialectsForCountry } from '@/lib/data';
+import { COMMUNITY_GROUPS, COMMON_LANGUAGES, SERVICE_CATEGORIES, INTEREST_GROUPS, COUNTRIES, getLanguagesForCountry, getDialectsForCountry, type CommunityVisibility } from '@/lib/data';
+import CommunitySelector from '@/components/CommunitySelector';
 
 const TOTAL_STEPS = 3;
 
@@ -53,6 +54,7 @@ export default function OnboardingScreen() {
   const [expandedGroups, setExpandedGroups] = useState<string[]>([]);
   const [userType, setUserType] = useState<'seeker' | 'vendor' | null>(null);
   const [selectedInterests, setSelectedInterests] = useState<string[]>([]);
+  const [visibilityMap, setVisibilityMap] = useState<Record<string, CommunityVisibility>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLoadingCommunities, setIsLoadingCommunities] = useState(true);
   const [expandedInterestGroups, setExpandedInterestGroups] = useState<string[]>(['Settling In']);
@@ -157,19 +159,25 @@ export default function OnboardingScreen() {
   };
 
   const handleStep2Next = async () => {
-    if (selectedCommunities.length === 0) return;
     setIsSubmitting(true);
     try {
-      await apiRequest('POST', '/api/user/communities', {
-        communityIds: selectedCommunities,
-        primaryId: primaryCommunity,
-      });
+      if (selectedCommunities.length > 0) {
+        await apiRequest('POST', '/api/user/communities', {
+          communityIds: selectedCommunities,
+          primaryId: primaryCommunity,
+          visibilityMap,
+        });
+      }
       animateToStep(3);
     } catch {
       showToast('Failed to save communities', 'error');
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  const handleStep2Skip = () => {
+    animateToStep(3);
   };
 
   const handleComplete = async () => {
@@ -507,72 +515,43 @@ export default function OnboardingScreen() {
               Select the communities you identify with. These help us personalize your experience.
             </Text>
 
-            {selectedCommunities.length > 0 && (
-              <View style={styles.selectionBar}>
-                <Text style={styles.selectionBarCount}>{selectedCommunities.length} selected</Text>
-                <Pressable onPress={() => { setSelectedCommunities([]); setPrimaryCommunity(null); }}>
-                  <Text style={styles.selectionBarClear}>Clear</Text>
-                </Pressable>
-              </View>
-            )}
-
-            {isLoadingCommunities ? (
-              <ActivityIndicator size="large" color={Colors.primary} style={{ marginTop: 40 }} />
-            ) : (
-              COMMUNITY_GROUPS.map(group => {
-                const groupCommunities = communities.filter(c => c.type === group.type);
-                if (groupCommunities.length === 0) return null;
-                const isExpanded = expandedGroups.includes(group.type);
-                const selectedInGroup = groupCommunities.filter(c => selectedCommunities.includes(c.id)).length;
-
-                return (
-                  <View key={group.type} style={styles.groupCard}>
-                    <Pressable style={styles.groupHeader} onPress={() => toggleGroup(group.type)}>
-                      <View style={[styles.groupDot, { backgroundColor: group.color }]} />
-                      <View style={styles.groupInfo}>
-                        <Text style={styles.groupName}>{group.label}</Text>
-                        {selectedInGroup > 0 && (
-                          <View style={[styles.groupBadge, { backgroundColor: group.color + '18' }]}>
-                            <Text style={[styles.groupBadgeText, { color: group.color }]}>{selectedInGroup}</Text>
-                          </View>
-                        )}
-                      </View>
-                      <Feather name={isExpanded ? 'chevron-up' : 'chevron-down'} size={18} color="#9CA3AF" />
-                    </Pressable>
-                    {isExpanded && (
-                      <View style={styles.groupPills}>
-                        {groupCommunities.map(c => {
-                          const isSelected = selectedCommunities.includes(c.id);
-                          return (
-                            <Pressable
-                              key={c.id}
-                              style={[
-                                styles.pill,
-                                isSelected && { backgroundColor: group.color + '12', borderColor: group.color },
-                              ]}
-                              onPress={() => toggleCommunity(c.id)}
-                            >
-                              <Text style={[
-                                styles.pillText,
-                                isSelected && { color: group.color, fontFamily: 'Inter_600SemiBold' },
-                              ]}>
-                                {c.name}
-                              </Text>
-                              {isSelected && (
-                                <Feather name="check" size={14} color={group.color} />
-                              )}
-                            </Pressable>
-                          );
-                        })}
-                      </View>
-                    )}
-                  </View>
-                );
-              })
-            )}
+            <CommunitySelector
+              communities={communities}
+              isLoading={isLoadingCommunities}
+              selectedIds={selectedCommunities}
+              visibilityMap={visibilityMap}
+              primaryId={primaryCommunity}
+              onToggle={toggleCommunity}
+              onSetPrimary={(id) => setPrimaryCommunity(id)}
+              onSetVisibility={(id, vis) => setVisibilityMap(prev => ({ ...prev, [id]: vis }))}
+              onClearAll={() => { setSelectedCommunities([]); setPrimaryCommunity(null); setVisibilityMap({}); }}
+              showPrivacyControls={true}
+            />
           </View>
         </ScrollView>
-        {renderCTA(handleStep2Next, selectedCommunities.length === 0, 'Continue')}
+        <View style={[styles.ctaContainer, { paddingBottom: insets.bottom + (Platform.OS === 'web' ? 34 : 20) }]}>
+          <Pressable onPress={handleStep2Skip} style={styles.skipBtn}>
+            <Text style={styles.skipText}>Skip for now</Text>
+          </Pressable>
+          <Pressable
+            style={({ pressed }) => [
+              styles.ctaButton,
+              selectedCommunities.length === 0 && styles.ctaDisabled,
+              pressed && selectedCommunities.length > 0 && { opacity: 0.92 },
+            ]}
+            onPress={handleStep2Next}
+            disabled={selectedCommunities.length === 0 || isSubmitting}
+          >
+            {isSubmitting ? (
+              <ActivityIndicator color="#FFFFFF" />
+            ) : (
+              <>
+                <Text style={[styles.ctaText, selectedCommunities.length === 0 && { opacity: 0.6 }]}>Continue</Text>
+                <Feather name="arrow-right" size={18} color="#FFFFFF" style={selectedCommunities.length === 0 ? { opacity: 0.6 } : undefined} />
+              </>
+            )}
+          </Pressable>
+        </View>
       </View>
     );
   }
@@ -709,7 +688,34 @@ export default function OnboardingScreen() {
           })}
         </View>
       </ScrollView>
-      {renderCTA(handleComplete, !userType, 'Get Started')}
+      <View style={[styles.ctaContainer, { paddingBottom: insets.bottom + (Platform.OS === 'web' ? 34 : 20) }]}>
+        {!userType && (
+          <Pressable onPress={() => {
+            setUserType('seeker');
+            handleComplete();
+          }} style={styles.skipBtn}>
+            <Text style={styles.skipText}>Skip for now</Text>
+          </Pressable>
+        )}
+        <Pressable
+          style={({ pressed }) => [
+            styles.ctaButton,
+            !userType && styles.ctaDisabled,
+            pressed && !!userType && { opacity: 0.92 },
+          ]}
+          onPress={handleComplete}
+          disabled={!userType || isSubmitting}
+        >
+          {isSubmitting ? (
+            <ActivityIndicator color="#FFFFFF" />
+          ) : (
+            <>
+              <Text style={[styles.ctaText, !userType && { opacity: 0.6 }]}>Get Started</Text>
+              <Feather name="arrow-right" size={18} color="#FFFFFF" style={!userType ? { opacity: 0.6 } : undefined} />
+            </>
+          )}
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -1185,5 +1191,15 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontFamily: 'Inter_600SemiBold',
     color: '#FFFFFF',
+  },
+  skipBtn: {
+    alignItems: 'center',
+    paddingVertical: 10,
+    marginBottom: 4,
+  },
+  skipText: {
+    fontSize: 14,
+    fontFamily: 'Inter_500Medium',
+    color: '#9CA3AF',
   },
 });

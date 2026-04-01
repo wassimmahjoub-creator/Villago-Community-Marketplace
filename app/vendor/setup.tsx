@@ -21,7 +21,8 @@ import { apiRequest, apiUpload } from '@/lib/query-client';
 import { useApp } from '@/lib/store';
 import { useToast } from '@/components/Toast';
 import Colors from '@/constants/colors';
-import { COUNTRIES, COMMON_LANGUAGES, COMMUNITY_GROUPS, INTEREST_GROUPS, getLanguagesForCountry, getDialectsForCountry } from '@/lib/data';
+import { COUNTRIES, COMMON_LANGUAGES, INTEREST_GROUPS, SERVICE_CATEGORIES, getLanguagesForCountry, getDialectsForCountry, type CommunityVisibility } from '@/lib/data';
+import CommunitySelector from '@/components/CommunitySelector';
 
 const LANGUAGE_OPTIONS = [...COMMON_LANGUAGES, 'American Sign Language', 'Other'];
 
@@ -405,10 +406,10 @@ export default function VendorSetupScreen() {
   const [isEditing, setIsEditing] = useState(false);
   const [profileLoaded, setProfileLoaded] = useState(false);
 
-  const [communities, setCommunities] = useState<Array<{ id: string; name: string; type: string; color: string; icon: string }>>([]);
+  const [communities, setCommunities] = useState<Array<{ id: string; name: string; type: string; color: string; icon: string; parentId?: string | null }>>([]);
   const [selectedCommunities, setSelectedCommunities] = useState<string[]>([]);
   const [primaryCommunity, setPrimaryCommunity] = useState<string | null>(null);
-  const [expandedCommunityGroups, setExpandedCommunityGroups] = useState<string[]>([]);
+  const [visibilityMap, setVisibilityMap] = useState<Record<string, CommunityVisibility>>({});
   const [selectedInterests, setSelectedInterests] = useState<string[]>([]);
   const [expandedInterestGroups, setExpandedInterestGroups] = useState<string[]>([]);
   const [isLoadingCommunities, setIsLoadingCommunities] = useState(true);
@@ -452,6 +453,9 @@ export default function VendorSetupScreen() {
             setSelectedCommunities(userData.user.communities.map((c: any) => c.id));
             const primary = userData.user.communities.find((c: any) => c.isPrimary);
             if (primary) setPrimaryCommunity(primary.id);
+            const vm: Record<string, CommunityVisibility> = {};
+            userData.user.communities.forEach((c: any) => { if (c.visibility) vm[c.id] = c.visibility; });
+            setVisibilityMap(vm);
           }
         }
       } catch {}
@@ -547,12 +551,6 @@ export default function VendorSetupScreen() {
     });
   };
 
-  const toggleCommunityGroup = (type: string) => {
-    setExpandedCommunityGroups(prev =>
-      prev.includes(type) ? prev.filter(g => g !== type) : [...prev, type]
-    );
-  };
-
   const toggleInterest = (interest: string) => {
     if (Platform.OS !== 'web') Haptics.selectionAsync();
     setSelectedInterests(prev =>
@@ -631,8 +629,11 @@ export default function VendorSetupScreen() {
         languages: selectedLanguages,
         dialects: selectedDialects,
         interests: selectedInterests,
+      });
+      await apiRequest('POST', '/api/user/communities', {
         communityIds: selectedCommunities,
-        primaryCommunityId: effectivePrimary,
+        primaryId: effectivePrimary,
+        visibilityMap,
       });
 
       if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -742,111 +743,65 @@ export default function VendorSetupScreen() {
 
             <View style={styles.section}>
               <Text style={styles.label}>Your Communities</Text>
-              <Text style={styles.fieldHint}>Select the communities you identify with (max 10)</Text>
-              {selectedCommunities.length > 0 && (
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                  <Text style={{ fontSize: 13, fontFamily: 'Inter_500Medium', color: '#6B7280' }}>{selectedCommunities.length} selected</Text>
-                  <Pressable onPress={() => { setSelectedCommunities([]); setPrimaryCommunity(null); }}>
-                    <Text style={{ fontSize: 13, fontFamily: 'Inter_500Medium', color: Colors.primary }}>Clear</Text>
-                  </Pressable>
-                </View>
-              )}
-              {isLoadingCommunities ? (
-                <ActivityIndicator size="small" color={Colors.primary} style={{ marginTop: 12 }} />
-              ) : (
-                COMMUNITY_GROUPS.map(group => {
-                  const groupCommunities = communities.filter(c => c.type === group.type);
-                  if (groupCommunities.length === 0) return null;
-                  const isExpanded = expandedCommunityGroups.includes(group.type);
-                  const selectedInGroup = groupCommunities.filter(c => selectedCommunities.includes(c.id)).length;
-                  return (
-                    <View key={group.type} style={{ marginBottom: 6 }}>
-                      <Pressable
-                        style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 10, gap: 8 }}
-                        onPress={() => toggleCommunityGroup(group.type)}
-                      >
-                        <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: group.color }} />
-                        <Text style={{ flex: 1, fontSize: 14, fontFamily: 'Inter_600SemiBold', color: '#374151' }}>{group.label}</Text>
-                        {selectedInGroup > 0 && (
-                          <View style={{ backgroundColor: group.color + '18', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10 }}>
-                            <Text style={{ fontSize: 12, fontFamily: 'Inter_600SemiBold', color: group.color }}>{selectedInGroup}</Text>
-                          </View>
-                        )}
-                        <Feather name={isExpanded ? 'chevron-up' : 'chevron-down'} size={16} color="#9CA3AF" />
-                      </Pressable>
-                      {isExpanded && (
-                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 8 }}>
-                          {groupCommunities.map(c => {
-                            const isSelected = selectedCommunities.includes(c.id);
-                            return (
-                              <Pressable
-                                key={c.id}
-                                style={{
-                                  paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20,
-                                  borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: 6,
-                                  borderColor: isSelected ? group.color + '40' : '#E5E7EB',
-                                  backgroundColor: isSelected ? group.color + '12' : '#FFFFFF',
-                                }}
-                                onPress={() => toggleCommunity(c.id)}
-                              >
-                                <Text style={{
-                                  fontSize: 13,
-                                  fontFamily: isSelected ? 'Inter_600SemiBold' : 'Inter_400Regular',
-                                  color: isSelected ? group.color : '#6B7280',
-                                }}>{c.name}</Text>
-                                {isSelected && <Feather name="check" size={12} color={group.color} />}
-                              </Pressable>
-                            );
-                          })}
-                        </View>
-                      )}
-                    </View>
-                  );
-                })
-              )}
+              <Text style={styles.fieldHint}>Select the communities you identify with. Privacy controls let you choose what's visible.</Text>
+              <CommunitySelector
+                communities={communities}
+                isLoading={isLoadingCommunities}
+                selectedIds={selectedCommunities}
+                visibilityMap={visibilityMap}
+                primaryId={primaryCommunity}
+                onToggle={toggleCommunity}
+                onSetPrimary={(id) => setPrimaryCommunity(id)}
+                onSetVisibility={(id, vis) => setVisibilityMap(prev => ({ ...prev, [id]: vis }))}
+                onClearAll={() => { setSelectedCommunities([]); setPrimaryCommunity(null); setVisibilityMap({}); }}
+                showPrivacyControls={true}
+              />
             </View>
 
             <View style={styles.section}>
               <Text style={styles.label}>Service Interests</Text>
               <Text style={styles.fieldHint}>What services are you looking for personally?</Text>
               {INTEREST_GROUPS.map(group => {
+                const groupTopics = SERVICE_CATEGORIES.filter(c => c.group === group.label);
                 const isExpanded = expandedInterestGroups.includes(group.label);
-                const selectedInGroup = group.items.filter(i => selectedInterests.includes(i)).length;
+                const selectedInGroup = groupTopics.filter(t => selectedInterests.includes(t.name)).length;
                 return (
                   <View key={group.label} style={{ marginBottom: 6 }}>
                     <Pressable
                       style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 10, gap: 8 }}
                       onPress={() => toggleInterestGroup(group.label)}
                     >
+                      <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: group.color }} />
                       <Text style={{ flex: 1, fontSize: 14, fontFamily: 'Inter_600SemiBold', color: '#374151' }}>{group.label}</Text>
                       {selectedInGroup > 0 && (
-                        <View style={{ backgroundColor: Colors.primary + '18', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10 }}>
-                          <Text style={{ fontSize: 12, fontFamily: 'Inter_600SemiBold', color: Colors.primary }}>{selectedInGroup}</Text>
+                        <View style={{ backgroundColor: group.color + '18', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10 }}>
+                          <Text style={{ fontSize: 12, fontFamily: 'Inter_600SemiBold', color: group.color }}>{selectedInGroup}</Text>
                         </View>
                       )}
                       <Feather name={isExpanded ? 'chevron-up' : 'chevron-down'} size={16} color="#9CA3AF" />
                     </Pressable>
                     {isExpanded && (
                       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 8 }}>
-                        {group.items.map(item => {
-                          const isSelected = selectedInterests.includes(item);
+                        {groupTopics.map(cat => {
+                          const isSelected = selectedInterests.includes(cat.name);
                           return (
                             <Pressable
-                              key={item}
+                              key={cat.id}
                               style={{
                                 paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20,
                                 borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: 6,
-                                borderColor: isSelected ? Colors.primary + '40' : '#E5E7EB',
-                                backgroundColor: isSelected ? Colors.primary + '12' : '#FFFFFF',
+                                borderColor: isSelected ? group.color + '40' : '#E5E7EB',
+                                backgroundColor: isSelected ? group.color + '12' : '#FFFFFF',
                               }}
-                              onPress={() => toggleInterest(item)}
+                              onPress={() => toggleInterest(cat.name)}
                             >
+                              <Feather name={cat.icon as any} size={13} color={isSelected ? group.color : '#6B7280'} />
                               <Text style={{
                                 fontSize: 13,
                                 fontFamily: isSelected ? 'Inter_600SemiBold' : 'Inter_400Regular',
-                                color: isSelected ? Colors.primary : '#6B7280',
-                              }}>{item}</Text>
-                              {isSelected && <Feather name="check" size={12} color={Colors.primary} />}
+                                color: isSelected ? group.color : '#6B7280',
+                              }}>{cat.name}</Text>
+                              {isSelected && <Feather name="check" size={12} color={group.color} />}
                             </Pressable>
                           );
                         })}

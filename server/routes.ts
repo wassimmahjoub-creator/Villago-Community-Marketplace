@@ -148,12 +148,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/user/communities", authMiddleware, async (req: AuthRequest, res) => {
     try {
-      const { communityIds, primaryId } = req.body;
-      if (!Array.isArray(communityIds) || communityIds.length === 0 || communityIds.length > 10) {
-        return res.status(400).json({ message: "Select 1 to 10 communities" });
+      const { communityIds, primaryId, visibilityMap } = req.body;
+      if (!Array.isArray(communityIds) || communityIds.length > 50) {
+        return res.status(400).json({ message: "Select up to 50 communities" });
       }
 
-      await storage.setUserCommunities(req.userId!, communityIds, primaryId || null);
+      await storage.setUserCommunities(req.userId!, communityIds, primaryId || null, visibilityMap || undefined);
       const updated = await storage.getUserCommunities(req.userId!);
 
       return res.json({ communities: updated });

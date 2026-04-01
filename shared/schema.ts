@@ -29,15 +29,17 @@ export const users = pgTable("users", {
 export const communities = pgTable("communities", {
   id: varchar("id").primaryKey(),
   name: text("name").notNull(),
-  type: text("type").$type<"identity" | "indigenous" | "migration" | "diaspora" | "religion" | "life_stage" | "accessibility" | "nationality" | "language">().notNull(),
+  type: text("type").$type<"cultural" | "language" | "faith" | "life_stage" | "migration" | "accessibility" | "identity" | "intent" | "indigenous" | "diaspora" | "religion" | "nationality">().notNull(),
   color: text("color").notNull(),
   icon: text("icon").notNull(),
+  parentId: varchar("parent_id"),
 });
 
 export const userCommunities = pgTable("user_communities", {
   userId: varchar("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   communityId: varchar("community_id").notNull().references(() => communities.id, { onDelete: "cascade" }),
   isPrimary: boolean("is_primary").default(false),
+  visibility: text("visibility").$type<"visible" | "matching" | "hidden">().default("visible"),
 }, (table) => [
   primaryKey({ columns: [table.userId, table.communityId] }),
 ]);

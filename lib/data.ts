@@ -1,4 +1,4 @@
-export type CommunityType = 'identity' | 'indigenous' | 'migration' | 'diaspora' | 'religion' | 'life_stage' | 'accessibility' | 'nationality' | 'language';
+export type CommunityType = 'cultural' | 'language' | 'faith' | 'life_stage' | 'migration' | 'accessibility' | 'identity' | 'intent' | 'indigenous' | 'diaspora' | 'religion' | 'nationality';
 
 export interface Community {
   id: string;
@@ -6,16 +6,26 @@ export interface Community {
   type: CommunityType;
   color: string;
   icon: string;
+  parentId?: string | null;
 }
 
+export type CommunityVisibility = 'visible' | 'matching' | 'hidden';
+
 export const COMMUNITY_GROUPS: { type: CommunityType; label: string; icon: string; color: string }[] = [
-  { type: 'identity', label: 'Identity', icon: 'heart', color: '#A855F7' },
-  { type: 'indigenous', label: 'Indigenous', icon: 'feather', color: '#65A30D' },
-  { type: 'migration', label: 'Migration Status', icon: 'shield', color: '#0EA5E9' },
-  { type: 'diaspora', label: 'Diaspora', icon: 'globe', color: '#F59E0B' },
-  { type: 'religion', label: 'Religion & Culture', icon: 'star', color: '#8B5CF6' },
-  { type: 'life_stage', label: 'Life Stage', icon: 'users', color: '#F97316' },
-  { type: 'accessibility', label: 'Accessibility', icon: 'shield', color: '#EC4899' },
+  { type: 'cultural', label: 'Cultural & Diaspora Communities', icon: 'globe', color: '#F59E0B' },
+  { type: 'language', label: 'Language Communities', icon: 'message-circle', color: '#3B82F6' },
+  { type: 'faith', label: 'Faith & Spiritual Communities', icon: 'star', color: '#8B5CF6' },
+  { type: 'life_stage', label: 'Life Stage & Household', icon: 'users', color: '#F97316' },
+  { type: 'migration', label: 'Migration & Settlement', icon: 'compass', color: '#0EA5E9' },
+  { type: 'accessibility', label: 'Accessibility, Health & Support Needs', icon: 'heart', color: '#EC4899' },
+  { type: 'identity', label: 'Identity & Social Experience', icon: 'shield', color: '#A855F7' },
+  { type: 'intent', label: 'What You\'re Looking For on VillaGo', icon: 'search', color: '#22C55E' },
+];
+
+export const VISIBILITY_OPTIONS: { value: CommunityVisibility; label: string; icon: string; description: string }[] = [
+  { value: 'visible', label: 'Visible', icon: 'eye', description: 'Shown on your profile' },
+  { value: 'matching', label: 'Matching only', icon: 'link', description: 'Used to match you with people & services' },
+  { value: 'hidden', label: 'Hidden', icon: 'eye-off', description: 'Not shared with anyone' },
 ];
 
 export const COUNTRIES = [
