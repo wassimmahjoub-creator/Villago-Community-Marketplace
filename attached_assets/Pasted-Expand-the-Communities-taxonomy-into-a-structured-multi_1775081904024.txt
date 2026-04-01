@@ -1,0 +1,53 @@
+Expand the Communities taxonomy into a structured multi-section system designed for trust-based matching, community belonging, and service relevance.
+
+Create the following sections:
+
+1. Cultural & Diaspora Communities
+2. Language Communities
+3. Faith & Spiritual Communities
+4. Life Stage & Household
+5. Migration & Settlement
+6. Accessibility, Health & Support Needs
+7. Identity & Social Experience
+8. What You’re Looking For on Villago
+
+Requirements:
+- Support multi-select across all sections
+- Support broad group + subgroup logic
+- Example: South Asian + Pakistani, Arab Diaspora + Lebanese
+- Add privacy controls for each selected community tag:
+  - visible on profile
+  - used only for matching
+  - hidden from others
+- Do not render all tags at once; use collapsible sections and searchable chips
+- Add typeahead search for communities
+- Add “suggested communities” based on previous selections
+- Separate identity from intent
+- Treat language as a first-class matching signal
+- Make the UX feel inclusive, structured, and non-overwhelming
+
+Populate the taxonomy with the following values:
+
+Cultural & Diaspora Communities:
+North African, Amazigh / Berber, Arab Diaspora, Lebanese, Syrian, Palestinian, Jordanian, Iraqi, Egyptian, Yemeni, Gulf Arab, Persian / Iranian, Turkish, Kurdish, Armenian, Assyrian / Chaldean, West African, East African, Central African, Southern African, Ethiopian, Eritrean, Somali, Sudanese / South Sudanese, Nigerian, Ghanaian, Senegalese, Ivorian, Congolese, Rwandan, Burundian, Cameroonian, Kenyan, Ugandan, Tanzanian, Zimbabwean, South African, Black Community, Afro-Caribbean, Haitian, South Asian, Indian, Pakistani, Bangladeshi, Sri Lankan, Nepali, Afghan, Tamil, Punjabi, Bengali, Gujarati, East Asian, Chinese, Hong Konger, Taiwanese, Korean, Japanese, Mongolian, Tibetan, Southeast Asian, Filipino, Vietnamese, Thai, Cambodian, Lao, Indonesian, Malaysian, Singaporean, Burmese / Myanmar, Eastern European, Western European, Southern European, Northern European, Balkan, Slavic, Polish Diaspora, Romanian Diaspora, Ukrainian Diaspora, Russian-speaking, Italian Diaspora, Greek Diaspora, Portuguese / Lusophone, Spanish-speaking European, French-speaking European, Irish, Roma Community, Latinx / Latino, Mexican, Central American, South American, Brazilian, Colombian, Venezuelan, Peruvian, Ecuadorian, Chilean, Argentinian, Dominican, Cuban, Puerto Rican, Caribbean, First Nations, Inuit, Métis, Indigenous (International), Québécois / Francophone, Anglophone, French Canadian, Acadian, Mixed Heritage, Multicultural Household, 2nd Generation, 3rd Generation+, Intercultural Family
+
+Language Communities:
+English, French, Arabic, Spanish, Portuguese, Mandarin, Cantonese, Hindi, Urdu, Punjabi, Bengali, Tamil, Tagalog / Filipino, Vietnamese, Korean, Japanese, Turkish, Persian / Farsi, Kurdish, Russian, Ukrainian, Polish, Romanian, Greek, Italian, German, Haitian Creole, Somali, Amharic, Tigrinya
+
+Faith & Spiritual Communities:
+Muslim Community, Christian Community, Catholic Community, Orthodox Christian Community, Protestant / Evangelical Community, Jewish Community, Hindu Community, Sikh Community, Buddhist Community, Spiritual / Non-denominational, Interfaith Household
+
+Life Stage & Household:
+Single, Couples, Newly Married, Families with Young Children, Families with Teens, Single Parents, Multigenerational Households, Caregivers, Elderly Adults, Seniors Aging Alone, New Parents, Expecting Parents, Blended Families, Teens, Young Adults, Students, International Students, Early Career Professionals, Mid-Career Professionals, Retirees
+
+Migration & Settlement:
+Newcomers, Recent Immigrants, Long-settled Immigrants, Refugees, Asylum Seekers, Temporary Workers, International Students, Permanent Residents, Sponsored Families, Undocumented, Waiting on Status, Cross-border Families, New to the City, New to Canada, Relocating Families, Returning Diaspora, First Winter in Canada, Building Credit, First-Time Renters, First-Time Homebuyers
+
+Accessibility, Health & Support Needs:
+People with Disabilities, Mobility Support Needs, Wheelchair Users, Blind / Low Vision, Deaf & Hard of Hearing, Neurodivergent, Autism Community, ADHD Community, Learning Differences, Chronic Illness, Mental Health Support, Caregivers of Persons with Disabilities, Caring for Aging Parents, Caring for a Child with Special Needs, Health Navigation Support Needed
+
+Identity & Social Experience:
+Women, Men, Non-binary, Trans Community, LGBTQ+, LGBTQ+ People of Color, Queer Community, Mixed Heritage, Racialized Communities, Underrepresented Professionals, Community Organizers, Minority-language Speakers
+
+What You’re Looking For on Villago:
+Trusted Professionals, Community Advice, People with Similar Experience, Local Recommendations, Culturally Familiar Services, Faith-aligned Services, Language-matched Services, Newcomer Support, Parenting Support, Housing Help, Legal Help, Immigration Support, Financial Guidance, Healthcare Navigation, Mental Health Support, Career Support, Business Support, Elder Care Support, Accessibility-friendly Services
