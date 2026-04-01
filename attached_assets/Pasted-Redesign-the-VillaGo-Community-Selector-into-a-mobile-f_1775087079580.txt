@@ -1,0 +1,260 @@
+Redesign the VillaGo Community Selector into a mobile-first, scalable, and emotionally intuitive system optimized for trust-based identity and community matching.
+
+This is NOT a form or filter UI. It must feel like users are building their trusted identity network.
+
+----------------------------------------
+CORE UX ARCHITECTURE
+----------------------------------------
+
+Implement a hybrid:
+- Search-first (primary interaction)
+- Category tabs (secondary navigation)
+- Structured list (main selection UI)
+- Persistent “Your Communities” panel (selection summary)
+
+REMOVE completely:
+- Accordion UI
+- Expand/collapse sections
+- Full chip/pill walls
+- Floating “cart” metaphor
+- Bottom sheet per category
+
+----------------------------------------
+SCREEN STRUCTURE
+----------------------------------------
+
+1. HEADER
+- Title: “Your communities”
+- Subtitle: “Select the communities, languages, and experiences that matter to you.”
+- If onboarding: show progress indicator
+
+2. SEARCH (PRIMARY)
+- Large search bar at top
+- Placeholder:
+  “Search Arab, French, Newcomers, ADHD…”
+
+Search must support:
+- Case-insensitive match
+- Partial match
+- Accent normalization
+- Basic synonym mapping (simple dictionary)
+
+Example synonym mapping:
+- “arabic” → Arab Diaspora + Arabic
+- “muslim” → Muslim Community
+- “indian” → South Asian + Indian
+- “african” → African + relevant subgroups
+
+Search results:
+- Group by category
+- Show category label
+- Prioritize exact + high-relevance matches
+
+----------------------------------------
+3. SMART SUGGESTIONS (BELOW SEARCH)
+----------------------------------------
+
+Display max 6–8 items:
+- “Popular communities”
+- “Suggested for you”
+
+Do NOT wait for real data.
+Use rule-based suggestions:
+
+Example:
+If user selects Arab Diaspora:
+→ suggest Arabic, Muslim Community, Newcomers
+
+If selects French:
+→ suggest Francophone, African diaspora, Newcomers
+
+If selects ADHD:
+→ suggest Neurodivergent, Mental Health Support
+
+----------------------------------------
+4. CATEGORY TABS (STICKY)
+----------------------------------------
+
+Horizontal tabs (compact, scrollable if needed):
+
+- Heritage
+- Language
+- Faith
+- Life Stage
+- Migration
+- Accessibility
+- Identity
+- Goals
+
+Rules:
+- Tabs must remain visible while scrolling
+- No icon overload
+- Show selected count per tab (optional)
+
+----------------------------------------
+5. CONTENT AREA (MAIN SELECTION UI)
+----------------------------------------
+
+Replace chips and accordions with:
+
+STRUCTURED ROW LIST
+
+Each row:
+- Full-width tap target (min 44px height)
+- Left: community name
+- Optional subtitle (light, small text)
+- Right: selection indicator (checkmark or highlight)
+- Entire row tappable
+
+----------------------------------------
+PARENT / CHILD LOGIC (CRITICAL)
+----------------------------------------
+
+Example:
+
+Arab Diaspora
+  ↳ Lebanese
+  ↳ Moroccan
+
+Rules:
+- Parent = bold
+- Children = indented
+- Allow:
+  - parent only
+  - child only
+  - both
+
+When user taps parent:
+→ show hint:
+“Broad match — connects you with the wider community”
+
+When user taps child:
+→ show hint:
+“More specific — improves relevance”
+
+----------------------------------------
+6. SELECTION BEHAVIOR
+----------------------------------------
+
+NO checkboxes UI.
+
+Instead:
+- Tap row → toggles selection
+- Selected state:
+  - subtle background highlight
+  - check icon on right
+
+----------------------------------------
+7. PERSISTENT “YOUR COMMUNITIES” PANEL
+----------------------------------------
+
+Sticky bottom bar:
+Label:
+“Your communities (X)”
+
+Behavior:
+- Always visible
+- Tap expands into full panel
+
+Expanded view:
+- Group selections by category:
+
+Example:
+
+Heritage:
+- Arab Diaspora
+- Lebanese
+
+Language:
+- French
+
+Migration:
+- Newcomers
+
+Each item:
+- removable
+- shows privacy state icon
+
+----------------------------------------
+8. PRIVACY SYSTEM (POST-SELECTION ONLY)
+----------------------------------------
+
+DO NOT show privacy controls during browsing.
+
+After selection:
+- small icon appears next to item
+
+Tap → quick action sheet:
+- Visible on profile
+- Matching only
+- Hidden
+
+----------------------------------------
+DEFAULT PRIVACY BY CATEGORY
+----------------------------------------
+
+Language → Visible  
+Heritage → Matching only  
+Faith → Matching only  
+Accessibility → Hidden  
+Identity → Matching only  
+Goals → Hidden or Matching only  
+
+----------------------------------------
+9. ONBOARDING SIMPLIFICATION
+----------------------------------------
+
+During onboarding:
+- Encourage only 3–5 selections
+
+Show message:
+“You can add more later”
+
+DO NOT force full taxonomy completion
+
+----------------------------------------
+10. ACCESSIBILITY REQUIREMENTS
+----------------------------------------
+
+- Minimum tap targets: 44x44
+- Do not rely on color only
+- Screen reader labels for:
+  - selection state
+  - privacy state
+- High contrast text
+- Avoid dense layouts
+
+----------------------------------------
+11. PERFORMANCE & SCALABILITY
+----------------------------------------
+
+- Must handle 228+ communities
+- Virtualized list rendering
+- Fast search filtering
+- Avoid heavy animations
+
+----------------------------------------
+12. EMOTIONAL UX (CRITICAL)
+----------------------------------------
+
+This must NOT feel like a form.
+
+It must feel like:
+“I’m building my trusted circle”
+
+Add microcopy:
+
+After first selection:
+“We’ll use this to connect you with trusted people and professionals.”
+
+----------------------------------------
+GOAL
+----------------------------------------
+
+Create a system that:
+- minimizes cognitive load
+- maximizes recognition (“this app understands me”)
+- supports fast selection AND exploration
+- builds trust through control and clarity
+
+This is a core product differentiator, not just a settings screen.
