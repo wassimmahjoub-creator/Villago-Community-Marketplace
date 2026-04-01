@@ -35,11 +35,16 @@ export default function EditProfileScreen() {
   const { currentUser, refreshUser, logout } = useApp();
   const { showToast } = useToast();
 
-  const [name, setName] = useState(currentUser?.name || '');
-  const [countryOfOrigin, setCountryOfOrigin] = useState(currentUser?.countryOfOrigin || '');
-  const [cityOfOrigin, setCityOfOrigin] = useState(currentUser?.cityOfOrigin || '');
-  const [selectedLanguages, setSelectedLanguages] = useState<string[]>(currentUser?.languages || []);
-  const [dialects, setDialects] = useState<string[]>(currentUser?.dialects || []);
+  const vp = currentUser?.vendorProfile;
+  const [name, setName] = useState(currentUser?.name || vp?.businessName || '');
+  const [countryOfOrigin, setCountryOfOrigin] = useState(currentUser?.countryOfOrigin || vp?.countryOfOrigin || '');
+  const [cityOfOrigin, setCityOfOrigin] = useState(currentUser?.cityOfOrigin || vp?.cityOfOrigin || '');
+  const [selectedLanguages, setSelectedLanguages] = useState<string[]>(
+    (currentUser?.languages && currentUser.languages.length > 0) ? currentUser.languages : (vp?.languages || [])
+  );
+  const [dialects, setDialects] = useState<string[]>(
+    (currentUser?.dialects && currentUser.dialects.length > 0) ? currentUser.dialects : (vp?.dialects || [])
+  );
   const [dialectInput, setDialectInput] = useState('');
   const [selectedInterests, setSelectedInterests] = useState<string[]>(currentUser?.interests || []);
   const [communities, setCommunities] = useState<CommunityItem[]>([]);
