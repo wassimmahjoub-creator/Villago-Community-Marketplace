@@ -739,7 +739,7 @@ const s = StyleSheet.create({
   },
   flatRowText: {
     fontSize: 13,
-    fontFamily: 'Inter_600SemiBold',
+    fontFamily: 'Inter_500Medium',
     color: '#1F2937',
   },
   flatRowSubtext: {
