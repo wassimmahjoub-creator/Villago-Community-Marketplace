@@ -470,7 +470,7 @@ export default function CommunitySelector({
                     size={14}
                     color={isActive ? group.color : '#9CA3AF'}
                   />
-                  <Text style={[s.tabText, isActive && { color: group.color, fontFamily: 'Inter_600SemiBold' }]}>
+                  <Text style={[s.tabText, isActive && { color: group.color }]}>
                     {group.shortLabel}
                   </Text>
                   {count > 0 && (
@@ -694,7 +694,7 @@ const s = StyleSheet.create({
   },
   tabText: {
     fontSize: 13,
-    fontFamily: 'Inter_600SemiBold',
+    fontFamily: 'Inter_700Bold',
     color: '#9CA3AF',
   },
   tabBadge: {
