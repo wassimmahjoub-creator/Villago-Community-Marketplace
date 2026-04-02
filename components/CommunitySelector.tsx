@@ -3,6 +3,7 @@ import { View, Text, TextInput, Pressable, ActivityIndicator, StyleSheet, Platfo
 import { Feather } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import Colors from '@/constants/colors';
+import { useTheme } from '@/lib/theme';
 import { COMMUNITY_GROUPS, VISIBILITY_OPTIONS, COMMUNITY_SYNONYMS, getDialectCommunitiesForCountry, type CommunityVisibility } from '@/lib/data';
 
 const NATIVE_GREETINGS: Record<string, string> = {
@@ -70,6 +71,7 @@ export default function CommunitySelector({
   subtitle,
   userCountry,
 }: CommunitySelectorProps) {
+  const theme = useTheme();
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState<string>(COMMUNITY_GROUPS[0]?.type || 'cultural');
   const [panelExpanded, setPanelExpanded] = useState(false);
@@ -193,8 +195,8 @@ export default function CommunitySelector({
       return (
         <View style={s.emptyState}>
           <Feather name="search" size={24} color="#D1D5DB" />
-          <Text style={s.emptyTitle}>No communities found</Text>
-          <Text style={s.emptySubtitle}>Try a different search term</Text>
+          <Text style={[s.emptyTitle, { color: theme.textSecondary }]}>No communities found</Text>
+          <Text style={[s.emptySubtitle, { color: theme.textTertiary }]}>Try a different search term</Text>
         </View>
       );
     }
@@ -214,20 +216,20 @@ export default function CommunitySelector({
             <View key={type} style={s.searchGroup}>
               <View style={s.searchGroupHeader}>
                 <View style={[s.searchGroupDot, { backgroundColor: group.color }]} />
-                <Text style={s.searchGroupLabel}>{group.shortLabel}</Text>
+                <Text style={[s.searchGroupLabel, { color: theme.textTertiary }]}>{group.shortLabel}</Text>
               </View>
               {items.map(item => {
                 const isSelected = selectedSet.has(item.id);
                 return (
                   <Pressable
                     key={item.id}
-                    style={[s.listRow, isSelected && { backgroundColor: group.color + '0A' }]}
+                    style={[s.listRow, { borderBottomColor: theme.borderLight }, isSelected && { backgroundColor: group.color + '0A' }]}
                     onPress={() => handleToggle(item.id)}
                     accessibilityRole="checkbox"
                     accessibilityState={{ checked: isSelected }}
                     accessibilityLabel={`${item.name}, ${group.shortLabel} community`}
                   >
-                    <Text style={[s.listRowText, isSelected && { color: group.color, fontFamily: 'Inter_500Medium' }]}>
+                    <Text style={[s.listRowText, { color: theme.text }, isSelected && { color: group.color, fontFamily: 'Inter_500Medium' }]}>
                       {item.name}
                     </Text>
                     {isSelected && <Feather name="check" size={18} color={group.color} />}
@@ -253,6 +255,7 @@ export default function CommunitySelector({
         <Pressable
           style={[
             s.flatRow,
+            { backgroundColor: theme.surfaceSecondary },
             isSelected && [s.flatRowSelected, { borderColor: color + '40', backgroundColor: color + '0C' }],
           ]}
           onPress={() => handleToggle(item.id)}
@@ -275,12 +278,13 @@ export default function CommunitySelector({
             <View style={{ flex: 1 }}>
               <Text style={[
                 s.flatRowText,
+                { color: theme.text },
                 isSelected && { color, fontFamily: 'Inter_600SemiBold' },
               ]}>
                 {item.name}
               </Text>
               {greeting && (
-                <Text style={[s.flatRowSubtext, isSelected && { color: color + '90' }]}>
+                <Text style={[s.flatRowSubtext, { color: theme.textTertiary }, isSelected && { color: color + '90' }]}>
                   {greeting === item.name ? 'Community' : `"${greeting}"`}
                 </Text>
               )}
@@ -317,6 +321,7 @@ export default function CommunitySelector({
             <View style={{ flex: 1 }}>
               <Text style={[
                 s.parentRowText,
+                { color: theme.text },
                 isSelected && { color },
               ]}>
                 {item.name}
@@ -353,19 +358,20 @@ export default function CommunitySelector({
           <View style={{ flex: 1 }}>
             <Text style={[
               s.childRowText,
-              isSelected && { color: '#374151', fontFamily: 'Inter_600SemiBold' },
+              { color: theme.textSecondary },
+              isSelected && { color: theme.text, fontFamily: 'Inter_600SemiBold' },
             ]}>
               {item.name}
             </Text>
             {isSelected && (
-              <Text style={s.listRowHint}>More specific — improves relevance</Text>
+              <Text style={[s.listRowHint, { color: theme.textTertiary }]}>More specific — improves relevance</Text>
             )}
           </View>
         </View>
         {isSelected ? (
           <Feather name="check-circle" size={18} color={color} />
         ) : (
-          <View style={s.emptyDot} />
+          <View style={[s.emptyDot, { borderColor: theme.border }]} />
         )}
       </Pressable>
     );
@@ -373,19 +379,19 @@ export default function CommunitySelector({
 
   return (
     <View style={s.container}>
-      <View style={s.searchContainer}>
-        <Feather name="search" size={18} color="#9CA3AF" />
+      <View style={[s.searchContainer, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+        <Feather name="search" size={18} color={theme.textTertiary} />
         <TextInput
-          style={s.searchInput}
+          style={[s.searchInput, { color: theme.text }]}
           placeholder="Search Arab, French, Newcomers, ADHD..."
-          placeholderTextColor="#9CA3AF"
+          placeholderTextColor={theme.textTertiary}
           value={searchQuery}
           onChangeText={setSearchQuery}
           accessibilityLabel="Search communities"
         />
         {searchQuery.length > 0 && (
           <Pressable onPress={() => setSearchQuery('')} hitSlop={8} accessibilityLabel="Clear search">
-            <Feather name="x-circle" size={18} color="#9CA3AF" />
+            <Feather name="x-circle" size={18} color={theme.textTertiary} />
           </Pressable>
         )}
       </View>
@@ -393,7 +399,7 @@ export default function CommunitySelector({
       {firstSelectionMade && selectedIds.length > 0 && selectedIds.length <= 2 && (
         <View style={s.microcopyContainer}>
           <Feather name="info" size={14} color={Colors.primary} />
-          <Text style={s.microcopyText}>
+          <Text style={[s.microcopyText, { color: theme.textSecondary }]}>
             We'll use this to connect you with trusted people and professionals.
           </Text>
         </View>
@@ -402,7 +408,7 @@ export default function CommunitySelector({
       {isOnboarding && selectedIds.length === 0 && (
         <View style={s.microcopyContainer}>
           <Feather name="star" size={14} color={Colors.primary} />
-          <Text style={s.microcopyText}>
+          <Text style={[s.microcopyText, { color: theme.textSecondary }]}>
             Pick 3-5 that matter most. You can add more later.
           </Text>
         </View>
@@ -429,7 +435,7 @@ export default function CommunitySelector({
                     s.tab,
                     isActive
                       ? { backgroundColor: group.color + '18', borderColor: group.color + '40' }
-                      : { backgroundColor: 'transparent', borderColor: '#E5E7EB' },
+                      : { backgroundColor: 'transparent', borderColor: theme.border },
                   ]}
                   onPress={() => setActiveTab(group.type)}
                   accessibilityRole="tab"
@@ -439,9 +445,9 @@ export default function CommunitySelector({
                   <Feather
                     name={group.icon as any}
                     size={14}
-                    color={isActive ? group.color : '#9CA3AF'}
+                    color={isActive ? group.color : theme.textTertiary}
                   />
-                  <Text style={[s.tabText, isActive && { color: group.color }]}>
+                  <Text style={[s.tabText, { color: theme.text }, isActive && { color: group.color }]}>
                     {group.shortLabel}
                   </Text>
                   {count > 0 && (
@@ -454,8 +460,8 @@ export default function CommunitySelector({
             })}
           </ScrollView>
 
-          <View style={s.tabContentHeader}>
-            <Text style={s.tabContentTitle}>{activeGroup?.label}</Text>
+          <View style={[s.tabContentHeader, { borderBottomColor: theme.borderLight }]}>
+            <Text style={[s.tabContentTitle, { color: theme.textTertiary }]}>{activeGroup?.label}</Text>
           </View>
 
           <FlatList
@@ -469,7 +475,7 @@ export default function CommunitySelector({
       )}
 
       {selectedIds.length > 0 && (
-        <View style={s.bottomPanel}>
+        <View style={[s.bottomPanel, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           <View style={s.bottomPanelHeader}>
             <Pressable
               style={s.bottomPanelToggle}
@@ -479,12 +485,12 @@ export default function CommunitySelector({
             >
               <View style={s.bottomPanelLeft}>
                 <Feather name="users" size={16} color={Colors.primary} />
-                <Text style={s.bottomPanelTitle}>Your communities ({selectedIds.length})</Text>
+                <Text style={[s.bottomPanelTitle, { color: theme.text }]}>Your communities ({selectedIds.length})</Text>
               </View>
               <Feather
                 name={panelExpanded ? 'chevron-down' : 'chevron-up'}
                 size={18}
-                color="#6B7280"
+                color={theme.textSecondary}
               />
             </Pressable>
             <Pressable onPress={onClearAll} hitSlop={8} accessibilityLabel="Clear all selections">
@@ -493,7 +499,7 @@ export default function CommunitySelector({
           </View>
 
           {panelExpanded && (
-            <View style={s.bottomPanelContent}>
+            <View style={[s.bottomPanelContent, { borderTopColor: theme.borderLight }]}>
               {Object.entries(selectedByGroup).map(([type, items]) => {
                 const group = COMMUNITY_GROUPS.find(g => g.type === type);
                 if (!group) return null;
@@ -505,7 +511,7 @@ export default function CommunitySelector({
                       const visOption = VISIBILITY_OPTIONS.find(v => v.value === currentVis);
                       return (
                         <View key={item.id} style={s.panelItem}>
-                          <Text style={s.panelItemName}>{item.name}</Text>
+                          <Text style={[s.panelItemName, { color: theme.text }]}>{item.name}</Text>
                           <View style={s.panelItemActions}>
                             {showPrivacyControls && (
                               <Pressable
@@ -514,7 +520,7 @@ export default function CommunitySelector({
                                 accessibilityLabel={`Privacy: ${visOption?.label || 'visible'}. Tap to change.`}
                                 hitSlop={4}
                               >
-                                <Feather name={visOption?.icon as any || 'eye'} size={14} color="#6B7280" />
+                                <Feather name={visOption?.icon as any || 'eye'} size={14} color={theme.textSecondary} />
                               </Pressable>
                             )}
                             <Pressable
@@ -522,11 +528,11 @@ export default function CommunitySelector({
                               hitSlop={8}
                               accessibilityLabel={`Remove ${item.name}`}
                             >
-                              <Feather name="x" size={16} color="#9CA3AF" />
+                              <Feather name="x" size={16} color={theme.textTertiary} />
                             </Pressable>
                           </View>
                           {privacyItemId === item.id && (
-                            <View style={s.privacyMenu}>
+                            <View style={[s.privacyMenu, { backgroundColor: theme.surface, borderColor: theme.border }]}>
                               {VISIBILITY_OPTIONS.map(opt => (
                                 <Pressable
                                   key={opt.value}
@@ -539,10 +545,10 @@ export default function CommunitySelector({
                                   accessibilityState={{ selected: currentVis === opt.value }}
                                   accessibilityLabel={`${opt.label}: ${opt.description}`}
                                 >
-                                  <Feather name={opt.icon as any} size={16} color={currentVis === opt.value ? Colors.primary : '#6B7280'} />
+                                  <Feather name={opt.icon as any} size={16} color={currentVis === opt.value ? Colors.primary : theme.textSecondary} />
                                   <View style={{ flex: 1 }}>
-                                    <Text style={[s.privacyLabel, currentVis === opt.value && { color: Colors.primary }]}>{opt.label}</Text>
-                                    <Text style={s.privacyDesc}>{opt.description}</Text>
+                                    <Text style={[s.privacyLabel, { color: theme.text }, currentVis === opt.value && { color: Colors.primary }]}>{opt.label}</Text>
+                                    <Text style={[s.privacyDesc, { color: theme.textTertiary }]}>{opt.description}</Text>
                                   </View>
                                   {currentVis === opt.value && <Feather name="check" size={14} color={Colors.primary} />}
                                 </Pressable>
