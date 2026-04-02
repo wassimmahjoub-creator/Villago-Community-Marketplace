@@ -408,35 +408,6 @@ export default function CommunitySelector({
         </View>
       )}
 
-      {!isSearching && suggestedCommunities.length > 0 && (
-        <View style={s.suggestedSection}>
-          <Text style={s.suggestedLabel}>
-            {selectedIds.length === 0 ? 'Popular communities' : 'Suggested for you'}
-          </Text>
-          <View style={s.suggestedRow}>
-            {suggestedCommunities.map(c => {
-              const group = COMMUNITY_GROUPS.find(g => g.type === c.type);
-              const isSelected = selectedSet.has(c.id);
-              return (
-                <Pressable
-                  key={c.id}
-                  style={[s.suggestedChip, isSelected && { backgroundColor: (group?.color || Colors.primary) + '12', borderColor: (group?.color || Colors.primary) + '40' }]}
-                  onPress={() => handleToggle(c.id)}
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: isSelected }}
-                >
-                  {isSelected ? (
-                    <Feather name="check" size={12} color={group?.color || Colors.primary} />
-                  ) : (
-                    <Feather name="plus" size={12} color="#6B7280" />
-                  )}
-                  <Text style={[s.suggestedChipText, isSelected && { color: group?.color || Colors.primary, fontFamily: 'Inter_600SemiBold' }]}>{c.name}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
-      )}
 
       {isSearching ? (
         renderSearchResults()
