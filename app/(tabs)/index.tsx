@@ -313,43 +313,6 @@ export default function HomeScreen() {
           <RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} tintColor={Colors.primary} colors={[Colors.primary]} />
         }
       >
-        {isAuthenticated && currentUser?.communities && currentUser.communities.length > 0 && (() => {
-          const grouped = COMMUNITY_GROUPS.map(g => {
-            const matches = (currentUser.communities as any[]).filter((c: any) => c.type === g.type);
-            return { ...g, count: matches.length };
-          }).filter(g => g.count > 0);
-          if (grouped.length === 0) return null;
-          return (
-            <View style={styles.communityPillSection}>
-              <View style={styles.communityPillHeader}>
-                <Text style={[styles.communityPillTitle, { color: theme.text }]}>Your Communities</Text>
-                <Pressable onPress={() => router.push('/(tabs)/community')} hitSlop={8}>
-                  <Text style={styles.communityPillSeeAll}>Manage</Text>
-                </Pressable>
-              </View>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.communityPillRow}>
-                {grouped.map(g => (
-                  <Pressable
-                    key={g.type}
-                    style={[styles.communityPill, { backgroundColor: g.color + '15', borderColor: g.color + '30' }]}
-                    onPress={() => {
-                      if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                      router.push('/(tabs)/community');
-                    }}
-                  >
-                    <View style={[styles.communityPillIconWrap, { backgroundColor: g.color + '25' }]}>
-                      <Feather name={g.icon as any} size={14} color={g.color} />
-                    </View>
-                    <Text style={[styles.communityPillLabel, { color: g.color }]}>{g.shortLabel}</Text>
-                    <View style={[styles.communityPillCount, { backgroundColor: g.color }]}>
-                      <Text style={styles.communityPillCountText}>{g.count}</Text>
-                    </View>
-                  </Pressable>
-                ))}
-              </ScrollView>
-            </View>
-          );
-        })()}
 
         <View style={[styles.sectionHeader, { marginTop: 16 }]}>
           <Text style={[styles.sectionTitle, { color: theme.text }]}>Community Events</Text>
