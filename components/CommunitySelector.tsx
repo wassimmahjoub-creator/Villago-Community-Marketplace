@@ -227,7 +227,7 @@ export default function CommunitySelector({
                     accessibilityState={{ checked: isSelected }}
                     accessibilityLabel={`${item.name}, ${group.shortLabel} community`}
                   >
-                    <Text style={[s.listRowText, isSelected && { color: group.color, fontFamily: 'Inter_600SemiBold' }]}>
+                    <Text style={[s.listRowText, isSelected && { color: group.color, fontFamily: 'Inter_500Medium' }]}>
                       {item.name}
                     </Text>
                     {isSelected && <Feather name="check" size={18} color={group.color} />}
@@ -788,7 +788,7 @@ const s = StyleSheet.create({
   },
   parentRowText: {
     fontSize: 13,
-    fontFamily: 'Inter_600SemiBold',
+    fontFamily: 'Inter_500Medium',
     color: '#111827',
   },
   childRow: {
@@ -803,12 +803,12 @@ const s = StyleSheet.create({
     borderBottomColor: '#F3F4F6',
   },
   childRowText: {
-    fontSize: 14,
+    fontSize: 12,
     fontFamily: 'Inter_400Regular',
     color: '#6B7280',
   },
   childDash: {
-    fontSize: 14,
+    fontSize: 12,
     fontFamily: 'Inter_400Regular',
     marginRight: 8,
   },
@@ -849,7 +849,7 @@ const s = StyleSheet.create({
     gap: 8,
   },
   listRowText: {
-    fontSize: 15,
+    fontSize: 13,
     fontFamily: 'Inter_400Regular',
     color: '#374151',
   },
