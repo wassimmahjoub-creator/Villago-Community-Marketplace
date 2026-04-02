@@ -123,11 +123,12 @@ export default function CommunitySelector({
         childMap[c.parentId].push(c);
       }
     });
-    const result: { item: CommunityItem; isChild: boolean; parentName?: string }[] = [];
+    const result: { item: CommunityItem; isChild: boolean; hasChildren: boolean; parentName?: string }[] = [];
     parents.forEach(p => {
-      result.push({ item: p, isChild: false });
-      (childMap[p.id] || []).forEach(child => {
-        result.push({ item: child, isChild: true, parentName: p.name });
+      const kids = childMap[p.id] || [];
+      result.push({ item: p, isChild: false, hasChildren: kids.length > 0 });
+      kids.forEach(child => {
+        result.push({ item: child, isChild: true, hasChildren: false, parentName: p.name });
       });
     });
     return result;
@@ -211,11 +212,41 @@ export default function CommunitySelector({
     );
   };
 
-  const renderRow = ({ item: entry }: { item: { item: CommunityItem; isChild: boolean; parentName?: string } }) => {
-    const { item, isChild } = entry;
+  const renderRow = ({ item: entry }: { item: { item: CommunityItem; isChild: boolean; hasChildren: boolean; parentName?: string } }) => {
+    const { item, isChild, hasChildren } = entry;
     const isSelected = selectedSet.has(item.id);
     const group = activeGroup;
     const color = group?.color || '#6B7280';
+
+    if (!isChild && !hasChildren) {
+      return (
+        <Pressable
+          style={[
+            s.flatRow,
+            isSelected && { backgroundColor: color + '10' },
+          ]}
+          onPress={() => handleToggle(item.id)}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: isSelected }}
+          accessibilityLabel={item.name}
+        >
+          <View style={s.listRowContent}>
+            <View style={[s.flatDot, { backgroundColor: isSelected ? color : color + '40' }]} />
+            <Text style={[
+              s.flatRowText,
+              isSelected && { color, fontFamily: 'Inter_600SemiBold' },
+            ]}>
+              {item.name}
+            </Text>
+          </View>
+          {isSelected ? (
+            <Feather name="check-circle" size={20} color={color} />
+          ) : (
+            <View style={[s.emptyDot, { borderColor: color + '30' }]} />
+          )}
+        </Pressable>
+      );
+    }
 
     if (!isChild) {
       return (
@@ -631,6 +662,26 @@ const s = StyleSheet.create({
   },
   listContainer: {
     paddingBottom: 8,
+  },
+  flatRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+    minHeight: 50,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#F3F4F6',
+  },
+  flatDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  flatRowText: {
+    fontSize: 15,
+    fontFamily: 'Inter_500Medium',
+    color: '#374151',
   },
   parentRow: {
     flexDirection: 'row',
