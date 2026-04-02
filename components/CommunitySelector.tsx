@@ -275,7 +275,7 @@ export default function CommunitySelector({
             <View style={{ flex: 1 }}>
               <Text style={[
                 s.flatRowText,
-                isSelected && { color, fontFamily: 'Inter_700Bold' },
+                isSelected && { color, fontFamily: 'Inter_600SemiBold' },
               ]}>
                 {item.name}
               </Text>
@@ -787,8 +787,8 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   parentRowText: {
-    fontSize: 16,
-    fontFamily: 'Inter_700Bold',
+    fontSize: 13,
+    fontFamily: 'Inter_600SemiBold',
     color: '#111827',
   },
   childRow: {
