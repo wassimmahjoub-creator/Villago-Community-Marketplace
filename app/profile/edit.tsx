@@ -236,7 +236,8 @@ export default function EditProfileScreen() {
         {renderCompletenessBar()}
 
         <View style={[styles.section, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>Name</Text>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>About You</Text>
+          <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>Name</Text>
           <TextInput
             style={[styles.textInput, { color: theme.text, borderColor: theme.border }]}
             value={name}
@@ -244,47 +245,22 @@ export default function EditProfileScreen() {
             placeholder="Your name"
             placeholderTextColor={theme.textTertiary}
           />
-        </View>
-
-        <View style={[styles.section, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-          <Pressable style={styles.sectionHeader} onPress={() => toggleSection('origin')}>
-            <View style={styles.sectionHeaderLeft}>
-              <Feather name="globe" size={18} color={Colors.primary} />
-              <Text style={[styles.sectionTitle, { color: theme.text }]}>Origin</Text>
-            </View>
-            <View style={styles.sectionHeaderRight}>
-              {(countryOfOrigin || cityOfOrigin) && (
-                <Text style={[styles.sectionValue, { color: theme.textSecondary }]} numberOfLines={1}>
-                  {[countryOfOrigin, cityOfOrigin].filter(Boolean).join(', ')}
-                </Text>
-              )}
-              <Feather
-                name={expandedSections.includes('origin') ? 'chevron-up' : 'chevron-down'}
-                size={18}
-                color={theme.textTertiary}
-              />
-            </View>
-          </Pressable>
-          {expandedSections.includes('origin') && (
-            <View style={styles.sectionContent}>
-              <Text style={[styles.fieldLabel, { color: theme.textSecondary }]}>Country of origin</Text>
-              <TextInput
-                style={[styles.textInput, { color: theme.text, borderColor: theme.border }]}
-                value={countryOfOrigin}
-                onChangeText={setCountryOfOrigin}
-                placeholder="Enter your country of origin"
-                placeholderTextColor={theme.textTertiary}
-              />
-              <Text style={[styles.fieldLabel, { color: theme.textSecondary, marginTop: 14 }]}>City / Region</Text>
-              <TextInput
-                style={[styles.textInput, { color: theme.text, borderColor: theme.border }]}
-                value={cityOfOrigin}
-                onChangeText={setCityOfOrigin}
-                placeholder="e.g., Lagos, Casablanca..."
-                placeholderTextColor={theme.textTertiary}
-              />
-            </View>
-          )}
+          <Text style={[styles.fieldLabel, { color: theme.textSecondary, marginTop: 14 }]}>Country of origin</Text>
+          <TextInput
+            style={[styles.textInput, { color: theme.text, borderColor: theme.border }]}
+            value={countryOfOrigin}
+            onChangeText={setCountryOfOrigin}
+            placeholder="Enter your country of origin"
+            placeholderTextColor={theme.textTertiary}
+          />
+          <Text style={[styles.fieldLabel, { color: theme.textSecondary, marginTop: 14 }]}>City / Region</Text>
+          <TextInput
+            style={[styles.textInput, { color: theme.text, borderColor: theme.border }]}
+            value={cityOfOrigin}
+            onChangeText={setCityOfOrigin}
+            placeholder="e.g., Lagos, Casablanca..."
+            placeholderTextColor={theme.textTertiary}
+          />
         </View>
 
         <View style={[styles.section, { backgroundColor: theme.surface, borderColor: theme.border }]}>
