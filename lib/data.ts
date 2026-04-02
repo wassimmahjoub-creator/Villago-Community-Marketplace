@@ -53,6 +53,18 @@ export const COMMUNITY_SYNONYMS: Record<string, string[]> = {
   'parent': ['Parent', 'Family'],
   'senior': ['Senior', 'Elder', 'Retiree'],
   'veteran': ['Veteran', 'Military Family'],
+  'swahili': ['Swahili', 'Kiswahili', 'East African'],
+  'yoruba': ['Yoruba', 'West African', 'Nigerian'],
+  'igbo': ['Igbo', 'West African', 'Nigerian'],
+  'hausa': ['Hausa', 'West African', 'Nigerian'],
+  'zulu': ['Zulu', 'South African', 'isiZulu'],
+  'xhosa': ['Xhosa', 'South African', 'isiXhosa'],
+  'nepali': ['Nepali', 'South Asian'],
+  'burmese': ['Burmese', 'Myanmar'],
+  'thai': ['Thai', 'Southeast Asian'],
+  'indonesian': ['Indonesian', 'Bahasa Indonesia'],
+  'malay': ['Malay', 'Bahasa Melayu', 'Malaysian'],
+  'dutch': ['Dutch', 'Flemish', 'Netherlands'],
 };
 
 export const VISIBILITY_OPTIONS: { value: CommunityVisibility; label: string; icon: string; description: string }[] = [

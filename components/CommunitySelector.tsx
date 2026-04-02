@@ -5,6 +5,20 @@ import * as Haptics from 'expo-haptics';
 import Colors from '@/constants/colors';
 import { COMMUNITY_GROUPS, VISIBILITY_OPTIONS, COMMUNITY_SYNONYMS, type CommunityVisibility } from '@/lib/data';
 
+const NATIVE_GREETINGS: Record<string, string> = {
+  'English': 'Hello', 'French': 'Bonjour', 'Arabic': 'مرحبا', 'Spanish': 'Hola',
+  'Portuguese': 'Olá', 'Mandarin': '你好', 'Cantonese': '你好', 'Hindi': 'नमस्ते',
+  'Urdu': 'سلام', 'Punjabi': 'ਸਤ ਸ੍ਰੀ', 'Bengali': 'নমস্কার', 'Tamil': 'வணக்கம்',
+  'Tagalog / Filipino': 'Kumusta', 'Vietnamese': 'Xin chào', 'Korean': '안녕',
+  'Japanese': 'こんにちは', 'Turkish': 'Merhaba', 'Persian / Farsi': 'سلام',
+  'Kurdish': 'Silav', 'Russian': 'Привет', 'Ukrainian': 'Привіт', 'Polish': 'Cześć',
+  'Romanian': 'Salut', 'Greek': 'Γεια σου', 'Italian': 'Ciao', 'German': 'Hallo',
+  'Haitian Creole': 'Bonjou', 'Somali': 'Salaan', 'Amharic': 'ሰላም', 'Tigrinya': 'ሰላም',
+  'Swahili': 'Jambo', 'Dutch': 'Hallo', 'Thai': 'สวัสดี', 'Indonesian': 'Halo',
+  'Malay': 'Hai', 'Yoruba': 'Bawo ni', 'Igbo': 'Ndewo', 'Hausa': 'Sannu',
+  'Zulu': 'Sawubona', 'Xhosa': 'Molo', 'Nepali': 'नमस्ते', 'Burmese': 'မင်္ဂလာပါ',
+};
+
 interface CommunityItem {
   id: string;
   name: string;
@@ -219,30 +233,50 @@ export default function CommunitySelector({
     const color = group?.color || '#6B7280';
 
     if (!isChild && !hasChildren) {
+      const greeting = NATIVE_GREETINGS[item.name];
       return (
         <Pressable
           style={[
             s.flatRow,
-            isSelected && { backgroundColor: color + '10' },
+            isSelected && [s.flatRowSelected, { borderColor: color + '40', backgroundColor: color + '0C' }],
           ]}
           onPress={() => handleToggle(item.id)}
           accessibilityRole="checkbox"
           accessibilityState={{ checked: isSelected }}
           accessibilityLabel={item.name}
         >
-          <View style={s.listRowContent}>
-            <View style={[s.flatDot, { backgroundColor: isSelected ? color : color + '40' }]} />
-            <Text style={[
-              s.flatRowText,
-              isSelected && { color, fontFamily: 'Inter_600SemiBold' },
-            ]}>
-              {item.name}
-            </Text>
+          <View style={s.flatRowLeft}>
+            {greeting ? (
+              <View style={[s.greetingBadge, { backgroundColor: isSelected ? color + '18' : color + '0D' }]}>
+                <Text style={[s.greetingText, { color: isSelected ? color : color + 'A0' }]} numberOfLines={1}>
+                  {greeting}
+                </Text>
+              </View>
+            ) : (
+              <View style={[s.flatIconBadge, { backgroundColor: isSelected ? color + '18' : color + '0D' }]}>
+                <Feather name="message-circle" size={14} color={isSelected ? color : color + '80'} />
+              </View>
+            )}
+            <View style={{ flex: 1 }}>
+              <Text style={[
+                s.flatRowText,
+                isSelected && { color, fontFamily: 'Inter_700Bold' },
+              ]}>
+                {item.name}
+              </Text>
+              {greeting && (
+                <Text style={[s.flatRowSubtext, isSelected && { color: color + '90' }]}>
+                  {greeting === item.name ? 'Community' : `"${greeting}"`}
+                </Text>
+              )}
+            </View>
           </View>
           {isSelected ? (
-            <Feather name="check-circle" size={20} color={color} />
+            <View style={[s.flatCheck, { backgroundColor: color }]}>
+              <Feather name="check" size={14} color="#FFFFFF" />
+            </View>
           ) : (
-            <View style={[s.emptyDot, { borderColor: color + '30' }]} />
+            <View style={[s.flatUncheck, { borderColor: color + '35' }]} />
           )}
         </Pressable>
       );
@@ -667,21 +701,67 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingVertical: 13,
-    minHeight: 50,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#F3F4F6',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    minHeight: 56,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: 'transparent',
+    marginBottom: 6,
+    marginHorizontal: 2,
+    backgroundColor: '#FAFAFA',
   },
-  flatDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
+  flatRowSelected: {
+    borderWidth: 1.5,
+  },
+  flatRowLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  greetingBadge: {
+    minWidth: 48,
+    height: 36,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 8,
+  },
+  greetingText: {
+    fontSize: 14,
+    fontFamily: 'Inter_600SemiBold',
+  },
+  flatIconBadge: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   flatRowText: {
     fontSize: 15,
-    fontFamily: 'Inter_500Medium',
-    color: '#374151',
+    fontFamily: 'Inter_600SemiBold',
+    color: '#1F2937',
+  },
+  flatRowSubtext: {
+    fontSize: 12,
+    fontFamily: 'Inter_400Regular',
+    color: '#9CA3AF',
+    marginTop: 1,
+  },
+  flatCheck: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  flatUncheck: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 2,
   },
   parentRow: {
     flexDirection: 'row',
