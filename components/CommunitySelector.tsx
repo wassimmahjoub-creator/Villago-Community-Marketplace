@@ -694,7 +694,7 @@ const s = StyleSheet.create({
   },
   tabText: {
     fontSize: 13,
-    fontFamily: 'Inter_500Medium',
+    fontFamily: 'Inter_600SemiBold',
     color: '#9CA3AF',
   },
   tabBadge: {
