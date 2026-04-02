@@ -28,6 +28,7 @@ interface CommunityItem {
   type: string;
   color: string;
   icon: string;
+  parentId?: string | null;
 }
 
 export default function EditProfileScreen() {
