@@ -88,21 +88,6 @@ export default function ProfileScreen() {
             </Text>
           )}
 
-          <View style={styles.badgeRow}>
-            <View style={styles.typeBadge}>
-              <Feather name={userType === 'vendor' ? 'briefcase' : 'search'} size={12} color={Colors.primary} />
-              <Text style={styles.typeText}>
-                {userType === 'vendor' ? 'Service Provider' : 'Service Seeker'}
-              </Text>
-            </View>
-            {currentUser?.countryOfOrigin && (
-              <View style={[styles.typeBadge, { backgroundColor: '#F59E0B' + '12' }]}>
-                <Feather name="map-pin" size={12} color="#F59E0B" />
-                <Text style={[styles.typeText, { color: '#F59E0B' }]}>{currentUser.countryOfOrigin}</Text>
-              </View>
-            )}
-          </View>
-
           <Pressable
             style={[styles.editProfileBtn, { borderColor: theme.border }]}
             onPress={() => router.push('/profile/edit')}
