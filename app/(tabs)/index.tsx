@@ -24,6 +24,7 @@ import { CategoryGrid } from '@/components/CategoryGrid';
 import { VendorCard } from '@/components/VendorCard';
 import Colors from '@/constants/colors';
 import { getApiUrl, getAuthToken } from '@/lib/query-client';
+import { COMMUNITY_GROUPS } from '@/lib/data';
 
 interface CommunityEvent {
   id: number;
@@ -312,35 +313,43 @@ export default function HomeScreen() {
           <RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} tintColor={Colors.primary} colors={[Colors.primary]} />
         }
       >
-        {isAuthenticated && currentUser?.communities && currentUser.communities.length > 0 && (
-          <Pressable
-            style={[styles.communityBanner, { backgroundColor: theme.surface, borderColor: theme.border }]}
-            onPress={() => router.push('/(tabs)/community')}
-          >
-            <View style={styles.communityBannerLeft}>
-              <View style={[styles.communityBannerIcon, { backgroundColor: Colors.primary + '15' }]}>
-                <Feather name="users" size={18} color={Colors.primary} />
+        {isAuthenticated && currentUser?.communities && currentUser.communities.length > 0 && (() => {
+          const grouped = COMMUNITY_GROUPS.map(g => {
+            const matches = (currentUser.communities as any[]).filter((c: any) => c.type === g.type);
+            return { ...g, count: matches.length };
+          }).filter(g => g.count > 0);
+          if (grouped.length === 0) return null;
+          return (
+            <View style={styles.communityPillSection}>
+              <View style={styles.communityPillHeader}>
+                <Text style={[styles.communityPillTitle, { color: theme.text }]}>Your Communities</Text>
+                <Pressable onPress={() => router.push('/(tabs)/community')} hitSlop={8}>
+                  <Text style={styles.communityPillSeeAll}>Manage</Text>
+                </Pressable>
               </View>
-              <View style={styles.communityBannerInfo}>
-                <Text style={[styles.communityBannerLabel, { color: theme.textSecondary }]}>Your Communities</Text>
-                <View style={styles.communityBannerTags}>
-                  {currentUser.communities.slice(0, 3).map((c: any) => (
-                    <View key={c.id} style={[styles.communityBannerTag, { backgroundColor: (c.color || Colors.primary) + '15' }]}>
-                      <View style={[styles.communityBannerDot, { backgroundColor: c.color || Colors.primary }]} />
-                      <Text style={[styles.communityBannerTagText, { color: c.color || Colors.primary }]} numberOfLines={1}>{c.name}</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.communityPillRow}>
+                {grouped.map(g => (
+                  <Pressable
+                    key={g.type}
+                    style={[styles.communityPill, { backgroundColor: g.color + '15', borderColor: g.color + '30' }]}
+                    onPress={() => {
+                      if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                      router.push('/(tabs)/community');
+                    }}
+                  >
+                    <View style={[styles.communityPillIconWrap, { backgroundColor: g.color + '25' }]}>
+                      <Feather name={g.icon as any} size={14} color={g.color} />
                     </View>
-                  ))}
-                  {currentUser.communities.length > 3 && (
-                    <View style={[styles.communityBannerTag, { backgroundColor: theme.surfaceSecondary }]}>
-                      <Text style={[styles.communityBannerTagText, { color: theme.textSecondary }]}>+{currentUser.communities.length - 3}</Text>
+                    <Text style={[styles.communityPillLabel, { color: g.color }]}>{g.shortLabel}</Text>
+                    <View style={[styles.communityPillCount, { backgroundColor: g.color }]}>
+                      <Text style={styles.communityPillCountText}>{g.count}</Text>
                     </View>
-                  )}
-                </View>
-              </View>
+                  </Pressable>
+                ))}
+              </ScrollView>
             </View>
-            <Feather name="chevron-right" size={18} color={theme.textTertiary} />
-          </Pressable>
-        )}
+          );
+        })()}
 
         <View style={[styles.sectionHeader, { marginTop: 16 }]}>
           <Text style={[styles.sectionTitle, { color: theme.text }]}>Community Events</Text>
@@ -709,15 +718,16 @@ const styles = StyleSheet.create({
   promoEmptyTitle: { fontSize: 15, fontFamily: 'Inter_600SemiBold', marginBottom: 2 },
   promoEmptySub: { fontSize: 13, fontFamily: 'Inter_400Regular', lineHeight: 18 },
   activityAnnoBody: { fontSize: 13, fontFamily: 'Inter_400Regular', lineHeight: 18, marginTop: 4 },
-  communityBanner: { flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'space-between' as const, marginHorizontal: 20, marginTop: 16, marginBottom: 4, padding: 14, borderRadius: 14, borderWidth: 1 },
-  communityBannerLeft: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 12, flex: 1 },
-  communityBannerIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center' as const, justifyContent: 'center' as const },
-  communityBannerInfo: { flex: 1, gap: 4 },
-  communityBannerLabel: { fontSize: 11, fontFamily: 'Inter_500Medium', textTransform: 'uppercase' as const, letterSpacing: 0.5 },
-  communityBannerTags: { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: 6 },
-  communityBannerTag: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 5, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10 },
-  communityBannerDot: { width: 7, height: 7, borderRadius: 4 },
-  communityBannerTagText: { fontSize: 12, fontFamily: 'Inter_600SemiBold' },
+  communityPillSection: { marginTop: 14, marginBottom: 4 },
+  communityPillHeader: { flexDirection: 'row' as const, justifyContent: 'space-between' as const, alignItems: 'center' as const, paddingHorizontal: 20, marginBottom: 10 },
+  communityPillTitle: { fontSize: 16, fontFamily: 'Inter_600SemiBold' },
+  communityPillSeeAll: { fontSize: 13, fontFamily: 'Inter_500Medium', color: Colors.primary },
+  communityPillRow: { paddingHorizontal: 20, gap: 8 },
+  communityPill: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 8, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 24, borderWidth: 1 },
+  communityPillIconWrap: { width: 28, height: 28, borderRadius: 14, alignItems: 'center' as const, justifyContent: 'center' as const },
+  communityPillLabel: { fontSize: 13, fontFamily: 'Inter_600SemiBold' },
+  communityPillCount: { minWidth: 20, height: 20, borderRadius: 10, alignItems: 'center' as const, justifyContent: 'center' as const, paddingHorizontal: 5 },
+  communityPillCountText: { fontSize: 11, fontFamily: 'Inter_700Bold', color: '#FFF' },
   feedReasonTag: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, alignSelf: 'flex-start' as const, marginTop: 2 },
   feedReasonText: { fontSize: 11, fontFamily: 'Inter_500Medium' },
   emptyActivity: { marginHorizontal: 20, borderRadius: 16, borderWidth: 1, borderStyle: 'dashed' as const, padding: 28, alignItems: 'center' as const, gap: 8, marginBottom: 8 },
