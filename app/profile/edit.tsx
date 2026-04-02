@@ -18,7 +18,7 @@ import { apiRequest } from '@/lib/query-client';
 import { useApp } from '@/lib/store';
 import { useToast } from '@/components/Toast';
 import Colors from '@/constants/colors';
-import { COMMON_LANGUAGES, SERVICE_CATEGORIES, INTEREST_GROUPS, getLanguagesForCountry, getDialectsForCountry, type CommunityVisibility } from '@/lib/data';
+import { SERVICE_CATEGORIES, INTEREST_GROUPS, type CommunityVisibility } from '@/lib/data';
 import { useTheme } from '@/lib/theme';
 import CommunitySelector from '@/components/CommunitySelector';
 
@@ -40,13 +40,6 @@ export default function EditProfileScreen() {
   const [name, setName] = useState(currentUser?.name || vp?.businessName || '');
   const [countryOfOrigin, setCountryOfOrigin] = useState(currentUser?.countryOfOrigin || vp?.countryOfOrigin || '');
   const [cityOfOrigin, setCityOfOrigin] = useState(currentUser?.cityOfOrigin || vp?.cityOfOrigin || '');
-  const [selectedLanguages, setSelectedLanguages] = useState<string[]>(
-    (currentUser?.languages && currentUser.languages.length > 0) ? currentUser.languages : (vp?.languages || [])
-  );
-  const [dialects, setDialects] = useState<string[]>(
-    (currentUser?.dialects && currentUser.dialects.length > 0) ? currentUser.dialects : (vp?.dialects || [])
-  );
-  const [dialectInput, setDialectInput] = useState('');
   const [selectedInterests, setSelectedInterests] = useState<string[]>(currentUser?.interests || []);
   const [communities, setCommunities] = useState<CommunityItem[]>([]);
   const [selectedCommunities, setSelectedCommunities] = useState<string[]>(
@@ -89,7 +82,6 @@ export default function EditProfileScreen() {
     { key: 'name', filled: !!name },
     { key: 'country', filled: !!countryOfOrigin },
     { key: 'communities', filled: selectedCommunities.length > 0 },
-    { key: 'languages', filled: selectedLanguages.length > 0 },
     { key: 'interests', filled: selectedInterests.length > 0 },
   ];
   const completeness = Math.round((profileFields.filter(f => f.filled).length / profileFields.length) * 100);
@@ -120,46 +112,6 @@ export default function EditProfileScreen() {
     });
   };
 
-  const toggleLanguage = (lang: string) => {
-    if (Platform.OS !== 'web') Haptics.selectionAsync();
-    setSelectedLanguages(prev =>
-      prev.includes(lang) ? prev.filter(l => l !== lang) : [...prev, lang]
-    );
-  };
-
-  const addDialect = () => {
-    const trimmed = dialectInput.trim();
-    if (trimmed && !dialects.includes(trimmed)) {
-      if (Platform.OS !== 'web') Haptics.selectionAsync();
-      setDialects(prev => [...prev, trimmed]);
-    }
-    setDialectInput('');
-  };
-
-  const removeDialect = (d: string) => {
-    if (Platform.OS !== 'web') Haptics.selectionAsync();
-    setDialects(prev => prev.filter(x => x !== d));
-  };
-
-  const handleCountryBlur = () => {
-    const trimmed = countryOfOrigin.trim();
-    if (!trimmed) return;
-    const suggestedLangs = getLanguagesForCountry(trimmed);
-    if (suggestedLangs.length > 0) {
-      setSelectedLanguages(prev => {
-        const merged = new Set([...prev, ...suggestedLangs.filter(l => COMMON_LANGUAGES.includes(l))]);
-        return Array.from(merged);
-      });
-    }
-    const suggestedDialects = getDialectsForCountry(trimmed);
-    if (suggestedDialects.length > 0) {
-      setDialects(prev => {
-        const merged = new Set([...prev, ...suggestedDialects]);
-        return Array.from(merged);
-      });
-    }
-  };
-
   const toggleInterest = (catName: string) => {
     if (Platform.OS !== 'web') Haptics.selectionAsync();
     setSelectedInterests(prev =>
@@ -174,8 +126,6 @@ export default function EditProfileScreen() {
         name,
         countryOfOrigin,
         cityOfOrigin: cityOfOrigin.trim() || null,
-        languages: selectedLanguages,
-        dialects,
         interests: selectedInterests,
       });
 
@@ -315,7 +265,6 @@ export default function EditProfileScreen() {
                 style={[styles.textInput, { color: theme.text, borderColor: theme.border }]}
                 value={countryOfOrigin}
                 onChangeText={setCountryOfOrigin}
-                onBlur={handleCountryBlur}
                 placeholder="Enter your country of origin"
                 placeholderTextColor={theme.textTertiary}
               />
@@ -363,113 +312,8 @@ export default function EditProfileScreen() {
                 onSetVisibility={(id, vis) => setVisibilityMap(prev => ({ ...prev, [id]: vis }))}
                 onClearAll={() => { setSelectedCommunities([]); setPrimaryCommunity(null); setVisibilityMap({}); }}
                 showPrivacyControls={true}
+                userCountry={countryOfOrigin}
               />
-            </View>
-          )}
-        </View>
-
-        <View style={[styles.section, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-          <Pressable style={styles.sectionHeader} onPress={() => toggleSection('languages')}>
-            <View style={styles.sectionHeaderLeft}>
-              <Feather name="message-circle" size={18} color="#3B82F6" />
-              <Text style={[styles.sectionTitle, { color: theme.text }]}>Languages</Text>
-            </View>
-            <View style={styles.sectionHeaderRight}>
-              {selectedLanguages.length > 0 && (
-                <View style={[styles.countBadge, { backgroundColor: '#3B82F6' + '18' }]}>
-                  <Text style={[styles.countBadgeText, { color: '#3B82F6' }]}>{selectedLanguages.length}</Text>
-                </View>
-              )}
-              <Feather
-                name={expandedSections.includes('languages') ? 'chevron-up' : 'chevron-down'}
-                size={18}
-                color={theme.textTertiary}
-              />
-            </View>
-          </Pressable>
-          {expandedSections.includes('languages') && (
-            <View style={styles.sectionContent}>
-              <View style={styles.editGroupPills}>
-                {COMMON_LANGUAGES.map(lang => {
-                  const isSelected = selectedLanguages.includes(lang);
-                  return (
-                    <Pressable
-                      key={lang}
-                      style={[
-                        styles.editPill,
-                        { borderColor: theme.border },
-                        isSelected && { backgroundColor: '#EFF6FF', borderColor: '#3B82F6' + '40' },
-                      ]}
-                      onPress={() => toggleLanguage(lang)}
-                    >
-                      <Text style={[
-                        styles.editPillText,
-                        { color: theme.textSecondary },
-                        isSelected && { color: '#3B82F6', fontFamily: 'Inter_600SemiBold' },
-                      ]}>
-                        {lang}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </View>
-          )}
-        </View>
-
-        <View style={[styles.section, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-          <Pressable style={styles.sectionHeader} onPress={() => toggleSection('dialects')}>
-            <View style={styles.sectionHeaderLeft}>
-              <Feather name="mic" size={18} color="#8B5CF6" />
-              <Text style={[styles.sectionTitle, { color: theme.text }]}>Dialects</Text>
-            </View>
-            <View style={styles.sectionHeaderRight}>
-              {dialects.length > 0 && (
-                <View style={[styles.countBadge, { backgroundColor: '#8B5CF6' + '18' }]}>
-                  <Text style={[styles.countBadgeText, { color: '#8B5CF6' }]}>{dialects.length}</Text>
-                </View>
-              )}
-              <Feather
-                name={expandedSections.includes('dialects') ? 'chevron-up' : 'chevron-down'}
-                size={18}
-                color={theme.textTertiary}
-              />
-            </View>
-          </Pressable>
-          {expandedSections.includes('dialects') && (
-            <View style={styles.sectionContent}>
-              <View style={[styles.dialectInputRow, { borderColor: theme.border }]}>
-                <TextInput
-                  style={[styles.dialectInputField, { color: theme.text }]}
-                  placeholder="Type a dialect and press Enter..."
-                  placeholderTextColor={theme.textTertiary}
-                  value={dialectInput}
-                  onChangeText={setDialectInput}
-                  onSubmitEditing={addDialect}
-                  returnKeyType="done"
-                />
-                {dialectInput.trim().length > 0 && (
-                  <Pressable onPress={addDialect} style={styles.dialectAddBtn}>
-                    <Feather name="plus" size={18} color={Colors.primary} />
-                  </Pressable>
-                )}
-              </View>
-              {dialects.length > 0 && (
-                <View style={[styles.editGroupPills, { marginTop: 10 }]}>
-                  {dialects.map(d => (
-                    <Pressable
-                      key={d}
-                      style={[styles.editPill, { backgroundColor: '#8B5CF6' + '12', borderColor: '#8B5CF6' + '40' }]}
-                      onPress={() => removeDialect(d)}
-                    >
-                      <Text style={[styles.editPillText, { color: '#8B5CF6', fontFamily: 'Inter_600SemiBold' }]}>
-                        {d}
-                      </Text>
-                      <Feather name="x" size={12} color="#8B5CF6" />
-                    </Pressable>
-                  ))}
-                </View>
-              )}
             </View>
           )}
         </View>

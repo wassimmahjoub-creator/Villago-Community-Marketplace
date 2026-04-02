@@ -1314,6 +1314,75 @@ export async function seedCommunities() {
     C("lang_malay", "Malay", "language", "#3B82F6", "message-circle"),
     C("lang_dutch", "Dutch", "language", "#3B82F6", "message-circle"),
 
+    C("dial_egyptian_arabic", "Egyptian Arabic", "language", "#3B82F6", "message-circle", "lang_arabic"),
+    C("dial_lebanese_arabic", "Lebanese Arabic", "language", "#3B82F6", "message-circle", "lang_arabic"),
+    C("dial_moroccan_arabic", "Darija (Moroccan Arabic)", "language", "#3B82F6", "message-circle", "lang_arabic"),
+    C("dial_iraqi_arabic", "Iraqi Arabic", "language", "#3B82F6", "message-circle", "lang_arabic"),
+    C("dial_syrian_arabic", "Syrian Arabic", "language", "#3B82F6", "message-circle", "lang_arabic"),
+    C("dial_palestinian_arabic", "Palestinian Arabic", "language", "#3B82F6", "message-circle", "lang_arabic"),
+    C("dial_algerian_arabic", "Algerian Arabic (Darja)", "language", "#3B82F6", "message-circle", "lang_arabic"),
+    C("dial_tunisian_arabic", "Tunisian Arabic (Derja)", "language", "#3B82F6", "message-circle", "lang_arabic"),
+    C("dial_sudanese_arabic", "Sudanese Arabic", "language", "#3B82F6", "message-circle", "lang_arabic"),
+    C("dial_gulf_arabic", "Gulf Arabic", "language", "#3B82F6", "message-circle", "lang_arabic"),
+    C("dial_jordanian_arabic", "Jordanian Arabic", "language", "#3B82F6", "message-circle", "lang_arabic"),
+    C("dial_libyan_arabic", "Libyan Arabic", "language", "#3B82F6", "message-circle", "lang_arabic"),
+    C("dial_yemeni_arabic", "Yemeni Arabic", "language", "#3B82F6", "message-circle", "lang_arabic"),
+    C("dial_hassaniya_arabic", "Hassaniya Arabic", "language", "#3B82F6", "message-circle", "lang_arabic"),
+
+    C("dial_mexican_spanish", "Mexican Spanish", "language", "#3B82F6", "message-circle", "lang_spanish"),
+    C("dial_cuban_spanish", "Cuban Spanish", "language", "#3B82F6", "message-circle", "lang_spanish"),
+    C("dial_dominican_spanish", "Dominican Spanish", "language", "#3B82F6", "message-circle", "lang_spanish"),
+    C("dial_salvadoran_spanish", "Salvadoran Spanish", "language", "#3B82F6", "message-circle", "lang_spanish"),
+    C("dial_colombian_spanish", "Colombian Spanish", "language", "#3B82F6", "message-circle", "lang_spanish"),
+    C("dial_venezuelan_spanish", "Venezuelan Spanish", "language", "#3B82F6", "message-circle", "lang_spanish"),
+    C("dial_peruvian_spanish", "Peruvian Spanish", "language", "#3B82F6", "message-circle", "lang_spanish"),
+    C("dial_guatemalan_spanish", "Guatemalan Spanish", "language", "#3B82F6", "message-circle", "lang_spanish"),
+    C("dial_honduran_spanish", "Honduran Spanish", "language", "#3B82F6", "message-circle", "lang_spanish"),
+    C("dial_andalusian_spanish", "Andalusian Spanish", "language", "#3B82F6", "message-circle", "lang_spanish"),
+
+    C("dial_quebecois_french", "Québécois French", "language", "#3B82F6", "message-circle", "lang_french"),
+    C("dial_metropolitan_french", "Metropolitan French", "language", "#3B82F6", "message-circle", "lang_french"),
+    C("dial_swiss_french", "Swiss French", "language", "#3B82F6", "message-circle", "lang_french"),
+    C("dial_acadian_french", "Acadian French", "language", "#3B82F6", "message-circle", "lang_french"),
+
+    C("dial_brazilian_portuguese", "Brazilian Portuguese", "language", "#3B82F6", "message-circle", "lang_portuguese"),
+    C("dial_european_portuguese", "European Portuguese", "language", "#3B82F6", "message-circle", "lang_portuguese"),
+
+    C("dial_bhojpuri", "Bhojpuri", "language", "#3B82F6", "message-circle", "lang_hindi"),
+    C("dial_awadhi", "Awadhi", "language", "#3B82F6", "message-circle", "lang_hindi"),
+    C("dial_rajasthani", "Rajasthani", "language", "#3B82F6", "message-circle", "lang_hindi"),
+    C("dial_maithili", "Maithili", "language", "#3B82F6", "message-circle", "lang_hindi"),
+
+    C("dial_maay_somali", "Maay Somali", "language", "#3B82F6", "message-circle", "lang_somali"),
+    C("dial_maxaa_somali", "Maxaa Somali", "language", "#3B82F6", "message-circle", "lang_somali"),
+
+    C("dial_addis_amharic", "Addis Ababa Amharic", "language", "#3B82F6", "message-circle", "lang_amharic"),
+    C("dial_wollo_amharic", "Wollo Amharic", "language", "#3B82F6", "message-circle", "lang_amharic"),
+
+    C("dial_zanzibari_swahili", "Zanzibari Swahili", "language", "#3B82F6", "message-circle", "lang_swahili"),
+
+    C("dial_hokkien", "Hokkien", "language", "#3B82F6", "message-circle", "lang_mandarin"),
+    C("dial_shanghainese", "Shanghainese", "language", "#3B82F6", "message-circle", "lang_mandarin"),
+    C("dial_hakka", "Hakka", "language", "#3B82F6", "message-circle", "lang_mandarin"),
+
+    C("dial_northern_vietnamese", "Northern Vietnamese", "language", "#3B82F6", "message-circle", "lang_vietnamese"),
+    C("dial_southern_vietnamese", "Southern Vietnamese", "language", "#3B82F6", "message-circle", "lang_vietnamese"),
+
+    C("dial_sorani_kurdish", "Sorani Kurdish", "language", "#3B82F6", "message-circle", "lang_kurdish"),
+    C("dial_kurmanji_kurdish", "Kurmanji Kurdish", "language", "#3B82F6", "message-circle", "lang_kurdish"),
+
+    C("dial_pidgin_english", "Nigerian Pidgin English", "language", "#3B82F6", "message-circle", "lang_english"),
+    C("dial_jamaican_patois", "Jamaican Patois", "language", "#3B82F6", "message-circle", "lang_english"),
+    C("dial_aave", "African American Vernacular English", "language", "#3B82F6", "message-circle", "lang_english"),
+
+    C("dial_swiss_german", "Swiss German", "language", "#3B82F6", "message-circle", "lang_german"),
+    C("dial_bavarian", "Bavarian", "language", "#3B82F6", "message-circle", "lang_german"),
+
+    C("dial_jaffna_tamil", "Jaffna Tamil", "language", "#3B82F6", "message-circle", "lang_tamil"),
+
+    C("dial_saraiki", "Saraiki", "language", "#3B82F6", "message-circle", "lang_urdu"),
+    C("dial_hindko", "Hindko", "language", "#3B82F6", "message-circle", "lang_urdu"),
+
     C("faith_muslim", "Muslim Community", "faith", "#8B5CF6", "star"),
     C("faith_christian", "Christian Community", "faith", "#8B5CF6", "star"),
     C("faith_catholic", "Catholic Community", "faith", "#8B5CF6", "star", "faith_christian"),

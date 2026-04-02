@@ -755,6 +755,7 @@ export default function VendorSetupScreen() {
                 onSetVisibility={(id, vis) => setVisibilityMap(prev => ({ ...prev, [id]: vis }))}
                 onClearAll={() => { setSelectedCommunities([]); setPrimaryCommunity(null); setVisibilityMap({}); }}
                 showPrivacyControls={true}
+                userCountry={countryOfOrigin || undefined}
               />
             </View>
 

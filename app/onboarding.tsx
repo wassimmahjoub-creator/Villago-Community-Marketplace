@@ -20,7 +20,7 @@ import { apiRequest } from '@/lib/query-client';
 import { useApp } from '@/lib/store';
 import { useToast } from '@/components/Toast';
 import Colors from '@/constants/colors';
-import { COMMUNITY_GROUPS, COMMON_LANGUAGES, SERVICE_CATEGORIES, INTEREST_GROUPS, COUNTRIES, getLanguagesForCountry, getDialectsForCountry, type CommunityVisibility } from '@/lib/data';
+import { COMMUNITY_GROUPS, SERVICE_CATEGORIES, INTEREST_GROUPS, COUNTRIES, type CommunityVisibility } from '@/lib/data';
 import CommunitySelector from '@/components/CommunitySelector';
 
 const TOTAL_STEPS = 3;
@@ -43,11 +43,6 @@ export default function OnboardingScreen() {
   const [countrySearch, setCountrySearch] = useState('');
   const [showCountryPicker, setShowCountryPicker] = useState(false);
   const [cityOfOrigin, setCityOfOrigin] = useState('');
-  const [selectedLanguages, setSelectedLanguages] = useState<string[]>([]);
-  const [languageSearch, setLanguageSearch] = useState('');
-  const [showLanguagePicker, setShowLanguagePicker] = useState(false);
-  const [dialects, setDialects] = useState<string[]>([]);
-  const [dialectInput, setDialectInput] = useState('');
   const [communities, setCommunities] = useState<CommunityItem[]>([]);
   const [selectedCommunities, setSelectedCommunities] = useState<string[]>([]);
   const [primaryCommunity, setPrimaryCommunity] = useState<string | null>(null);
@@ -105,27 +100,6 @@ export default function OnboardingScreen() {
     });
   };
 
-  const toggleLanguage = (lang: string) => {
-    if (Platform.OS !== 'web') Haptics.selectionAsync();
-    setSelectedLanguages(prev =>
-      prev.includes(lang) ? prev.filter(l => l !== lang) : [...prev, lang]
-    );
-  };
-
-  const addDialect = () => {
-    const trimmed = dialectInput.trim();
-    if (trimmed && !dialects.includes(trimmed)) {
-      if (Platform.OS !== 'web') Haptics.selectionAsync();
-      setDialects(prev => [...prev, trimmed]);
-    }
-    setDialectInput('');
-  };
-
-  const removeDialect = (d: string) => {
-    if (Platform.OS !== 'web') Haptics.selectionAsync();
-    setDialects(prev => prev.filter(x => x !== d));
-  };
-
   const toggleInterestGroup = (groupLabel: string) => {
     if (Platform.OS !== 'web') Haptics.selectionAsync();
     setExpandedInterestGroups(prev =>
@@ -141,14 +115,12 @@ export default function OnboardingScreen() {
   };
 
   const handleStep1Next = async () => {
-    if (!countryOfOrigin || selectedLanguages.length === 0) return;
+    if (!countryOfOrigin) return;
     setIsSubmitting(true);
     try {
       await apiRequest('PUT', '/api/user/profile', {
         countryOfOrigin,
         cityOfOrigin: cityOfOrigin || undefined,
-        languages: selectedLanguages,
-        dialects: dialects.length > 0 ? dialects : undefined,
       });
       animateToStep(2);
     } catch {
@@ -204,11 +176,8 @@ export default function OnboardingScreen() {
   const filteredCountries = COUNTRIES.filter(c =>
     c.toLowerCase().includes(countrySearch.toLowerCase())
   );
-  const filteredLanguages = COMMON_LANGUAGES.filter(l =>
-    l.toLowerCase().includes(languageSearch.toLowerCase())
-  );
 
-  const canContinueStep1 = countryOfOrigin.length > 0 && selectedLanguages.length > 0;
+  const canContinueStep1 = countryOfOrigin.length > 0;
 
   const renderProgress = () => (
     <View style={styles.progressRow}>
@@ -375,71 +344,12 @@ export default function OnboardingScreen() {
                 />
               </View>
 
-              <Text style={[styles.fieldLabel, { marginTop: 24 }]}>
-                {"Languages you speak "}
-                <Text style={styles.required}>*</Text>
-              </Text>
-              <Text style={styles.fieldHint}>Select all the languages you speak</Text>
-              <Pressable
-                style={[styles.dropdownTrigger, selectedLanguages.length > 0 ? styles.dropdownSelected : null]}
-                onPress={() => setShowLanguagePicker(true)}
-              >
-                <Text style={[
-                  styles.dropdownText,
-                  selectedLanguages.length > 0 ? styles.dropdownTextFilled : null,
-                ]}>
-                  {selectedLanguages.length > 0
-                    ? `${selectedLanguages.length} selected`
-                    : 'Select languages'}
+              <View style={styles.infoBannerSubtle}>
+                <Feather name="info" size={14} color="#9CA3AF" />
+                <Text style={styles.infoBannerSubtleText}>
+                  {"You'll pick your languages and dialects in the next step under Communities"}
                 </Text>
-                <Feather name="chevron-down" size={20} color="#9CA3AF" />
-              </Pressable>
-              {selectedLanguages.length > 0 && (
-                <View style={styles.selectedTags}>
-                  {selectedLanguages.map(lang => (
-                    <Pressable
-                      key={lang}
-                      style={styles.selectedTag}
-                      onPress={() => toggleLanguage(lang)}
-                    >
-                      <Text style={styles.selectedTagText}>{lang}</Text>
-                      <Feather name="x" size={13} color={Colors.primary} />
-                    </Pressable>
-                  ))}
-                </View>
-              )}
-
-              <Text style={[styles.fieldLabel, { marginTop: 24 }]}>Dialects you speak</Text>
-              <Text style={styles.fieldHint}>Specific dialects help find the right match</Text>
-              <View style={styles.textInputContainer}>
-                <Feather name="message-circle" size={16} color="#9CA3AF" />
-                <TextInput
-                  style={styles.textInputField}
-                  placeholder="Type a dialect and press Enter..."
-                  placeholderTextColor="#9CA3AF"
-                  value={dialectInput}
-                  onChangeText={setDialectInput}
-                  onSubmitEditing={addDialect}
-                  returnKeyType="done"
-                />
               </View>
-              <Text style={styles.dialectHelpText}>
-                {"No suggestion? Type freely and press Enter."}
-              </Text>
-              {dialects.length > 0 && (
-                <View style={styles.selectedTags}>
-                  {dialects.map(d => (
-                    <Pressable
-                      key={d}
-                      style={styles.selectedTag}
-                      onPress={() => removeDialect(d)}
-                    >
-                      <Text style={styles.selectedTagText}>{d}</Text>
-                      <Feather name="x" size={13} color={Colors.primary} />
-                    </Pressable>
-                  ))}
-                </View>
-              )}
             </View>
           </ScrollView>
         </KeyboardAvoidingView>
@@ -454,34 +364,9 @@ export default function OnboardingScreen() {
           (c) => {
             setCountryOfOrigin(c);
             if (Platform.OS !== 'web') Haptics.selectionAsync();
-            const suggestedLangs = getLanguagesForCountry(c);
-            if (suggestedLangs.length > 0) {
-              setSelectedLanguages(prev => {
-                const merged = new Set([...prev, ...suggestedLangs.filter(l => COMMON_LANGUAGES.includes(l))]);
-                return Array.from(merged);
-              });
-            }
-            const suggestedDialects = getDialectsForCountry(c);
-            if (suggestedDialects.length > 0) {
-              setDialects(prev => {
-                const merged = new Set([...prev, ...suggestedDialects]);
-                return Array.from(merged);
-              });
-            }
           },
           false,
           'Search countries...',
-        )}
-        {renderPickerModal(
-          showLanguagePicker,
-          () => setShowLanguagePicker(false),
-          languageSearch,
-          setLanguageSearch,
-          filteredLanguages,
-          selectedLanguages,
-          toggleLanguage,
-          true,
-          'Search languages...',
         )}
       </View>
     );
@@ -527,6 +412,7 @@ export default function OnboardingScreen() {
               onClearAll={() => { setSelectedCommunities([]); setPrimaryCommunity(null); setVisibilityMap({}); }}
               showPrivacyControls={true}
               isOnboarding={true}
+              userCountry={countryOfOrigin}
             />
           </View>
         </ScrollView>
@@ -782,6 +668,23 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter_500Medium',
     color: Colors.primary,
     lineHeight: 20,
+  },
+  infoBannerSubtle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginTop: 24,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    backgroundColor: '#F9FAFB',
+    borderRadius: 10,
+  },
+  infoBannerSubtleText: {
+    flex: 1,
+    fontSize: 13,
+    fontFamily: 'Inter_400Regular',
+    color: '#9CA3AF',
+    lineHeight: 18,
   },
   fieldLabel: {
     fontSize: 15,

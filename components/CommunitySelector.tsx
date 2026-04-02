@@ -3,7 +3,7 @@ import { View, Text, TextInput, Pressable, ActivityIndicator, StyleSheet, Platfo
 import { Feather } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import Colors from '@/constants/colors';
-import { COMMUNITY_GROUPS, VISIBILITY_OPTIONS, COMMUNITY_SYNONYMS, type CommunityVisibility } from '@/lib/data';
+import { COMMUNITY_GROUPS, VISIBILITY_OPTIONS, COMMUNITY_SYNONYMS, getDialectCommunitiesForCountry, type CommunityVisibility } from '@/lib/data';
 
 const NATIVE_GREETINGS: Record<string, string> = {
   'English': 'Hello', 'French': 'Bonjour', 'Arabic': 'مرحبا', 'Spanish': 'Hola',
@@ -42,6 +42,7 @@ interface CommunitySelectorProps {
   showPrivacyControls?: boolean;
   isOnboarding?: boolean;
   subtitle?: string;
+  userCountry?: string;
 }
 
 function normalizeText(text: string): string {
@@ -67,6 +68,7 @@ export default function CommunitySelector({
   showPrivacyControls = true,
   isOnboarding = false,
   subtitle,
+  userCountry,
 }: CommunitySelectorProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState<string>(COMMUNITY_GROUPS[0]?.type || 'cultural');
@@ -87,8 +89,21 @@ export default function CommunitySelector({
         onSetVisibility(id, getDefaultVisibility(community.type));
       }
       if (!firstSelectionMade) setFirstSelectionMade(true);
+
+      if (userCountry && community && !community.parentId) {
+        const countryDialects = getDialectCommunitiesForCountry(userCountry);
+        const childDialects = communities.filter(
+          c => c.parentId === id && countryDialects.includes(c.id) && !selectedSet.has(c.id)
+        );
+        childDialects.forEach(child => {
+          onToggle(child.id);
+          if (!visibilityMap[child.id]) {
+            onSetVisibility(child.id, getDefaultVisibility(child.type));
+          }
+        });
+      }
     }
-  }, [communities, selectedSet, visibilityMap, onToggle, onSetVisibility, firstSelectionMade, maxSelections]);
+  }, [communities, selectedSet, visibilityMap, onToggle, onSetVisibility, firstSelectionMade, maxSelections, userCountry]);
 
   const filteredCommunities = useMemo(() => {
     if (!searchQuery.trim()) return [];

@@ -386,6 +386,60 @@ export function getDialectsForCountry(country: string): string[] {
   return COUNTRY_DIALECTS[country] || [];
 }
 
+export const COUNTRY_DIALECT_COMMUNITIES: Record<string, string[]> = {
+  'Egypt': ['dial_egyptian_arabic'],
+  'Lebanon': ['dial_lebanese_arabic'],
+  'Morocco': ['dial_moroccan_arabic'],
+  'Iraq': ['dial_iraqi_arabic', 'dial_sorani_kurdish'],
+  'Syria': ['dial_syrian_arabic'],
+  'Palestine': ['dial_palestinian_arabic'],
+  'Algeria': ['dial_algerian_arabic'],
+  'Tunisia': ['dial_tunisian_arabic'],
+  'Sudan': ['dial_sudanese_arabic'],
+  'United Arab Emirates': ['dial_gulf_arabic'],
+  'Kuwait': ['dial_gulf_arabic'],
+  'Bahrain': ['dial_gulf_arabic'],
+  'Qatar': ['dial_gulf_arabic'],
+  'Jordan': ['dial_jordanian_arabic'],
+  'Libya': ['dial_libyan_arabic'],
+  'Yemen': ['dial_yemeni_arabic'],
+  'Mauritania': ['dial_hassaniya_arabic'],
+  'Saudi Arabia': ['dial_gulf_arabic'],
+  'Mexico': ['dial_mexican_spanish'],
+  'Cuba': ['dial_cuban_spanish'],
+  'Dominican Republic': ['dial_dominican_spanish'],
+  'El Salvador': ['dial_salvadoran_spanish'],
+  'Colombia': ['dial_colombian_spanish'],
+  'Venezuela': ['dial_venezuelan_spanish'],
+  'Peru': ['dial_peruvian_spanish'],
+  'Guatemala': ['dial_guatemalan_spanish'],
+  'Honduras': ['dial_honduran_spanish'],
+  'Spain': ['dial_andalusian_spanish'],
+  'Canada': ['dial_quebecois_french', 'dial_acadian_french'],
+  'France': ['dial_metropolitan_french'],
+  'Switzerland': ['dial_swiss_french', 'dial_swiss_german'],
+  'Brazil': ['dial_brazilian_portuguese'],
+  'Portugal': ['dial_european_portuguese'],
+  'India': ['dial_bhojpuri', 'dial_awadhi', 'dial_rajasthani', 'dial_maithili'],
+  'Somalia': ['dial_maay_somali', 'dial_maxaa_somali'],
+  'Ethiopia': ['dial_addis_amharic', 'dial_wollo_amharic'],
+  'Tanzania': ['dial_zanzibari_swahili'],
+  'China': ['dial_hokkien', 'dial_shanghainese', 'dial_hakka'],
+  'Taiwan': ['dial_hokkien', 'dial_hakka'],
+  'Vietnam': ['dial_northern_vietnamese', 'dial_southern_vietnamese'],
+  'Turkey': ['dial_kurmanji_kurdish'],
+  'Nigeria': ['dial_pidgin_english'],
+  'Jamaica': ['dial_jamaican_patois'],
+  'United States': ['dial_aave'],
+  'Germany': ['dial_bavarian'],
+  'Sri Lanka': ['dial_jaffna_tamil'],
+  'Pakistan': ['dial_saraiki', 'dial_hindko'],
+};
+
+export function getDialectCommunitiesForCountry(country: string): string[] {
+  return COUNTRY_DIALECT_COMMUNITIES[country] || [];
+}
+
 export interface VendorProfile {
   id: string;
   name: string;
