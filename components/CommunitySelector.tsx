@@ -693,7 +693,7 @@ const s = StyleSheet.create({
     minHeight: 40,
   },
   tabText: {
-    fontSize: 15,
+    fontSize: 14,
     fontFamily: 'Inter_700Bold',
     color: '#1F2937',
   },
@@ -717,7 +717,7 @@ const s = StyleSheet.create({
     marginBottom: 4,
   },
   tabContentTitle: {
-    fontSize: 13,
+    fontSize: 12,
     fontFamily: 'Inter_500Medium',
     color: '#9CA3AF',
   },
@@ -767,7 +767,7 @@ const s = StyleSheet.create({
     justifyContent: 'center',
   },
   flatRowText: {
-    fontSize: 15,
+    fontSize: 13,
     fontFamily: 'Inter_600SemiBold',
     color: '#1F2937',
   },

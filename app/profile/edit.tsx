@@ -508,8 +508,8 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   sectionTitle: {
-    fontSize: 15,
-    fontFamily: 'Inter_600SemiBold',
+    fontSize: 17,
+    fontFamily: 'Inter_700Bold',
   },
   sectionValue: {
     fontSize: 14,
