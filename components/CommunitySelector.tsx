@@ -222,33 +222,36 @@ export default function CommunitySelector({
         <Pressable
           style={[
             s.parentRow,
-            { borderLeftColor: color },
-            isSelected && { backgroundColor: color + '08' },
+            { borderLeftColor: color, backgroundColor: color + '10' },
+            isSelected && { backgroundColor: color + '20' },
           ]}
           onPress={() => handleToggle(item.id)}
           accessibilityRole="checkbox"
           accessibilityState={{ checked: isSelected }}
           accessibilityLabel={item.name}
         >
-          <View style={s.listRowContent}>
+          <View style={s.parentRowLeft}>
+            <View style={[s.parentIcon, { backgroundColor: color + '20' }]}>
+              <Feather name={group?.icon as any || 'globe'} size={16} color={color} />
+            </View>
             <View style={{ flex: 1 }}>
               <Text style={[
                 s.parentRowText,
-                isSelected && { color, fontFamily: 'Inter_700Bold' },
+                isSelected && { color },
               ]}>
                 {item.name}
               </Text>
               {isSelected && (
-                <Text style={s.listRowHint}>Broad match — connects you with the wider community</Text>
+                <Text style={[s.listRowHint, { color: color + '90' }]}>Broad match — wider community</Text>
               )}
             </View>
           </View>
           {isSelected ? (
             <View style={[s.checkCircle, { backgroundColor: color }]}>
-              <Feather name="check" size={12} color="#FFFFFF" />
+              <Feather name="check" size={13} color="#FFFFFF" />
             </View>
           ) : (
-            <View style={s.emptyCircle} />
+            <View style={[s.emptyCircle, { borderColor: color + '40' }]} />
           )}
         </Pressable>
       );
@@ -258,7 +261,7 @@ export default function CommunitySelector({
       <Pressable
         style={[
           s.childRow,
-          isSelected && { backgroundColor: color + '06' },
+          isSelected && { backgroundColor: color + '0C' },
         ]}
         onPress={() => handleToggle(item.id)}
         accessibilityRole="checkbox"
@@ -266,11 +269,11 @@ export default function CommunitySelector({
         accessibilityLabel={`${item.name}, sub-community`}
       >
         <View style={s.listRowContent}>
-          <View style={[s.childConnector, { borderColor: color + '25' }]} />
+          <Text style={[s.childDash, { color: color + '50' }]}>—</Text>
           <View style={{ flex: 1 }}>
             <Text style={[
               s.childRowText,
-              isSelected && { color, fontFamily: 'Inter_600SemiBold' },
+              isSelected && { color: '#374151', fontFamily: 'Inter_600SemiBold' },
             ]}>
               {item.name}
             </Text>
@@ -279,7 +282,11 @@ export default function CommunitySelector({
             )}
           </View>
         </View>
-        {isSelected && <Feather name="check" size={16} color={color} />}
+        {isSelected ? (
+          <Feather name="check-circle" size={18} color={color} />
+        ) : (
+          <View style={s.emptyDot} />
+        )}
       </Pressable>
     );
   };
@@ -631,24 +638,37 @@ const s = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 14,
     paddingVertical: 14,
-    minHeight: 52,
-    borderLeftWidth: 3,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#E5E7EB',
-    backgroundColor: '#FAFAFA',
+    minHeight: 56,
+    borderLeftWidth: 4,
+    borderRadius: 8,
+    marginBottom: 2,
+    marginHorizontal: 2,
+  },
+  parentRowLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  parentIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   parentRowText: {
-    fontSize: 15,
-    fontFamily: 'Inter_600SemiBold',
-    color: '#1F2937',
+    fontSize: 16,
+    fontFamily: 'Inter_700Bold',
+    color: '#111827',
   },
   childRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingLeft: 32,
+    paddingLeft: 54,
     paddingRight: 14,
-    paddingVertical: 11,
+    paddingVertical: 10,
     minHeight: 44,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: '#F3F4F6',
@@ -658,25 +678,28 @@ const s = StyleSheet.create({
     fontFamily: 'Inter_400Regular',
     color: '#6B7280',
   },
-  childConnector: {
-    width: 12,
-    height: 12,
-    borderLeftWidth: 1.5,
-    borderBottomWidth: 1.5,
-    borderBottomLeftRadius: 6,
+  childDash: {
+    fontSize: 14,
+    fontFamily: 'Inter_400Regular',
     marginRight: 8,
   },
   checkCircle: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
     alignItems: 'center',
     justifyContent: 'center',
   },
   emptyCircle: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    borderWidth: 2,
+  },
+  emptyDot: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
     borderWidth: 1.5,
     borderColor: '#D1D5DB',
   },
