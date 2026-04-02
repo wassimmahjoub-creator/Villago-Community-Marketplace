@@ -454,12 +454,22 @@ export default function CommunitySelector({
               return (
                 <Pressable
                   key={group.type}
-                  style={[s.tab, isActive && { borderBottomColor: group.color, borderBottomWidth: 2 }]}
+                  style={[
+                    s.tab,
+                    isActive
+                      ? { backgroundColor: group.color + '18', borderColor: group.color + '40' }
+                      : { backgroundColor: 'transparent', borderColor: '#E5E7EB' },
+                  ]}
                   onPress={() => setActiveTab(group.type)}
                   accessibilityRole="tab"
                   accessibilityState={{ selected: isActive }}
                   accessibilityLabel={`${group.shortLabel} tab${count > 0 ? `, ${count} selected` : ''}`}
                 >
+                  <Feather
+                    name={group.icon as any}
+                    size={14}
+                    color={isActive ? group.color : '#9CA3AF'}
+                  />
                   <Text style={[s.tabText, isActive && { color: group.color, fontFamily: 'Inter_600SemiBold' }]}>
                     {group.shortLabel}
                   </Text>
@@ -664,21 +674,23 @@ const s = StyleSheet.create({
     color: '#6B7280',
   },
   tabBar: {
-    marginBottom: 4,
-    maxHeight: 44,
+    marginBottom: 8,
+    maxHeight: 52,
   },
   tabBarContent: {
-    gap: 0,
+    gap: 8,
+    paddingHorizontal: 4,
+    paddingVertical: 4,
   },
   tab: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: 6,
     paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderBottomWidth: 2,
-    borderBottomColor: 'transparent',
-    minHeight: 44,
+    paddingVertical: 9,
+    borderRadius: 22,
+    borderWidth: 1.5,
+    minHeight: 40,
   },
   tabText: {
     fontSize: 13,
@@ -686,12 +698,12 @@ const s = StyleSheet.create({
     color: '#9CA3AF',
   },
   tabBadge: {
-    minWidth: 18,
-    height: 18,
-    borderRadius: 9,
+    minWidth: 20,
+    height: 20,
+    borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 4,
+    paddingHorizontal: 5,
   },
   tabBadgeText: {
     fontSize: 10,
