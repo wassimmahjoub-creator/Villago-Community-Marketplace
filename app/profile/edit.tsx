@@ -18,7 +18,8 @@ import { apiRequest } from '@/lib/query-client';
 import { useApp } from '@/lib/store';
 import { useToast } from '@/components/Toast';
 import Colors from '@/constants/colors';
-import { SERVICE_CATEGORIES, INTEREST_GROUPS, type CommunityVisibility } from '@/lib/data';
+import { SERVICE_CATEGORIES, INTEREST_GROUPS, COUNTRIES, type CommunityVisibility } from '@/lib/data';
+import { Modal } from 'react-native';
 import { useTheme } from '@/lib/theme';
 import CommunitySelector from '@/components/CommunitySelector';
 
@@ -41,6 +42,8 @@ export default function EditProfileScreen() {
   const [name, setName] = useState(currentUser?.name || vp?.businessName || '');
   const [countryOfOrigin, setCountryOfOrigin] = useState(currentUser?.countryOfOrigin || vp?.countryOfOrigin || '');
   const [cityOfOrigin, setCityOfOrigin] = useState(currentUser?.cityOfOrigin || vp?.cityOfOrigin || '');
+  const [showCountryPicker, setShowCountryPicker] = useState(false);
+  const [countrySearch, setCountrySearch] = useState('');
   const [selectedInterests, setSelectedInterests] = useState<string[]>(currentUser?.interests || []);
   const [communities, setCommunities] = useState<CommunityItem[]>([]);
   const [selectedCommunities, setSelectedCommunities] = useState<string[]>(
@@ -246,13 +249,15 @@ export default function EditProfileScreen() {
             placeholderTextColor={theme.textTertiary}
           />
           <Text style={[styles.fieldLabel, { color: theme.textSecondary, marginTop: 14 }]}>Country of origin</Text>
-          <TextInput
-            style={[styles.textInput, { color: theme.text, borderColor: theme.border }]}
-            value={countryOfOrigin}
-            onChangeText={setCountryOfOrigin}
-            placeholder="Enter your country of origin"
-            placeholderTextColor={theme.textTertiary}
-          />
+          <Pressable
+            style={[styles.textInput, styles.pickerField, { borderColor: theme.border }]}
+            onPress={() => { setCountrySearch(''); setShowCountryPicker(true); }}
+          >
+            <Text style={{ color: countryOfOrigin ? theme.text : theme.textTertiary, fontSize: 15, fontFamily: 'Inter_400Regular', flex: 1 }}>
+              {countryOfOrigin || 'Select country of origin'}
+            </Text>
+            <Feather name="chevron-down" size={18} color={theme.textTertiary} />
+          </Pressable>
           <Text style={[styles.fieldLabel, { color: theme.textSecondary, marginTop: 14 }]}>City / Region</Text>
           <TextInput
             style={[styles.textInput, { color: theme.text, borderColor: theme.border }]}
@@ -410,6 +415,52 @@ export default function EditProfileScreen() {
           )}
         </View>
       </ScrollView>
+
+      <Modal visible={showCountryPicker} animationType="slide" transparent onRequestClose={() => setShowCountryPicker(false)}>
+        <View style={styles.modalOverlay}>
+          <Pressable style={styles.modalBackdrop} onPress={() => setShowCountryPicker(false)} />
+          <View style={[styles.modalSheet, { paddingBottom: insets.bottom + 20 }]}>
+            <View style={styles.modalHandle} />
+            <View style={styles.modalSearchBar}>
+              <Feather name="search" size={18} color="#9CA3AF" />
+              <TextInput
+                style={styles.modalSearchInput}
+                placeholder="Search countries..."
+                placeholderTextColor="#9CA3AF"
+                value={countrySearch}
+                onChangeText={setCountrySearch}
+                autoFocus
+              />
+              {countrySearch.length > 0 && (
+                <Pressable onPress={() => setCountrySearch('')}>
+                  <Feather name="x" size={18} color="#9CA3AF" />
+                </Pressable>
+              )}
+            </View>
+            <ScrollView style={styles.modalList} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              {COUNTRIES.filter(c => c.toLowerCase().includes(countrySearch.toLowerCase())).map(country => {
+                const isSelected = countryOfOrigin === country;
+                return (
+                  <Pressable
+                    key={country}
+                    style={[styles.modalItem, isSelected && styles.modalItemSelected]}
+                    onPress={() => {
+                      setCountryOfOrigin(country);
+                      if (Platform.OS !== 'web') Haptics.selectionAsync();
+                      setShowCountryPicker(false);
+                    }}
+                  >
+                    <Text style={[styles.modalItemText, isSelected && styles.modalItemTextSelected]}>
+                      {country}
+                    </Text>
+                    {isSelected && <Feather name="check" size={18} color={Colors.primary} />}
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -688,5 +739,74 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontFamily: 'Inter_600SemiBold',
     color: '#FFFFFF',
+  },
+  pickerField: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  modalOverlay: {
+    flex: 1,
+    justifyContent: 'flex-end',
+  },
+  modalBackdrop: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0,0,0,0.4)',
+  },
+  modalSheet: {
+    backgroundColor: '#FFFFFF',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    maxHeight: '70%',
+    paddingTop: 12,
+  },
+  modalHandle: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: '#D1D5DB',
+    alignSelf: 'center',
+    marginBottom: 12,
+  },
+  modalSearchBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F3F4F6',
+    borderRadius: 12,
+    marginHorizontal: 16,
+    paddingHorizontal: 12,
+    height: 44,
+    marginBottom: 8,
+    gap: 8,
+  },
+  modalSearchInput: {
+    flex: 1,
+    fontSize: 15,
+    fontFamily: 'Inter_400Regular',
+    color: '#111827',
+  },
+  modalList: {
+    paddingHorizontal: 16,
+  },
+  modalItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 14,
+    paddingHorizontal: 4,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: '#F3F4F6',
+  },
+  modalItemSelected: {
+    backgroundColor: Colors.primary + '08',
+  },
+  modalItemText: {
+    fontSize: 15,
+    fontFamily: 'Inter_400Regular',
+    color: '#374151',
+  },
+  modalItemTextSelected: {
+    color: Colors.primary,
+    fontFamily: 'Inter_600SemiBold',
   },
 });
