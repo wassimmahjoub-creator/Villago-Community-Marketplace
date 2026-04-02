@@ -122,10 +122,16 @@ export default function EditProfileScreen() {
   const handleSave = async () => {
     setIsSaving(true);
     try {
+      const langCommunities = communities.filter(c => selectedCommunities.includes(c.id) && c.type === 'language');
+      const derivedLanguages = langCommunities.filter(c => !c.parentId).map(c => c.name);
+      const derivedDialects = langCommunities.filter(c => c.parentId).map(c => c.name);
+
       await apiRequest('PUT', '/api/user/profile', {
         name,
         countryOfOrigin,
         cityOfOrigin: cityOfOrigin.trim() || null,
+        languages: derivedLanguages,
+        dialects: derivedDialects,
         interests: selectedInterests,
       });
 

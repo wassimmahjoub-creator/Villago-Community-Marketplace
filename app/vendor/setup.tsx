@@ -21,25 +21,9 @@ import { apiRequest, apiUpload } from '@/lib/query-client';
 import { useApp } from '@/lib/store';
 import { useToast } from '@/components/Toast';
 import Colors from '@/constants/colors';
-import { COUNTRIES, COMMON_LANGUAGES, INTEREST_GROUPS, SERVICE_CATEGORIES, getLanguagesForCountry, getDialectsForCountry, type CommunityVisibility } from '@/lib/data';
+import { COUNTRIES, INTEREST_GROUPS, SERVICE_CATEGORIES, type CommunityVisibility } from '@/lib/data';
 import CommunitySelector from '@/components/CommunitySelector';
 
-const LANGUAGE_OPTIONS = [...COMMON_LANGUAGES, 'American Sign Language', 'Other'];
-
-const DIALECT_SUGGESTIONS = [
-  'Darija (Moroccan Arabic)','Algerian Arabic','Tunisian Arabic','Egyptian Arabic','Syrian Arabic','Lebanese Arabic','Iraqi Arabic','Gulf Arabic',
-  'Wolof','Pulaar','Mandinka','Bambara','Soninke','Lingala','Kikongo',
-  'Yoruba','Igbo','Hausa','Twi/Akan','Ewe','Fon',
-  'Haitian Creole','Martinican Creole','Guadeloupean Creole',
-  'Tamazight','Kabyle','Tachelhit','Rifian',
-  'Punjabi','Gujarati','Bengali','Tamil','Telugu','Malayalam','Kannada','Marathi',
-  'Cantonese','Hokkien','Teochew','Shanghainese',
-  'Kurdish (Kurmanji)','Kurdish (Sorani)','Azerbaijani',
-  'Quechua','Guarani','Nahuatl',
-  'Patois (Jamaican)','Bajan Creole','Trinidadian Creole',
-  'Dari','Hazaragi','Balochi','Sindhi',
-  'Cebuano','Ilocano','Hiligaynon',
-];
 
 const PROFESSION_CATEGORIES = [
   {
@@ -180,163 +164,6 @@ function SearchableDropdown({
   );
 }
 
-function MultiSelectDropdown({
-  options, selected, onToggle, isOpen, onToggleOpen, placeholder, searchPlaceholder,
-}: {
-  options: string[];
-  selected: string[];
-  onToggle: (item: string) => void;
-  isOpen: boolean;
-  onToggleOpen: () => void;
-  placeholder: string;
-  searchPlaceholder?: string;
-}) {
-  const [search, setSearch] = useState('');
-  const filtered = search.trim()
-    ? options.filter(o => o.toLowerCase().includes(search.trim().toLowerCase()))
-    : options;
-
-  return (
-    <View>
-      <Pressable style={[styles.dropdownTrigger, isOpen && styles.dropdownTriggerOpen]} onPress={onToggleOpen}>
-        <Text style={selected.length > 0 ? styles.dropdownSelectedText : styles.dropdownPlaceholder} numberOfLines={1}>
-          {selected.length > 0 ? `${selected.length} selected` : placeholder}
-        </Text>
-        <Feather name={isOpen ? 'chevron-up' : 'chevron-down'} size={20} color="#9CA3AF" />
-      </Pressable>
-      {selected.length > 0 && !isOpen && (
-        <View style={styles.selectedTags}>
-          {selected.map(item => (
-            <View key={item} style={styles.selectedTag}>
-              <Text style={styles.selectedTagText}>{item}</Text>
-              <Pressable onPress={() => onToggle(item)} hitSlop={6}>
-                <Feather name="x" size={13} color={Colors.primary} />
-              </Pressable>
-            </View>
-          ))}
-        </View>
-      )}
-      {isOpen && (
-        <View style={styles.dropdownList}>
-          <View style={styles.dropdownSearch}>
-            <Feather name="search" size={15} color="#9CA3AF" />
-            <TextInput
-              style={styles.dropdownSearchInput}
-              placeholder={searchPlaceholder || 'Search...'}
-              placeholderTextColor="#9CA3AF"
-              value={search}
-              onChangeText={setSearch}
-              autoCapitalize="none"
-              autoCorrect={false}
-            />
-            {search.length > 0 && (
-              <Pressable onPress={() => setSearch('')} hitSlop={6}>
-                <Feather name="x" size={14} color="#9CA3AF" />
-              </Pressable>
-            )}
-          </View>
-          <ScrollView style={{ maxHeight: 200 }} keyboardShouldPersistTaps="handled">
-            {filtered.length === 0 ? (
-              <View style={styles.dropdownEmpty}>
-                <Text style={styles.dropdownEmptyText}>No results</Text>
-              </View>
-            ) : (
-              filtered.map(item => {
-                const isChecked = selected.includes(item);
-                return (
-                  <Pressable
-                    key={item}
-                    style={({ pressed }) => [styles.dropdownItem, pressed && { backgroundColor: '#F3F4F6' }]}
-                    onPress={() => onToggle(item)}
-                  >
-                    <View style={[styles.checkbox, isChecked && styles.checkboxChecked]}>
-                      {isChecked && <Feather name="check" size={13} color="#FFFFFF" />}
-                    </View>
-                    <Text style={[styles.dropdownItemText, isChecked && styles.dropdownItemTextChecked]}>{item}</Text>
-                  </Pressable>
-                );
-              })
-            )}
-          </ScrollView>
-        </View>
-      )}
-    </View>
-  );
-}
-
-function DialectInput({
-  dialects, onChange,
-}: {
-  dialects: string[];
-  onChange: (dialects: string[]) => void;
-}) {
-  const [input, setInput] = useState('');
-  const [showSuggestions, setShowSuggestions] = useState(false);
-
-  const suggestions = input.length >= 2
-    ? DIALECT_SUGGESTIONS.filter(d =>
-        d.toLowerCase().includes(input.toLowerCase()) && !dialects.includes(d)
-      ).slice(0, 5)
-    : [];
-
-  const addDialect = (d: string) => {
-    if (d.trim() && !dialects.includes(d.trim())) {
-      if (Platform.OS !== 'web') Haptics.selectionAsync();
-      onChange([...dialects, d.trim()]);
-    }
-    setInput('');
-    setShowSuggestions(false);
-  };
-
-  return (
-    <View>
-      {dialects.length > 0 && (
-        <View style={styles.selectedTags}>
-          {dialects.map(d => (
-            <View key={d} style={styles.selectedTag}>
-              <Text style={styles.selectedTagText}>{d}</Text>
-              <Pressable onPress={() => onChange(dialects.filter(x => x !== d))} hitSlop={6}>
-                <Feather name="x" size={13} color={Colors.primary} />
-              </Pressable>
-            </View>
-          ))}
-        </View>
-      )}
-      <View style={[styles.inputContainer, { marginTop: dialects.length > 0 ? 8 : 0 }]}>
-        <Feather name="message-circle" size={16} color="#9CA3AF" />
-        <TextInput
-          style={styles.input}
-          placeholder="Type a dialect and press Enter..."
-          placeholderTextColor="#9CA3AF"
-          value={input}
-          onChangeText={t => { setInput(t); setShowSuggestions(t.length >= 2); }}
-          onSubmitEditing={() => { if (input.trim()) addDialect(input); }}
-          returnKeyType="done"
-        />
-        {input.trim().length > 0 && (
-          <Pressable onPress={() => addDialect(input)} style={styles.addBtn}>
-            <Feather name="plus" size={16} color="#FFF" />
-          </Pressable>
-        )}
-      </View>
-      {showSuggestions && suggestions.length > 0 && (
-        <View style={styles.suggestionsBox}>
-          {suggestions.map(s => (
-            <Pressable
-              key={s}
-              style={({ pressed }) => [styles.suggestionItem, pressed && { backgroundColor: '#F3F4F6' }]}
-              onPress={() => addDialect(s)}
-            >
-              <Text style={styles.suggestionText}>{s}</Text>
-              <Feather name="plus" size={14} color={Colors.primary} />
-            </Pressable>
-          ))}
-        </View>
-      )}
-      <Text style={styles.hintText}>No suggestion? Type freely and press Enter.</Text>
-    </View>
-  );
-}
 
 function ProgressBar({ step, totalSteps }: { step: number; totalSteps: number }) {
   return (
@@ -388,8 +215,6 @@ export default function VendorSetupScreen() {
   const [description, setDescription] = useState('');
   const [aiDescLoading, setAiDescLoading] = useState(false);
   const [selectedServices, setSelectedServices] = useState<string[]>([]);
-  const [selectedLanguages, setSelectedLanguages] = useState<string[]>([]);
-  const [selectedDialects, setSelectedDialects] = useState<string[]>([]);
   const [countryOfOrigin, setCountryOfOrigin] = useState<string | null>(null);
   const [cityOfOrigin, setCityOfOrigin] = useState('');
   const [address, setAddress] = useState('');
@@ -415,7 +240,6 @@ export default function VendorSetupScreen() {
   const [isLoadingCommunities, setIsLoadingCommunities] = useState(true);
 
   const [countryOpen, setCountryOpen] = useState(false);
-  const [languagesOpen, setLanguagesOpen] = useState(false);
   const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
 
   useEffect(() => {
@@ -428,8 +252,6 @@ export default function VendorSetupScreen() {
           setIsEditing(true);
           setBusinessName(p.businessName || '');
           setSelectedServices(p.services || []);
-          setSelectedLanguages(p.languages || []);
-          setSelectedDialects(p.dialects || []);
           setCountryOfOrigin(p.countryOfOrigin || null);
           setCityOfOrigin(p.cityOfOrigin || '');
           setAddress(p.locationAddress || '');
@@ -482,7 +304,9 @@ export default function VendorSetupScreen() {
       const formContext = [
         businessName ? `Business name: ${businessName}` : '',
         selectedServices.length > 0 ? `Professional categories: ${selectedServices.join(', ')}` : '',
-        selectedLanguages.length > 0 ? `Languages: ${selectedLanguages.join(', ')}` : '',
+        selectedCommunities.filter(id => id.startsWith('lang_') || id.startsWith('dial_')).length > 0
+          ? `Languages: ${communities.filter(c => selectedCommunities.includes(c.id) && c.type === 'language').map(c => c.name).join(', ')}`
+          : '',
         countryOfOrigin ? `Country of origin: ${countryOfOrigin}` : '',
         description ? `Current description: ${description}` : '',
       ].filter(Boolean).join('\n');
@@ -501,7 +325,6 @@ export default function VendorSetupScreen() {
 
   const closeAllDropdowns = () => {
     setCountryOpen(false);
-    setLanguagesOpen(false);
   };
 
   const toggleService = (service: string) => {
@@ -511,17 +334,9 @@ export default function VendorSetupScreen() {
     );
   };
 
-  const toggleLanguage = (lang: string) => {
-    if (Platform.OS !== 'web') Haptics.selectionAsync();
-    setSelectedLanguages(prev =>
-      prev.includes(lang) ? prev.filter(l => l !== lang) : [...prev, lang]
-    );
-  };
-
   const goNext = () => {
     if (step === 1) {
       if (!countryOfOrigin) { showToast('Select your country of origin', 'error'); return; }
-      if (selectedLanguages.length === 0) { showToast('Select at least one language', 'error'); return; }
     }
     if (step === 2) {
       if (!businessName.trim()) { showToast('Business name is required', 'error'); return; }
@@ -600,12 +415,16 @@ export default function VendorSetupScreen() {
     if (selectedServices.length === 0) { showToast('Select at least one specialty', 'error'); return; }
     setIsSubmitting(true);
     try {
+      const langCommunities = communities.filter(c => selectedCommunities.includes(c.id) && c.type === 'language');
+      const derivedLanguages = langCommunities.filter(c => !c.parentId).map(c => c.name);
+      const derivedDialects = langCommunities.filter(c => c.parentId).map(c => c.name);
+
       const profileData = {
         businessName: businessName.trim(),
         description: description.trim() || null,
         services: selectedServices,
-        languages: selectedLanguages,
-        dialects: selectedDialects.length > 0 ? selectedDialects : null,
+        languages: derivedLanguages,
+        dialects: derivedDialects.length > 0 ? derivedDialects : null,
         countryOfOrigin,
         cityOfOrigin: cityOfOrigin.trim() || null,
         locationAddress: address.trim(),
@@ -626,8 +445,8 @@ export default function VendorSetupScreen() {
         name: businessName.trim(),
         countryOfOrigin: countryOfOrigin || undefined,
         cityOfOrigin: cityOfOrigin.trim() || null,
-        languages: selectedLanguages,
-        dialects: selectedDialects,
+        languages: derivedLanguages,
+        dialects: derivedDialects,
         interests: selectedInterests,
       });
       await apiRequest('POST', '/api/user/communities', {
@@ -680,25 +499,9 @@ export default function VendorSetupScreen() {
               <SearchableDropdown
                 options={COUNTRIES}
                 selected={countryOfOrigin}
-                onSelect={(c) => {
-                  setCountryOfOrigin(c);
-                  const suggestedLangs = getLanguagesForCountry(c);
-                  if (suggestedLangs.length > 0) {
-                    setSelectedLanguages(prev => {
-                      const merged = new Set([...prev, ...suggestedLangs.filter(l => LANGUAGE_OPTIONS.includes(l))]);
-                      return Array.from(merged);
-                    });
-                  }
-                  const suggestedDialects = getDialectsForCountry(c);
-                  if (suggestedDialects.length > 0) {
-                    setSelectedDialects(prev => {
-                      const merged = new Set([...prev, ...suggestedDialects]);
-                      return Array.from(merged);
-                    });
-                  }
-                }}
+                onSelect={(c) => setCountryOfOrigin(c)}
                 isOpen={countryOpen}
-                onToggleOpen={() => { setCountryOpen(!countryOpen); if (!countryOpen) setLanguagesOpen(false); }}
+                onToggleOpen={() => setCountryOpen(!countryOpen)}
                 placeholder="Select your country..."
                 searchPlaceholder="Search countries..."
               />
@@ -719,31 +522,14 @@ export default function VendorSetupScreen() {
               </View>
             </View>
 
-            <View style={styles.section}>
-              <Text style={styles.label}>Languages you speak <Text style={styles.required}>*</Text></Text>
-              <MultiSelectDropdown
-                options={LANGUAGE_OPTIONS}
-                selected={selectedLanguages}
-                onToggle={toggleLanguage}
-                isOpen={languagesOpen}
-                onToggleOpen={() => { setLanguagesOpen(!languagesOpen); if (!languagesOpen) setCountryOpen(false); }}
-                placeholder="Select languages..."
-                searchPlaceholder="Type to find a language..."
-              />
-            </View>
-
-            <View style={styles.section}>
-              <Text style={styles.label}>Dialects you speak</Text>
-              <Text style={styles.fieldHint}>Specific dialects help clients find the right match</Text>
-              <DialectInput
-                dialects={selectedDialects}
-                onChange={setSelectedDialects}
-              />
+            <View style={styles.langHintRow}>
+              <Feather name="info" size={14} color="#9CA3AF" />
+              <Text style={styles.langHintText}>Pick your languages and dialects in the Language tab below</Text>
             </View>
 
             <View style={styles.section}>
               <Text style={styles.label}>Your Communities</Text>
-              <Text style={styles.fieldHint}>Select the communities you identify with. Privacy controls let you choose what's visible.</Text>
+              <Text style={styles.fieldHint}>Select the communities you identify with. Languages and dialects are under the Language tab.</Text>
               <CommunitySelector
                 communities={communities}
                 isLoading={isLoadingCommunities}
@@ -1255,6 +1041,8 @@ const styles = StyleSheet.create({
   required: { color: '#EF4444', fontSize: 14 },
   fieldHint: { fontSize: 12, fontFamily: 'Inter_400Regular', color: '#9CA3AF', marginBottom: 8 },
   hintText: { fontSize: 12, fontFamily: 'Inter_400Regular', color: '#9CA3AF', marginTop: 6 },
+  langHintRow: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 6, backgroundColor: '#F9FAFB', borderRadius: 8, padding: 10, marginBottom: 8 },
+  langHintText: { fontSize: 12, fontFamily: 'Inter_400Regular', color: '#9CA3AF', flex: 1 },
 
   inputContainer: {
     flexDirection: 'row',

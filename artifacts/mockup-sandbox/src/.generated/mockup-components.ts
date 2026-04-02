@@ -4,8 +4,8 @@ export const modules: ModuleMap = {
   "./components/mockups/community-selector/CardGrid.tsx": () => import("../components/mockups/community-selector/CardGrid.tsx"),
   "./components/mockups/community-selector/SearchFirst.tsx": () => import("../components/mockups/community-selector/SearchFirst.tsx"),
   "./components/mockups/community-selector/TabBrowse.tsx": () => import("../components/mockups/community-selector/TabBrowse.tsx"),
+  "./components/mockups/welcome-screen/WelcomeRedesign.tsx": () => import("../components/mockups/welcome-screen/WelcomeRedesign.tsx"),
   "./components/mockups/onboarding-flow/Step1Identity.tsx": () => import("../components/mockups/onboarding-flow/Step1Identity.tsx"),
   "./components/mockups/onboarding-flow/Step2Communities.tsx": () => import("../components/mockups/onboarding-flow/Step2Communities.tsx"),
-  "./components/mockups/onboarding-flow/Step3Role.tsx": () => import("../components/mockups/onboarding-flow/Step3Role.tsx"),
-  "./components/mockups/welcome-screen/WelcomeRedesign.tsx": () => import("../components/mockups/welcome-screen/WelcomeRedesign.tsx")
+  "./components/mockups/onboarding-flow/Step3Role.tsx": () => import("../components/mockups/onboarding-flow/Step3Role.tsx")
 };

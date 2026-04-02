@@ -139,6 +139,16 @@ export default function OnboardingScreen() {
           primaryId: primaryCommunity,
           visibilityMap,
         });
+
+        const langCommunities = communities.filter(c => selectedCommunities.includes(c.id) && c.type === 'language');
+        const derivedLanguages = langCommunities.filter(c => !c.parentId).map(c => c.name);
+        const derivedDialects = langCommunities.filter(c => c.parentId).map(c => c.name);
+        if (derivedLanguages.length > 0 || derivedDialects.length > 0) {
+          await apiRequest('PUT', '/api/user/profile', {
+            languages: derivedLanguages,
+            dialects: derivedDialects,
+          });
+        }
       }
       animateToStep(3);
     } catch {
