@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useCallback } from 'react';
-import { View, Text, TextInput, Pressable, ActivityIndicator, StyleSheet, Platform, ScrollView, FlatList } from 'react-native';
+import { View, Text, TextInput, Pressable, ActivityIndicator, StyleSheet, Platform, ScrollView } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import Colors from '@/constants/colors';
@@ -77,6 +77,7 @@ export default function CommunitySelector({
   const [panelExpanded, setPanelExpanded] = useState(false);
   const [privacyItemId, setPrivacyItemId] = useState<string | null>(null);
   const [firstSelectionMade, setFirstSelectionMade] = useState(selectedIds.length > 0);
+  const [expandedParents, setExpandedParents] = useState<Set<string>>(new Set());
 
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
 
@@ -125,46 +126,6 @@ export default function CommunitySelector({
     });
   }, [communities, searchQuery]);
 
-  const suggestedCommunities = useMemo(() => {
-    if (selectedSet.size === 0) {
-      return communities
-        .filter(c => !c.parentId && ['cultural', 'language', 'migration'].includes(c.type))
-        .slice(0, 8);
-    }
-    const selectedTypes = new Set(
-      communities.filter(c => selectedSet.has(c.id)).map(c => c.type)
-    );
-    const selectedParentIds = new Set(
-      communities.filter(c => selectedSet.has(c.id) && c.parentId).map(c => c.parentId)
-    );
-    return communities.filter(c =>
-      !selectedSet.has(c.id) &&
-      (selectedTypes.has(c.type) || selectedParentIds.has(c.id) ||
-        (c.parentId && selectedSet.has(c.parentId)))
-    ).slice(0, 6);
-  }, [communities, selectedSet]);
-
-  const tabCommunities = useMemo(() => {
-    const group = communities.filter(c => c.type === activeTab);
-    const parents = group.filter(c => !c.parentId);
-    const childMap: Record<string, CommunityItem[]> = {};
-    group.filter(c => !!c.parentId).forEach(c => {
-      if (c.parentId) {
-        if (!childMap[c.parentId]) childMap[c.parentId] = [];
-        childMap[c.parentId].push(c);
-      }
-    });
-    const result: { item: CommunityItem; isChild: boolean; hasChildren: boolean; parentName?: string }[] = [];
-    parents.forEach(p => {
-      const kids = childMap[p.id] || [];
-      result.push({ item: p, isChild: false, hasChildren: kids.length > 0 });
-      kids.forEach(child => {
-        result.push({ item: child, isChild: true, hasChildren: false, parentName: p.name });
-      });
-    });
-    return result;
-  }, [communities, activeTab]);
-
   const selectedCommunities = useMemo(() => {
     return communities.filter(c => selectedSet.has(c.id));
   }, [communities, selectedSet]);
@@ -180,6 +141,31 @@ export default function CommunitySelector({
 
   const isSearching = searchQuery.trim().length > 0;
   const activeGroup = COMMUNITY_GROUPS.find(g => g.type === activeTab);
+
+  const toggleParentExpand = useCallback((parentId: string) => {
+    setExpandedParents(prev => {
+      const next = new Set(prev);
+      if (next.has(parentId)) next.delete(parentId);
+      else next.add(parentId);
+      return next;
+    });
+  }, []);
+
+  const parentCards = useMemo(() => {
+    const group = communities.filter(c => c.type === activeTab);
+    const parents = group.filter(c => !c.parentId);
+    const childMap: Record<string, CommunityItem[]> = {};
+    group.filter(c => !!c.parentId).forEach(c => {
+      if (c.parentId) {
+        if (!childMap[c.parentId]) childMap[c.parentId] = [];
+        childMap[c.parentId].push(c);
+      }
+    });
+    return parents.map(p => ({
+      parent: p,
+      children: childMap[p.id] || [],
+    }));
+  }, [communities, activeTab]);
 
   if (isLoading) {
     return (
@@ -223,7 +209,7 @@ export default function CommunitySelector({
                 return (
                   <Pressable
                     key={item.id}
-                    style={[s.listRow, { borderBottomColor: theme.borderLight }, isSelected && { backgroundColor: group.color + '0A' }]}
+                    style={[s.listRow, { borderBottomColor: theme.border }, isSelected && { backgroundColor: group.color + '0A' }]}
                     onPress={() => handleToggle(item.id)}
                     accessibilityRole="checkbox"
                     accessibilityState={{ checked: isSelected }}
@@ -243,137 +229,154 @@ export default function CommunitySelector({
     );
   };
 
-  const renderRow = ({ item: entry }: { item: { item: CommunityItem; isChild: boolean; hasChildren: boolean; parentName?: string } }) => {
-    const { item, isChild, hasChildren } = entry;
-    const isSelected = selectedSet.has(item.id);
-    const group = activeGroup;
-    const color = group?.color || '#6B7280';
-
-    if (!isChild && !hasChildren) {
-      const greeting = NATIVE_GREETINGS[item.name];
-      return (
-        <Pressable
-          style={[
-            s.flatRow,
-            { backgroundColor: theme.surfaceSecondary },
-            isSelected && [s.flatRowSelected, { borderColor: color + '40', backgroundColor: color + '0C' }],
-          ]}
-          onPress={() => handleToggle(item.id)}
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked: isSelected }}
-          accessibilityLabel={item.name}
-        >
-          <View style={s.flatRowLeft}>
-            {greeting ? (
-              <View style={[s.greetingBadge, { backgroundColor: isSelected ? color + '18' : color + '0D' }]}>
-                <Text style={[s.greetingText, { color: isSelected ? color : color + 'A0' }]} numberOfLines={1}>
-                  {greeting}
-                </Text>
-              </View>
-            ) : (
-              <View style={[s.flatIconBadge, { backgroundColor: isSelected ? color + '18' : color + '0D' }]}>
-                <Feather name="message-circle" size={14} color={isSelected ? color : color + '80'} />
-              </View>
-            )}
-            <View style={{ flex: 1 }}>
-              <Text style={[
-                s.flatRowText,
-                { color: theme.text },
-                isSelected && { color, fontFamily: 'Inter_600SemiBold' },
-              ]}>
-                {item.name}
-              </Text>
-              {greeting && (
-                <Text style={[s.flatRowSubtext, { color: theme.textTertiary }, isSelected && { color: color + '90' }]}>
-                  {greeting === item.name ? 'Community' : `"${greeting}"`}
-                </Text>
-              )}
-            </View>
-          </View>
-          {isSelected ? (
-            <View style={[s.flatCheck, { backgroundColor: color }]}>
-              <Feather name="check" size={14} color="#FFFFFF" />
-            </View>
-          ) : (
-            <View style={[s.flatUncheck, { borderColor: color + '35' }]} />
-          )}
-        </Pressable>
-      );
-    }
-
-    if (!isChild) {
-      return (
-        <Pressable
-          style={[
-            s.parentRow,
-            { borderLeftColor: color, backgroundColor: color + '10' },
-            isSelected && { backgroundColor: color + '20' },
-          ]}
-          onPress={() => handleToggle(item.id)}
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked: isSelected }}
-          accessibilityLabel={item.name}
-        >
-          <View style={s.parentRowLeft}>
-            <View style={[s.parentIcon, { backgroundColor: color + '20' }]}>
-              <Feather name={group?.icon as any || 'globe'} size={16} color={color} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={[
-                s.parentRowText,
-                { color: theme.text },
-                isSelected && { color },
-              ]}>
-                {item.name}
-              </Text>
-              {isSelected && (
-                <Text style={[s.listRowHint, { color: color + '90' }]}>Broad match — wider community</Text>
-              )}
-            </View>
-          </View>
-          {isSelected ? (
-            <View style={[s.checkCircle, { backgroundColor: color }]}>
-              <Feather name="check" size={13} color="#FFFFFF" />
-            </View>
-          ) : (
-            <View style={[s.emptyCircle, { borderColor: color + '40' }]} />
-          )}
-        </Pressable>
-      );
-    }
+  const renderCommunityCards = () => {
+    const color = activeGroup?.color || '#6B7280';
 
     return (
-      <Pressable
-        style={[
-          s.childRow,
-          isSelected && { backgroundColor: color + '0C' },
-        ]}
-        onPress={() => handleToggle(item.id)}
-        accessibilityRole="checkbox"
-        accessibilityState={{ checked: isSelected }}
-        accessibilityLabel={`${item.name}, sub-community`}
-      >
-        <View style={s.listRowContent}>
-          <Text style={[s.childDash, { color: color + '50' }]}>—</Text>
-          <View style={{ flex: 1 }}>
-            <Text style={[
-              s.childRowText,
-              { color: theme.textSecondary },
-              isSelected && { color: theme.text, fontFamily: 'Inter_600SemiBold' },
-            ]}>
-              {item.name}
-            </Text>
-            {isSelected && (
-              <Text style={[s.listRowHint, { color: theme.textTertiary }]}>More specific — improves relevance</Text>
-            )}
-          </View>
-        </View>
-        {isSelected ? (
-          <Feather name="check-circle" size={18} color={color} />
-        ) : (
-          <View style={[s.emptyDot, { borderColor: theme.border }]} />
-        )}
-      </Pressable>
+      <View style={s.cardsContainer}>
+        {parentCards.map(({ parent, children }) => {
+          const isParentSelected = selectedSet.has(parent.id);
+          const hasChildren = children.length > 0;
+          const isExpanded = expandedParents.has(parent.id);
+          const selectedChildCount = children.filter(c => selectedSet.has(c.id)).length;
+          const greeting = NATIVE_GREETINGS[parent.name];
+
+          if (!hasChildren) {
+            return (
+              <Pressable
+                key={parent.id}
+                style={[
+                  s.card,
+                  { backgroundColor: theme.surface, borderColor: theme.border },
+                  isParentSelected && { borderColor: color + '50', backgroundColor: color + '08' },
+                ]}
+                onPress={() => handleToggle(parent.id)}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: isParentSelected }}
+                accessibilityLabel={parent.name}
+              >
+                <View style={s.cardHeader}>
+                  <View style={s.cardHeaderLeft}>
+                    {greeting ? (
+                      <View style={[s.cardIcon, { backgroundColor: color + '12' }]}>
+                        <Text style={[s.greetingText, { color }]} numberOfLines={1}>{greeting}</Text>
+                      </View>
+                    ) : (
+                      <View style={[s.cardIcon, { backgroundColor: color + '12' }]}>
+                        <Feather name={activeGroup?.icon as any || 'globe'} size={15} color={color} />
+                      </View>
+                    )}
+                    <Text style={[s.cardTitle, { color: isParentSelected ? color : theme.text }]}>
+                      {parent.name}
+                    </Text>
+                  </View>
+                  {isParentSelected ? (
+                    <View style={[s.cardCheck, { backgroundColor: color }]}>
+                      <Feather name="check" size={12} color="#FFFFFF" />
+                    </View>
+                  ) : (
+                    <View style={[s.cardUncheck, { borderColor: theme.border }]} />
+                  )}
+                </View>
+              </Pressable>
+            );
+          }
+
+          return (
+            <View
+              key={parent.id}
+              style={[
+                s.card,
+                { backgroundColor: theme.surface, borderColor: theme.border },
+                isParentSelected && { borderColor: color + '50', backgroundColor: color + '08' },
+              ]}
+            >
+              <Pressable
+                style={s.cardHeader}
+                onPress={() => handleToggle(parent.id)}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: isParentSelected }}
+                accessibilityLabel={parent.name}
+              >
+                <View style={s.cardHeaderLeft}>
+                  <View style={[s.cardIcon, { backgroundColor: color + '12' }]}>
+                    <Feather name={activeGroup?.icon as any || 'globe'} size={15} color={color} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[s.cardTitle, { color: isParentSelected ? color : theme.text }]}>
+                      {parent.name}
+                    </Text>
+                    <Text style={[s.cardSubtitle, { color: theme.textTertiary }]}>
+                      {children.length} {children.length === 1 ? 'community' : 'communities'}
+                      {selectedChildCount > 0 ? ` · ${selectedChildCount} selected` : ''}
+                    </Text>
+                  </View>
+                </View>
+                {isParentSelected ? (
+                  <View style={[s.cardCheck, { backgroundColor: color }]}>
+                    <Feather name="check" size={12} color="#FFFFFF" />
+                  </View>
+                ) : (
+                  <View style={[s.cardUncheck, { borderColor: theme.border }]} />
+                )}
+              </Pressable>
+
+              {isExpanded && (
+                <View style={[s.cardChildren, { borderTopColor: theme.border }]}>
+                  {children.map(child => {
+                    const isChildSelected = selectedSet.has(child.id);
+                    return (
+                      <Pressable
+                        key={child.id}
+                        style={[
+                          s.cardChildRow,
+                          isChildSelected && { backgroundColor: color + '08' },
+                        ]}
+                        onPress={() => handleToggle(child.id)}
+                        accessibilityRole="checkbox"
+                        accessibilityState={{ checked: isChildSelected }}
+                        accessibilityLabel={`${child.name}, sub-community`}
+                      >
+                        <View style={s.cardChildLeft}>
+                          <View style={[s.cardChildDot, { backgroundColor: isChildSelected ? color : theme.border }]} />
+                          <Text style={[
+                            s.cardChildText,
+                            { color: theme.textSecondary },
+                            isChildSelected && { color: theme.text, fontFamily: 'Inter_500Medium' },
+                          ]}>
+                            {child.name}
+                          </Text>
+                        </View>
+                        {isChildSelected ? (
+                          <View style={[s.cardChildCheck, { backgroundColor: color }]}>
+                            <Feather name="check" size={10} color="#FFFFFF" />
+                          </View>
+                        ) : (
+                          <View style={[s.cardChildUncheck, { borderColor: theme.border }]} />
+                        )}
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              )}
+
+              <Pressable
+                style={[s.cardExpandToggle, { borderTopColor: theme.border }]}
+                onPress={() => toggleParentExpand(parent.id)}
+                hitSlop={4}
+                accessibilityRole="button"
+                accessibilityLabel={isExpanded ? `Hide sub-categories for ${parent.name}` : `View ${children.length} sub-categories for ${parent.name}`}
+                accessibilityState={{ expanded: isExpanded }}
+              >
+                <Text style={[s.cardExpandText, { color }]}>
+                  {isExpanded ? 'Hide sub-categories' : `View ${children.length} sub-categories`}
+                </Text>
+                <Feather name={isExpanded ? 'chevron-up' : 'chevron-down'} size={14} color={color} />
+              </Pressable>
+            </View>
+          );
+        })}
+      </View>
     );
   };
 
@@ -460,17 +463,11 @@ export default function CommunitySelector({
             })}
           </ScrollView>
 
-          <View style={[s.tabContentHeader, { borderBottomColor: theme.borderLight }]}>
+          <View style={[s.tabContentHeader, { borderBottomColor: theme.border }]}>
             <Text style={[s.tabContentTitle, { color: theme.textTertiary }]}>{activeGroup?.label}</Text>
           </View>
 
-          <FlatList
-            data={tabCommunities}
-            renderItem={renderRow}
-            keyExtractor={(entry) => entry.item.id}
-            scrollEnabled={false}
-            contentContainerStyle={s.listContainer}
-          />
+          {renderCommunityCards()}
         </>
       )}
 
@@ -499,7 +496,7 @@ export default function CommunitySelector({
           </View>
 
           {panelExpanded && (
-            <View style={[s.bottomPanelContent, { borderTopColor: theme.borderLight }]}>
+            <View style={[s.bottomPanelContent, { borderTopColor: theme.border }]}>
               {Object.entries(selectedByGroup).map(([type, items]) => {
                 const group = COMMUNITY_GROUPS.find(g => g.type === type);
                 if (!group) return null;
@@ -565,6 +562,19 @@ export default function CommunitySelector({
           )}
         </View>
       )}
+
+      {showPrivacyControls && selectedIds.length > 0 && (
+        <View style={[s.privacyInfoCard, { backgroundColor: theme.isDark ? '#1E293B' : '#1F2937' }]}>
+          <View style={s.privacyInfoBadge}>
+            <Feather name="shield" size={12} color="#FFFFFF" />
+            <Text style={s.privacyInfoBadgeText}>PRIVACY PRIORITY</Text>
+          </View>
+          <Text style={s.privacyInfoTitle}>Controlled Discovery</Text>
+          <Text style={s.privacyInfoDesc}>
+            Only communities you set to Public will appear on your main profile. Others remain hidden or used for smart matching.
+          </Text>
+        </View>
+      )}
     </View>
   );
 }
@@ -617,39 +627,6 @@ const s = StyleSheet.create({
     color: '#6B7280',
     lineHeight: 18,
   },
-  suggestedSection: {
-    marginBottom: 16,
-  },
-  suggestedLabel: {
-    fontSize: 12,
-    fontFamily: 'Inter_600SemiBold',
-    color: '#9CA3AF',
-    textTransform: 'uppercase' as const,
-    letterSpacing: 0.5,
-    marginBottom: 8,
-  },
-  suggestedRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  suggestedChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    backgroundColor: '#F9FAFB',
-    minHeight: 44,
-  },
-  suggestedChipText: {
-    fontSize: 13,
-    fontFamily: 'Inter_400Regular',
-    color: '#6B7280',
-  },
   tabBar: {
     marginBottom: 8,
     maxHeight: 52,
@@ -698,145 +675,9 @@ const s = StyleSheet.create({
     fontFamily: 'Inter_500Medium',
     color: '#9CA3AF',
   },
-  listContainer: {
-    paddingBottom: 8,
-  },
-  flatRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    minHeight: 56,
-    borderRadius: 12,
-    borderWidth: 1.5,
-    borderColor: 'transparent',
-    marginBottom: 6,
-    marginHorizontal: 2,
-    backgroundColor: '#FAFAFA',
-  },
-  flatRowSelected: {
-    borderWidth: 1.5,
-  },
-  flatRowLeft: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  greetingBadge: {
-    minWidth: 48,
-    height: 36,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 8,
-  },
   greetingText: {
-    fontSize: 14,
+    fontSize: 13,
     fontFamily: 'Inter_600SemiBold',
-  },
-  flatIconBadge: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  flatRowText: {
-    fontSize: 13,
-    fontFamily: 'Inter_500Medium',
-    color: '#1F2937',
-  },
-  flatRowSubtext: {
-    fontSize: 12,
-    fontFamily: 'Inter_400Regular',
-    color: '#9CA3AF',
-    marginTop: 1,
-  },
-  flatCheck: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  flatUncheck: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    borderWidth: 2,
-  },
-  parentRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingVertical: 14,
-    minHeight: 56,
-    borderLeftWidth: 4,
-    borderRadius: 8,
-    marginBottom: 2,
-    marginHorizontal: 2,
-  },
-  parentRowLeft: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  parentIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  parentRowText: {
-    fontSize: 13,
-    fontFamily: 'Inter_500Medium',
-    color: '#111827',
-  },
-  childRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingLeft: 54,
-    paddingRight: 14,
-    paddingVertical: 10,
-    minHeight: 44,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#F3F4F6',
-  },
-  childRowText: {
-    fontSize: 12,
-    fontFamily: 'Inter_400Regular',
-    color: '#6B7280',
-  },
-  childDash: {
-    fontSize: 12,
-    fontFamily: 'Inter_400Regular',
-    marginRight: 8,
-  },
-  checkCircle: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  emptyCircle: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    borderWidth: 2,
-  },
-  emptyDot: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-    borderWidth: 1.5,
-    borderColor: '#D1D5DB',
   },
   listRow: {
     flexDirection: 'row',
@@ -846,24 +687,10 @@ const s = StyleSheet.create({
     paddingVertical: 14,
     minHeight: 48,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#F3F4F6',
-  },
-  listRowContent: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
   },
   listRowText: {
     fontSize: 13,
     fontFamily: 'Inter_400Regular',
-    color: '#374151',
-  },
-  listRowHint: {
-    fontSize: 11,
-    fontFamily: 'Inter_400Regular',
-    color: '#9CA3AF',
-    marginTop: 2,
   },
   searchResultsContainer: {
     paddingTop: 4,
@@ -1019,6 +846,145 @@ const s = StyleSheet.create({
     fontSize: 14,
     fontFamily: 'Inter_600SemiBold',
     color: '#374151',
+  },
+  cardsContainer: {
+    gap: 10,
+    paddingVertical: 4,
+  },
+  card: {
+    borderWidth: 1,
+    borderRadius: 14,
+    overflow: 'hidden',
+  },
+  cardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingVertical: 14,
+    minHeight: 56,
+  },
+  cardHeaderLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  cardIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cardTitle: {
+    fontSize: 14,
+    fontFamily: 'Inter_600SemiBold',
+    flex: 1,
+  },
+  cardSubtitle: {
+    fontSize: 11,
+    fontFamily: 'Inter_400Regular',
+    marginTop: 2,
+  },
+  cardCheck: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cardUncheck: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 1.5,
+  },
+  cardChildren: {
+    borderTopWidth: 1,
+    paddingVertical: 4,
+  },
+  cardChildRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    minHeight: 42,
+  },
+  cardChildLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  cardChildDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  cardChildText: {
+    fontSize: 13,
+    fontFamily: 'Inter_400Regular',
+  },
+  cardChildCheck: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cardChildUncheck: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    borderWidth: 1.5,
+  },
+  cardExpandToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    borderTopWidth: 1,
+    paddingVertical: 10,
+  },
+  cardExpandText: {
+    fontSize: 12,
+    fontFamily: 'Inter_500Medium',
+  },
+  privacyInfoCard: {
+    marginTop: 16,
+    borderRadius: 16,
+    padding: 20,
+    gap: 8,
+  },
+  privacyInfoBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    alignSelf: 'flex-start',
+    backgroundColor: 'rgba(255,255,255,0.12)',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+    marginBottom: 4,
+  },
+  privacyInfoBadgeText: {
+    fontSize: 10,
+    fontFamily: 'Inter_700Bold',
+    color: 'rgba(255,255,255,0.7)',
+    letterSpacing: 0.5,
+  },
+  privacyInfoTitle: {
+    fontSize: 18,
+    fontFamily: 'Inter_700Bold',
+    color: '#FFFFFF',
+  },
+  privacyInfoDesc: {
+    fontSize: 13,
+    fontFamily: 'Inter_400Regular',
+    color: 'rgba(255,255,255,0.7)',
+    lineHeight: 19,
   },
   privacyDesc: {
     fontSize: 12,
