@@ -693,7 +693,7 @@ const s = StyleSheet.create({
     minHeight: 40,
   },
   tabText: {
-    fontSize: 13,
+    fontSize: 15,
     fontFamily: 'Inter_700Bold',
     color: '#1F2937',
   },
