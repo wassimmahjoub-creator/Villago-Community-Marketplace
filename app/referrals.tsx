@@ -139,7 +139,7 @@ export default function ReferralsScreen() {
           {[
             { icon: 'share-2', title: 'Share your link', desc: 'Send your unique referral link to friends or community members.' },
             { icon: 'user-plus', title: 'They join VillaGo', desc: 'Your contact signs up using your link and creates their account.' },
-            { icon: 'gift', title: 'You both earn', desc: 'You get $10 credit. They get $5 off their first booking.' },
+            { icon: 'dollar-sign', title: 'You both earn', desc: 'You get $10 credit. They get $5 off their first booking.' },
           ].map((step, i) => (
             <View key={i} style={styles.step}>
               <View style={[styles.stepIcon, { backgroundColor: Colors.primary + '15' }]}>

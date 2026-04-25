@@ -67,7 +67,7 @@ const PLANS: Plan[] = [
     yearlyPrice: 470,
     popular: true,
     color: Colors.primary,
-    buttonStyle: 'primary' as const,
+    buttonStyle: 'primary',
     features: [
       { text: 'Everything in Basic', included: true },
       { text: 'Video intro', included: true },

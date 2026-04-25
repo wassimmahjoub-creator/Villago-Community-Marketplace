@@ -134,7 +134,7 @@ function LeadsTab({ theme }: { theme: any }) {
                   <View style={lStyles.leadInfo}>
                     <Text style={[lStyles.leadName, { color: theme.text }]}>{lead.userName || lead.seekerName || 'Anonymous'}</Text>
                     <Text style={[lStyles.leadTime, { color: theme.textTertiary }]}>
-                      {lead.createdAt ? new Date(lead.createdAt).toLocaleDateString('en-CA', { month: 'short', day: 'numeric' }) : ''}
+                      {lead.createdAt ? new Date(lead.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : ''}
                     </Text>
                   </View>
                   <View style={[lStyles.statusBadge, { backgroundColor: (statusColors[lead.status] || theme.textTertiary) + '15' }]}>
@@ -359,7 +359,7 @@ export default function DashboardScreen() {
               <Text style={styles.roiLabel}>This Month's ROI</Text>
               <Text style={styles.roiValue}>${dashboard?.roi ?? 0}</Text>
               <Text style={styles.roiSubtext}>
-                Est. revenue ${Math.round((dashboard?.analytics?.views30d || 0) * 2.5)} · {tierLabel} plan cost ${dashboard?.tierCost ?? 0}
+                Est. revenue ${Math.round((dashboard?.analytics?.views30d || 0) * 2.5)} - ${tierLabel} cost ${dashboard?.tierCost ?? 0}
               </Text>
             </View>
 
