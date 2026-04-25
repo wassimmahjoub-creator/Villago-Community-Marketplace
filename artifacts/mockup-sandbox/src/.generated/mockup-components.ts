@@ -7,5 +7,8 @@ export const modules: ModuleMap = {
   "./components/mockups/onboarding-flow/Step1Identity.tsx": () => import("../components/mockups/onboarding-flow/Step1Identity.tsx"),
   "./components/mockups/onboarding-flow/Step2Communities.tsx": () => import("../components/mockups/onboarding-flow/Step2Communities.tsx"),
   "./components/mockups/onboarding-flow/Step3Role.tsx": () => import("../components/mockups/onboarding-flow/Step3Role.tsx"),
-  "./components/mockups/welcome-screen/WelcomeRedesign.tsx": () => import("../components/mockups/welcome-screen/WelcomeRedesign.tsx")
+  "./components/mockups/welcome-screen/WelcomeRedesign.tsx": () => import("../components/mockups/welcome-screen/WelcomeRedesign.tsx"),
+  "./components/mockups/villago-redesign/CommunityPage.tsx": () => import("../components/mockups/villago-redesign/CommunityPage.tsx"),
+  "./components/mockups/villago-redesign/HomeFeed.tsx": () => import("../components/mockups/villago-redesign/HomeFeed.tsx"),
+  "./components/mockups/villago-redesign/ProfilePage.tsx": () => import("../components/mockups/villago-redesign/ProfilePage.tsx")
 };
