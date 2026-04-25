@@ -123,10 +123,10 @@ export default function ChatScreen() {
     const now = new Date();
     const diffMs = now.getTime() - d.getTime();
     const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-    if (diffDays === 0) return d.toLocaleTimeString('en-CA', { hour: '2-digit', minute: '2-digit', hour12: true });
+    if (diffDays === 0) return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: true });
     if (diffDays === 1) return 'Yesterday';
-    if (diffDays < 7) return d.toLocaleDateString('en-CA', { weekday: 'short' });
-    return d.toLocaleDateString('en-CA', { month: 'short', day: 'numeric' });
+    if (diffDays < 7) return d.toLocaleDateString('en-GB', { weekday: 'short' });
+    return d.toLocaleDateString('en-GB', { month: 'short', day: 'numeric' });
   };
 
   const startPulse = () => {

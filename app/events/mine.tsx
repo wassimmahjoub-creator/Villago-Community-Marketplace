@@ -50,7 +50,7 @@ export default function MyEventsScreen() {
 
   const renderEvent = ({ item }: { item: any }) => {
     const date = new Date(item.date);
-    const month = date.toLocaleDateString('en-CA', { month: 'short' }).toUpperCase();
+    const month = date.toLocaleDateString('en-GB', { month: 'short' }).toUpperCase();
     const day = date.getDate();
     const isFree = !item.price || item.price === 0;
     const isPast = date < new Date() || item.status === 'canceled';
@@ -84,11 +84,11 @@ export default function MyEventsScreen() {
             {!isFree && (
               <View style={s.stat}>
                 <Feather name="dollar-sign" size={12} color={Colors.success} />
-                <Text style={[s.statText, { color: Colors.success }]}>${organizerRevenue.toFixed(0)} earned</Text>
+                <Text style={[s.statText, { color: Colors.success }]}>£{organizerRevenue.toFixed(0)} earned</Text>
               </View>
             )}
             <View style={[s.pricePill, { backgroundColor: isFree ? Colors.success + '15' : Colors.primary + '12' }]}>
-              <Text style={[s.priceText, { color: isFree ? Colors.success : Colors.primary }]}>{isFree ? 'Free' : `$${item.price}`}</Text>
+              <Text style={[s.priceText, { color: isFree ? Colors.success : Colors.primary }]}>{isFree ? 'Free' : `£${item.price}`}</Text>
             </View>
           </View>
         </View>

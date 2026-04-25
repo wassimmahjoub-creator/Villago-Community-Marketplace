@@ -186,8 +186,8 @@ export default function EventDetailScreen() {
 
   const handleShare = async () => {
     if (!event) return;
-    const dateStr = new Date(event.date).toLocaleDateString('en-CA', { weekday: 'short', month: 'short', day: 'numeric' });
-    const message = `${event.title} - ${dateStr}${event.location ? ` at ${event.location}` : ''}${isFree ? ' (Free)' : ` ($${event.price})`}`;
+    const dateStr = new Date(event.date).toLocaleDateString('en-GB', { weekday: 'short', month: 'short', day: 'numeric' });
+    const message = `${event.title} - ${dateStr}${event.location ? ` at ${event.location}` : ''}${isFree ? ' (Free)' : ` (£${event.price})`}`;
     try {
       if (Platform.OS === 'web') {
         if (navigator.share) {
@@ -239,11 +239,11 @@ export default function EventDetailScreen() {
   }
 
   const date = new Date(event.date);
-  const month = date.toLocaleDateString('en-CA', { month: 'short' }).toUpperCase();
+  const month = date.toLocaleDateString('en-GB', { month: 'short' }).toUpperCase();
   const day = date.getDate();
-  const dayName = date.toLocaleDateString('en-CA', { weekday: 'long' });
-  const timeStr = date.toLocaleTimeString('en-CA', { hour: '2-digit', minute: '2-digit' });
-  const endTimeStr = event.endDate ? new Date(event.endDate).toLocaleTimeString('en-CA', { hour: '2-digit', minute: '2-digit' }) : null;
+  const dayName = date.toLocaleDateString('en-GB', { weekday: 'long' });
+  const timeStr = date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  const endTimeStr = event.endDate ? new Date(event.endDate).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : null;
 
   const isGoing = myAttendee?.status === 'going';
   const isWaitlisted = myAttendee?.status === 'waitlisted';
@@ -293,7 +293,7 @@ export default function EventDetailScreen() {
           <View style={s.infoRow}>
             <Feather name="calendar" size={16} color={Colors.primary} />
             <View>
-              <Text style={[s.infoLabel, { color: theme.text }]}>{dayName}, {date.toLocaleDateString('en-CA', { month: 'long', day: 'numeric', year: 'numeric' })}</Text>
+              <Text style={[s.infoLabel, { color: theme.text }]}>{dayName}, {date.toLocaleDateString('en-GB', { month: 'long', day: 'numeric', year: 'numeric' })}</Text>
               <Text style={[s.infoSub, { color: theme.textSecondary }]}>{timeStr}{endTimeStr ? ` - ${endTimeStr}` : ''}</Text>
             </View>
           </View>
@@ -342,7 +342,7 @@ export default function EventDetailScreen() {
         {!isFree && (
           <View style={[s.priceCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <Text style={[s.priceTitle, { color: theme.text }]}>Ticket</Text>
-            <Text style={[s.priceAmount, { color: Colors.primary }]}>${event.price.toFixed(2)}</Text>
+            <Text style={[s.priceAmount, { color: Colors.primary }]}>£{event.price.toFixed(2)}</Text>
             {event.refundDeadlineHours > 0 && (
               <Text style={[s.refundNote, { color: theme.textSecondary }]}>
                 <Feather name="shield" size={11} color={theme.textTertiary} /> Refundable up to {event.refundDeadlineHours}h before event
@@ -429,7 +429,7 @@ export default function EventDetailScreen() {
               ) : (
                 <>
                   <Feather name="credit-card" size={18} color="#fff" />
-                  <Text style={s.actionText}>Buy Ticket - ${event.price.toFixed(2)}</Text>
+                  <Text style={s.actionText}>Buy Ticket - £{event.price.toFixed(2)}</Text>
                 </>
               )}
             </Pressable>

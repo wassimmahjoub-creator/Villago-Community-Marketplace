@@ -42,10 +42,10 @@ interface DashboardData {
 }
 
 const BOOST_OPTIONS = [
-  { type: 'search_boost', name: 'Search Boost', price: '$19', desc: 'Top of search results for 48 hours', icon: 'trending-up' as const, duration: '48h' },
-  { type: 'community_spotlight', name: 'Community Spotlight', price: '$29/wk', desc: 'Featured in community carousel', icon: 'star' as const, duration: '1 week' },
-  { type: 'newcomer_priority', name: 'Newcomer Priority', price: '$39/wk', desc: 'First result for new users', icon: 'compass' as const, duration: '1 week' },
-  { type: 'review_accelerator', name: 'Review Accelerator', price: '$9', desc: 'Send 50 SMS review requests', icon: 'message-circle' as const, duration: '30 days' },
+  { type: 'search_boost', name: 'Search Boost', price: '£19', desc: 'Top of search results for 48 hours', icon: 'trending-up' as const, duration: '48h' },
+  { type: 'community_spotlight', name: 'Community Spotlight', price: '£29/wk', desc: 'Featured in community carousel', icon: 'star' as const, duration: '1 week' },
+  { type: 'newcomer_priority', name: 'Newcomer Priority', price: '£39/wk', desc: 'First result for new users', icon: 'compass' as const, duration: '1 week' },
+  { type: 'review_accelerator', name: 'Review Accelerator', price: '£9', desc: 'Send 50 SMS review requests', icon: 'message-circle' as const, duration: '30 days' },
 ];
 
 const TIER_FEATURES = [
@@ -134,7 +134,7 @@ function LeadsTab({ theme }: { theme: any }) {
                   <View style={lStyles.leadInfo}>
                     <Text style={[lStyles.leadName, { color: theme.text }]}>{lead.userName || lead.seekerName || 'Anonymous'}</Text>
                     <Text style={[lStyles.leadTime, { color: theme.textTertiary }]}>
-                      {lead.createdAt ? new Date(lead.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : ''}
+                      {lead.createdAt ? new Date(lead.createdAt).toLocaleDateString('en-GB', { month: 'short', day: 'numeric' }) : ''}
                     </Text>
                   </View>
                   <View style={[lStyles.statusBadge, { backgroundColor: (statusColors[lead.status] || theme.textTertiary) + '15' }]}>
@@ -357,9 +357,9 @@ export default function DashboardScreen() {
           <View>
             <View style={[styles.roiCard, { backgroundColor: Colors.primary }]}>
               <Text style={styles.roiLabel}>This Month's ROI</Text>
-              <Text style={styles.roiValue}>${dashboard?.roi ?? 0}</Text>
+              <Text style={styles.roiValue}>£{dashboard?.roi ?? 0}</Text>
               <Text style={styles.roiSubtext}>
-                Est. revenue ${Math.round((dashboard?.analytics?.views30d || 0) * 2.5)} - ${tierLabel} cost ${dashboard?.tierCost ?? 0}
+                Est. revenue £{Math.round((dashboard?.analytics?.views30d || 0) * 2.5)} · {tierLabel} plan cost £{dashboard?.tierCost ?? 0}
               </Text>
             </View>
 
@@ -574,7 +574,7 @@ export default function DashboardScreen() {
                     onPress={() => handleStripeAction('/api/stripe/checkout', { tier: 'pro' })}
                   >
                     <Text style={styles.upgradeBtnText}>
-                      {tier === 'premium' ? 'Switch to Pro — $49/mo' : 'Upgrade to Pro — $49/mo'}
+                      {tier === 'premium' ? 'Switch to Pro — £49/mo' : 'Upgrade to Pro — £49/mo'}
                     </Text>
                   </Pressable>
                 )}
@@ -583,7 +583,7 @@ export default function DashboardScreen() {
                     style={[styles.upgradeBtn, { backgroundColor: Colors.accent }]}
                     onPress={() => handleStripeAction('/api/stripe/checkout', { tier: 'premium' })}
                   >
-                    <Text style={styles.upgradeBtnText}>Upgrade to Premium — $99/mo</Text>
+                    <Text style={styles.upgradeBtnText}>Upgrade to Premium — £99/mo</Text>
                   </Pressable>
                 )}
                 <Pressable
@@ -614,7 +614,7 @@ export default function DashboardScreen() {
                         {inv.paidAt ? new Date(inv.paidAt).toLocaleDateString() : 'Pending'}
                       </Text>
                     </View>
-                    <Text style={[styles.invoiceAmount, { color: theme.text }]}>${(inv.amount / 100).toFixed(2)}</Text>
+                    <Text style={[styles.invoiceAmount, { color: theme.text }]}>£{(inv.amount / 100).toFixed(2)}</Text>
                     <View style={[styles.invoiceStatus, { backgroundColor: inv.status === 'paid' ? Colors.success + '15' : '#F59E0B15' }]}>
                       <Text style={{ fontSize: 11, fontFamily: 'Inter_500Medium', color: inv.status === 'paid' ? Colors.success : '#F59E0B' }}>
                         {inv.status}

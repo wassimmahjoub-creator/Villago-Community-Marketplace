@@ -65,7 +65,7 @@ export default function DMScreen() {
 
   const formatTime = (iso: string) => {
     const d = new Date(iso);
-    return d.toLocaleTimeString('en-CA', { hour: '2-digit', minute: '2-digit', hour12: true });
+    return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: true });
   };
 
   const renderMessage = ({ item, index }: { item: DirectMessage; index: number }) => {

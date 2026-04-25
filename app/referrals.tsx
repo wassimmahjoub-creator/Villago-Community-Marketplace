@@ -90,7 +90,7 @@ export default function ReferralsScreen() {
             <Feather name="gift" size={28} color="#FFF" />
           </View>
           <Text style={styles.heroTitle}>Invite friends, earn rewards</Text>
-          <Text style={styles.heroSub}>Get $10 credit for every friend who joins VillaGo through your link.</Text>
+          <Text style={styles.heroSub}>Get £10 credit for every friend who joins VillaGo through your link.</Text>
           <View style={styles.statsRow}>
             <View style={styles.statItem}>
               <Text style={styles.statNumber}>{completedCount}</Text>
@@ -98,7 +98,7 @@ export default function ReferralsScreen() {
             </View>
             <View style={styles.statDivider} />
             <View style={styles.statItem}>
-              <Text style={styles.statNumber}>${data?.totalEarned || 0}</Text>
+              <Text style={styles.statNumber}>£{data?.totalEarned || 0}</Text>
               <Text style={styles.statLabel}>Earned</Text>
             </View>
             <View style={styles.statDivider} />
@@ -139,7 +139,7 @@ export default function ReferralsScreen() {
           {[
             { icon: 'share-2', title: 'Share your link', desc: 'Send your unique referral link to friends or community members.' },
             { icon: 'user-plus', title: 'They join VillaGo', desc: 'Your contact signs up using your link and creates their account.' },
-            { icon: 'dollar-sign', title: 'You both earn', desc: 'You get $10 credit. They get $5 off their first booking.' },
+            { icon: 'gift', title: 'You both earn', desc: 'You get £10 credit. They get £5 off their first booking.' },
           ].map((step, i) => (
             <View key={i} style={styles.step}>
               <View style={[styles.stepIcon, { backgroundColor: Colors.primary + '15' }]}>
@@ -164,12 +164,12 @@ export default function ReferralsScreen() {
                 <View style={styles.refInfo}>
                   <Text style={[styles.refName, { color: theme.text }]}>{ref.referredName}</Text>
                   <Text style={[styles.refDate, { color: theme.textSecondary }]}>
-                    {new Date(ref.createdAt).toLocaleDateString('en-CA', { month: 'short', day: 'numeric', year: 'numeric' })}
+                    {new Date(ref.createdAt).toLocaleDateString('en-GB', { month: 'short', day: 'numeric', year: 'numeric' })}
                   </Text>
                 </View>
                 <View style={[styles.refBadge, { backgroundColor: ref.status === 'completed' ? Colors.success + '15' : '#F59E0B15' }]}>
                   <Text style={[styles.refBadgeText, { color: ref.status === 'completed' ? Colors.success : '#F59E0B' }]}>
-                    {ref.status === 'completed' ? `+$${ref.reward}` : 'Pending'}
+                    {ref.status === 'completed' ? `+£${ref.reward}` : 'Pending'}
                   </Text>
                 </View>
               </View>

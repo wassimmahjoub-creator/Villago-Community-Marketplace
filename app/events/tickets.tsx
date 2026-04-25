@@ -55,7 +55,7 @@ export default function MyTicketsScreen() {
 
   const renderTicket = ({ item }: { item: any }) => {
     const date = new Date(item.eventDate);
-    const month = date.toLocaleDateString('en-CA', { month: 'short' }).toUpperCase();
+    const month = date.toLocaleDateString('en-GB', { month: 'short' }).toUpperCase();
     const day = date.getDate();
     const isPaid = item.paymentStatus === 'completed' && item.paidAmount > 0;
     const isCanceled = item.status === 'canceled';
@@ -100,7 +100,7 @@ export default function MyTicketsScreen() {
             </View>
             {isPaid ? (
               <View style={[s.paidBadge, { backgroundColor: Colors.primary + '12' }]}>
-                <Text style={[s.paidText, { color: Colors.primary }]}>Paid ${item.paidAmount.toFixed(2)}</Text>
+                <Text style={[s.paidText, { color: Colors.primary }]}>Paid £{item.paidAmount.toFixed(2)}</Text>
               </View>
             ) : (
               <View style={[s.paidBadge, { backgroundColor: Colors.success + '12' }]}>
@@ -141,7 +141,7 @@ export default function MyTicketsScreen() {
           </View>
           <View style={[s.summaryDivider, { backgroundColor: theme.border }]} />
           <View style={s.summaryItem}>
-            <Text style={[s.summaryVal, { color: Colors.primary }]}>${totalSpent.toFixed(2)}</Text>
+            <Text style={[s.summaryVal, { color: Colors.primary }]}>£{totalSpent.toFixed(2)}</Text>
             <Text style={[s.summaryLabel, { color: theme.textSecondary }]}>Total Spent</Text>
           </View>
           <View style={[s.summaryDivider, { backgroundColor: theme.border }]} />

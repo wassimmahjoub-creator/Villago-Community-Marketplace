@@ -223,16 +223,16 @@ export default function ManageEventScreen() {
               <Text style={[s.revTitle, { color: theme.text }]}>Revenue</Text>
               <View style={s.revRow}>
                 <Text style={[s.revLabel, { color: theme.textSecondary }]}>Total collected</Text>
-                <Text style={[s.revVal, { color: theme.text }]}>${revenue.toFixed(2)}</Text>
+                <Text style={[s.revVal, { color: theme.text }]}>£{revenue.toFixed(2)}</Text>
               </View>
               <View style={s.revRow}>
                 <Text style={[s.revLabel, { color: theme.textSecondary }]}>Platform fee ({feePercent}%)</Text>
-                <Text style={[s.revVal, { color: Colors.error }]}>-${platformFees.toFixed(2)}</Text>
+                <Text style={[s.revVal, { color: Colors.error }]}>-£{platformFees.toFixed(2)}</Text>
               </View>
               <View style={[s.revDivider, { backgroundColor: theme.border }]} />
               <View style={s.revRow}>
                 <Text style={[s.revLabel, { color: theme.text, fontFamily: 'Inter_600SemiBold' }]}>Your earnings</Text>
-                <Text style={[s.revVal, { color: Colors.success, fontFamily: 'Inter_700Bold', fontSize: 18 }]}>${organizerRevenue.toFixed(2)}</Text>
+                <Text style={[s.revVal, { color: Colors.success, fontFamily: 'Inter_700Bold', fontSize: 18 }]}>£{organizerRevenue.toFixed(2)}</Text>
               </View>
             </View>
           )}
@@ -240,7 +240,7 @@ export default function ManageEventScreen() {
           <View style={[s.detailCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
             <View style={s.detailRow}>
               <Feather name="calendar" size={14} color={theme.textTertiary} />
-              <Text style={[s.detailText, { color: theme.text }]}>{new Date(event.date).toLocaleDateString('en-CA', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}</Text>
+              <Text style={[s.detailText, { color: theme.text }]}>{new Date(event.date).toLocaleDateString('en-GB', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}</Text>
             </View>
             {event.location && (
               <View style={s.detailRow}>
@@ -250,7 +250,7 @@ export default function ManageEventScreen() {
             )}
             <View style={s.detailRow}>
               <Feather name="tag" size={14} color={theme.textTertiary} />
-              <Text style={[s.detailText, { color: theme.text }]}>{isFree ? 'Free event' : `$${event.price} per ticket`}</Text>
+              <Text style={[s.detailText, { color: theme.text }]}>{isFree ? 'Free event' : `£${event.price} per ticket`}</Text>
             </View>
             {event.maxCapacity && (
               <View style={s.detailRow}>
@@ -316,7 +316,7 @@ export default function ManageEventScreen() {
                       <Text style={{ fontSize: 11, fontFamily: 'Inter_500Medium', color: '#F59E0B' }}>Waitlisted</Text>
                     ) : (
                       <Text style={{ fontSize: 11, fontFamily: 'Inter_500Medium', color: Colors.success }}>
-                        {item.paymentStatus === 'completed' ? `Paid $${item.paidAmount}` : 'RSVP'}
+                        {item.paymentStatus === 'completed' ? `Paid £${item.paidAmount}` : 'RSVP'}
                       </Text>
                     )}
                     <Text style={{ fontSize: 10, color: theme.textTertiary }}>{item.ticketCode}</Text>

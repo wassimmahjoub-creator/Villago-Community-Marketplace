@@ -376,7 +376,7 @@ export default function CreateEventScreen() {
 
             {!isFree && (
               <>
-                <Text style={[s.fieldLabel, { color: theme.textSecondary, marginTop: 14 }]}>Ticket Price ($)</Text>
+                <Text style={[s.fieldLabel, { color: theme.textSecondary, marginTop: 14 }]}>Ticket Price (£)</Text>
                 <TextInput
                   style={[s.input, { backgroundColor: theme.surfaceSecondary, color: theme.text, borderColor: theme.border, fontSize: 18, fontFamily: 'Inter_600SemiBold' }]}
                   placeholder="0.00"
@@ -390,16 +390,16 @@ export default function CreateEventScreen() {
                   <View style={[s.feeBreakdown, { backgroundColor: theme.surfaceSecondary, borderColor: theme.border }]}>
                     <View style={s.feeRow}>
                       <Text style={[s.feeLabel, { color: theme.textSecondary }]}>Ticket price</Text>
-                      <Text style={[s.feeValue, { color: theme.text }]}>${ticketPrice.toFixed(2)}</Text>
+                      <Text style={[s.feeValue, { color: theme.text }]}>£{ticketPrice.toFixed(2)}</Text>
                     </View>
                     <View style={s.feeRow}>
                       <Text style={[s.feeLabel, { color: theme.textSecondary }]}>VillaGo platform fee ({PLATFORM_FEE}%)</Text>
-                      <Text style={[s.feeValue, { color: Colors.error }]}>-${platformFee.toFixed(2)}</Text>
+                      <Text style={[s.feeValue, { color: Colors.error }]}>-£{platformFee.toFixed(2)}</Text>
                     </View>
                     <View style={[s.feeDivider, { backgroundColor: theme.border }]} />
                     <View style={s.feeRow}>
                       <Text style={[s.feeLabel, { color: theme.text, fontFamily: 'Inter_600SemiBold' }]}>You receive per ticket</Text>
-                      <Text style={[s.feeValue, { color: Colors.success, fontFamily: 'Inter_700Bold' }]}>${organizerReceives.toFixed(2)}</Text>
+                      <Text style={[s.feeValue, { color: Colors.success, fontFamily: 'Inter_700Bold' }]}>£{organizerReceives.toFixed(2)}</Text>
                     </View>
                   </View>
                 )}

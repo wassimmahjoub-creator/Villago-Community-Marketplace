@@ -354,7 +354,7 @@ export default function HomeScreen() {
             keyExtractor={item => item.id.toString()}
             renderItem={({ item }) => {
               const date = new Date(item.date);
-              const month = date.toLocaleDateString('en-CA', { month: 'short' }).toUpperCase();
+              const month = date.toLocaleDateString('en-GB', { month: 'short' }).toUpperCase();
               const day = date.getDate();
               const isFree = !item.price || item.price === 0;
               const spotsInfo = item.maxCapacity ? `${item.maxCapacity - (item.ticketsSold || 0)} left` : null;

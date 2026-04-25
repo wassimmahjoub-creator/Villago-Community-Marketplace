@@ -244,11 +244,11 @@ export default function BookingScreen() {
         }]}>
           <View style={styles.bookingSummary}>
             <Text style={[styles.summaryLabel, { color: theme.textSecondary }]}>
-              {selectedDateObj?.day}, {selectedDateObj?.full.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+              {selectedDateObj?.day}, {selectedDateObj?.full.toLocaleDateString('en-GB', { month: 'short', day: 'numeric' })}
             </Text>
             <Text style={[styles.summaryTime, { color: theme.text }]}>{selectedTime}</Text>
             <Text style={[styles.summaryFee, { color: Colors.primary }]}>
-              {vendor.consultationFee > 0 ? `$${vendor.consultationFee}` : 'Free'}
+              {vendor.consultationFee > 0 ? `£${vendor.consultationFee}` : 'Free'}
             </Text>
           </View>
           <Pressable
@@ -283,7 +283,7 @@ export default function BookingScreen() {
             <Text style={[bStyles.successTitle, { color: theme.text }]}>Booking Confirmed</Text>
             <Text style={[bStyles.successSub, { color: theme.textSecondary }]}>
               Your appointment with {vendor.name} is set for{' '}
-              {selectedDateObj?.full.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} at {selectedTime}.
+              {selectedDateObj?.full.toLocaleDateString('en-GB', { month: 'short', day: 'numeric' })} at {selectedTime}.
             </Text>
             <Text style={[bStyles.reminderText, { color: theme.textTertiary }]}>
               We'll remind you to leave a review after your appointment so others in your community can benefit.
