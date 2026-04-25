@@ -25,13 +25,13 @@ export async function sendTicketConfirmationEmail(params: TicketEmailParams): Pr
     isRsvp,
   } = params;
 
-  const dateStr = eventDate.toLocaleDateString("en-GB", {
+  const dateStr = eventDate.toLocaleDateString("en-CA", {
     weekday: "long",
     year: "numeric",
     month: "long",
     day: "numeric",
   });
-  const timeStr = eventDate.toLocaleTimeString("en-GB", {
+  const timeStr = eventDate.toLocaleTimeString("en-CA", {
     hour: "2-digit",
     minute: "2-digit",
   });

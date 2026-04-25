@@ -689,7 +689,7 @@ export default function VendorScreen() {
           <View style={styles.detailRow}>
             <Feather name="dollar-sign" size={16} color={theme.textSecondary} />
             <Text style={[styles.detailText, { color: theme.textSecondary }]}>
-              {vendor.consultationFee > 0 ? `£${vendor.consultationFee} consultation` : 'Free consultation'}
+              {vendor.consultationFee > 0 ? `$${vendor.consultationFee} consultation` : 'Free consultation'}
             </Text>
           </View>
           <View style={styles.detailRow}>

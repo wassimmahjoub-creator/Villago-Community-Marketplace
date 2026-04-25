@@ -596,7 +596,7 @@ export default function OnboardingScreen() {
                 <Feather name="star" size={14} color="#D97706" />
                 <Text style={s.vendorCTAText}>
                   After setup, choose a plan — from <Text style={{ fontFamily: 'Inter_700Bold' }}>Free</Text> to{' '}
-                  <Text style={{ fontFamily: 'Inter_700Bold' }}>£49/mo Pro</Text>. Cancel anytime.
+                  <Text style={{ fontFamily: 'Inter_700Bold' }}>$49/mo Pro</Text>. Cancel anytime.
                 </Text>
               </View>
             )}

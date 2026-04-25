@@ -68,7 +68,7 @@ export async function createCheckoutSession(userId: string, email: string, tier:
     line_items: [
       {
         price_data: {
-          currency: "gbp",
+          currency: "cad",
           product_data: { name: priceInfo.name },
           unit_amount: priceInfo.amount,
           recurring: { interval: "month" },
@@ -100,7 +100,7 @@ export async function createPromotionCheckout(vendorId: string, email: string, t
     line_items: [
       {
         price_data: {
-          currency: "gbp",
+          currency: "cad",
           product_data: { name: promoInfo.name },
           unit_amount: promoInfo.amount,
         },
@@ -134,7 +134,7 @@ export async function createEventTicketCheckout(
     line_items: [
       {
         price_data: {
-          currency: "gbp",
+          currency: "cad",
           product_data: {
             name: `Ticket: ${eventTitle}`,
             description: `Event ticket for ${eventTitle}`,

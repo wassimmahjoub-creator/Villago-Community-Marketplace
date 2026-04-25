@@ -84,10 +84,10 @@ export default function CheckoutSuccessScreen() {
                 <View style={[s.ticketDivider, { backgroundColor: theme.border }]} />
                 <Text style={[s.eventName, { color: theme.text }]}>{eventData.title}</Text>
                 <Text style={[s.eventDetail, { color: theme.textSecondary }]}>
-                  {new Date(eventData.date).toLocaleDateString('en-GB', { weekday: 'short', month: 'short', day: 'numeric' })}
+                  {new Date(eventData.date).toLocaleDateString('en-CA', { weekday: 'short', month: 'short', day: 'numeric' })}
                   {eventData.location ? ` \u2022 ${eventData.location}` : ''}
                 </Text>
-                <Text style={[s.paidAmount, { color: Colors.primary }]}>Paid £{ticket.paidAmount?.toFixed(2)}</Text>
+                <Text style={[s.paidAmount, { color: Colors.primary }]}>Paid ${ticket.paidAmount?.toFixed(2)}</Text>
               </>
             )}
           </View>

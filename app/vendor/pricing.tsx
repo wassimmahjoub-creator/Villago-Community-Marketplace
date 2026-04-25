@@ -187,7 +187,7 @@ export default function PricingScreen() {
             <Text style={[styles.priceAmount, { color: theme.text }]}>Free</Text>
           ) : (
             <>
-              <Text style={[styles.priceCurrency, { color: theme.textSecondary }]}>£</Text>
+              <Text style={[styles.priceCurrency, { color: theme.textSecondary }]}>$</Text>
               <Text style={[styles.priceAmount, { color: theme.text }]}>
                 {billingCycle === 'monthly' ? price : perMonth}
               </Text>
@@ -198,7 +198,7 @@ export default function PricingScreen() {
 
         {billingCycle === 'yearly' && plan.yearlyPrice > 0 && (
           <Text style={[styles.yearlyTotal, { color: theme.textTertiary }]}>
-            £{price}/year (save 20%)
+            ${price}/year (save 20%)
           </Text>
         )}
 

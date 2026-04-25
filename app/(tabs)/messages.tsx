@@ -59,8 +59,8 @@ function formatTime(iso: string) {
   if (diffHours < 24) return `${diffHours}h`;
   const diffDays = Math.floor(diffHours / 24);
   if (diffDays === 1) return 'Yesterday';
-  if (diffDays < 7) return d.toLocaleDateString('en-GB', { weekday: 'short' });
-  return d.toLocaleDateString('en-GB', { month: 'short', day: 'numeric' });
+  if (diffDays < 7) return d.toLocaleDateString('en-CA', { weekday: 'short' });
+  return d.toLocaleDateString('en-CA', { month: 'short', day: 'numeric' });
 }
 
 export default function InboxScreen() {

@@ -117,8 +117,8 @@ export default function CheckoutScreen() {
   const platformFee = Math.round(price * PLATFORM_FEE_PERCENT) / 100;
   const total = price;
   const date = new Date(event.date);
-  const dateStr = date.toLocaleDateString('en-GB', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
-  const timeStr = date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  const dateStr = date.toLocaleDateString('en-CA', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+  const timeStr = date.toLocaleTimeString('en-CA', { hour: '2-digit', minute: '2-digit' });
 
   return (
     <View style={[s.container, { backgroundColor: theme.background }]}>
@@ -133,7 +133,7 @@ export default function CheckoutScreen() {
       <ScrollView style={{ flex: 1 }} contentContainerStyle={[s.content, { paddingBottom: insets.bottom + 120 }]} showsVerticalScrollIndicator={false}>
         <View style={[s.eventCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
           <View style={[s.dateBadge, { backgroundColor: Colors.primary }]}>
-            <Text style={s.dateMonth}>{date.toLocaleDateString('en-GB', { month: 'short' }).toUpperCase()}</Text>
+            <Text style={s.dateMonth}>{date.toLocaleDateString('en-CA', { month: 'short' }).toUpperCase()}</Text>
             <Text style={s.dateDay}>{date.getDate()}</Text>
           </View>
           <View style={{ flex: 1 }}>
@@ -170,7 +170,7 @@ export default function CheckoutScreen() {
           <Text style={[s.sectionTitle, { color: theme.text }]}>Order Summary</Text>
           <View style={s.lineItem}>
             <Text style={[s.lineLabel, { color: theme.textSecondary }]}>Event Ticket x 1</Text>
-            <Text style={[s.lineValue, { color: theme.text }]}>£{price.toFixed(2)}</Text>
+            <Text style={[s.lineValue, { color: theme.text }]}>${price.toFixed(2)}</Text>
           </View>
           <View style={s.lineItem}>
             <Text style={[s.lineLabel, { color: theme.textTertiary }]}>Service fee</Text>
@@ -179,7 +179,7 @@ export default function CheckoutScreen() {
           <View style={[s.divider, { backgroundColor: theme.border }]} />
           <View style={s.lineItem}>
             <Text style={[s.totalLabel, { color: theme.text }]}>Total</Text>
-            <Text style={[s.totalValue, { color: Colors.primary }]}>£{total.toFixed(2)}</Text>
+            <Text style={[s.totalValue, { color: Colors.primary }]}>${total.toFixed(2)}</Text>
           </View>
         </View>
 
@@ -222,7 +222,7 @@ export default function CheckoutScreen() {
       <View style={[s.bottomBar, { backgroundColor: theme.surface, borderTopColor: theme.border, paddingBottom: insets.bottom + (Platform.OS === 'web' ? 34 : 10) }]}>
         <View style={s.bottomInfo}>
           <Text style={[s.bottomTotal, { color: theme.text }]}>Total</Text>
-          <Text style={[s.bottomPrice, { color: Colors.primary }]}>£{total.toFixed(2)}</Text>
+          <Text style={[s.bottomPrice, { color: Colors.primary }]}>${total.toFixed(2)}</Text>
         </View>
         <Pressable
           onPress={handlePurchase}
