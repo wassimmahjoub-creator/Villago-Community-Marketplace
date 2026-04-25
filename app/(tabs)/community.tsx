@@ -10,10 +10,11 @@ import {
   TextInput,
   ScrollView,
   ActivityIndicator,
+  useColorScheme,
   Switch,
-  RefreshControl,
+  Alert,
+  Image,
 } from 'react-native';
-import { Image } from 'expo-image';
 import { Feather, Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
@@ -21,22 +22,19 @@ import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
 import Colors from '@/constants/colors';
 import { useApp } from '@/lib/store';
-import { getApiUrl, getAuthToken } from '@/lib/query-client';
-
-const BLUE = '#1877F2';
-const BG = '#F0F2F5';
+import { getApiUrl, getAuthToken, apiRequest } from '@/lib/query-client';
 
 const CATEGORIES = [
   { key: 'all', label: 'All' },
   { key: 'legal', label: 'Legal' },
   { key: 'health', label: 'Health' },
   { key: 'finance', label: 'Finance' },
-  { key: 'food_catering', label: 'Food' },
+  { key: 'food_catering', label: 'Food & Catering' },
   { key: 'education', label: 'Education' },
   { key: 'housing', label: 'Housing' },
   { key: 'immigration', label: 'Immigration' },
   { key: 'business', label: 'Business' },
-  { key: 'technology', label: 'Tech' },
+  { key: 'technology', label: 'Technology' },
   { key: 'other', label: 'Other' },
 ];
 
@@ -45,19 +43,6 @@ const SORT_OPTIONS = [
   { key: 'popular', label: 'Most Upvoted' },
   { key: 'unanswered', label: 'Unanswered' },
 ];
-
-const CAT_COLORS: Record<string, string> = {
-  legal: '#7C3AED',
-  health: '#059669',
-  finance: '#D97706',
-  food_catering: '#EA580C',
-  education: '#2563EB',
-  housing: '#0891B2',
-  immigration: '#4F46E5',
-  business: '#BE185D',
-  technology: '#0F766E',
-  other: '#6B7280',
-};
 
 type Question = {
   id: number;
@@ -82,12 +67,13 @@ function timeAgo(dateStr: string): string {
   const diff = Date.now() - new Date(dateStr).getTime();
   const mins = Math.floor(diff / 60000);
   if (mins < 1) return 'now';
-  if (mins < 60) return `${mins}m`;
+  if (mins < 60) return `${mins}m ago`;
   const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h`;
+  if (hrs < 24) return `${hrs}h ago`;
   const days = Math.floor(hrs / 24);
-  if (days < 7) return `${days}d`;
-  return `${Math.floor(days / 7)}w`;
+  if (days < 7) return `${days}d ago`;
+  const weeks = Math.floor(days / 7);
+  return `${weeks}w ago`;
 }
 
 function getCategoryLabel(key: string): string {
@@ -96,17 +82,21 @@ function getCategoryLabel(key: string): string {
 
 export default function CommunityScreen() {
   const insets = useSafeAreaInsets();
-  const webTop = Platform.OS === 'web' ? 67 : 0;
+  const colorScheme = useColorScheme();
+  const isDark = colorScheme === 'dark';
+  const theme = isDark ? Colors.dark : Colors.light;
+  const webTopInset = Platform.OS === 'web' ? 67 : 0;
+  const webBottomInset = Platform.OS === 'web' ? 34 : 0;
+
   const { isAuthenticated, currentUser } = useApp();
 
   const [questions, setQuestions] = useState<Question[]>([]);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [selectedSort, setSelectedSort] = useState('recent');
   const [showAskModal, setShowAskModal] = useState(false);
+  const [showSortMenu, setShowSortMenu] = useState(false);
 
-  // Ask modal state
   const [askTitle, setAskTitle] = useState('');
   const [askDescription, setAskDescription] = useState('');
   const [askCategory, setAskCategory] = useState('other');
@@ -120,9 +110,9 @@ export default function CommunityScreen() {
   const [aiAnswer, setAiAnswer] = useState('');
   const [aiLoading, setAiLoading] = useState(false);
 
-  const fetchQuestions = useCallback(async (isRefresh = false) => {
+  const fetchQuestions = useCallback(async () => {
     try {
-      if (!isRefresh) setLoading(true);
+      setLoading(true);
       const token = await getAuthToken();
       const url = new URL('/api/community/questions', getApiUrl());
       if (selectedCategory !== 'all') url.searchParams.set('category', selectedCategory);
@@ -130,12 +120,20 @@ export default function CommunityScreen() {
       const res = await globalThis.fetch(url.toString(), {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
-      if (res.ok) setQuestions(await res.json());
-    } catch {}
-    finally { setLoading(false); setRefreshing(false); }
+      if (res.ok) {
+        const data = await res.json();
+        setQuestions(data);
+      }
+    } catch (err) {
+      console.error('Fetch questions error:', err);
+    } finally {
+      setLoading(false);
+    }
   }, [selectedCategory, selectedSort]);
 
-  useEffect(() => { fetchQuestions(); }, [fetchQuestions]);
+  useEffect(() => {
+    fetchQuestions();
+  }, [fetchQuestions]);
 
   useEffect(() => {
     if (isAuthenticated) {
@@ -145,62 +143,81 @@ export default function CommunityScreen() {
           const res = await globalThis.fetch(new URL('/api/user/communities', getApiUrl()).toString(), {
             headers: { Authorization: `Bearer ${token}` },
           });
-          if (res.ok) { const d = await res.json(); setUserCommunities(d.communities || []); }
+          if (res.ok) {
+            const data = await res.json();
+            setUserCommunities(data.communities || []);
+          }
         } catch {}
       })();
     }
   }, [isAuthenticated]);
 
-  const handleUpvote = async (id: number) => {
-    if (!isAuthenticated) { router.push('/auth/login'); return; }
+  const handleUpvote = async (questionId: number) => {
+    if (!isAuthenticated) return;
     if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     try {
       const token = await getAuthToken();
-      const res = await globalThis.fetch(new URL(`/api/community/questions/${id}/upvote`, getApiUrl()).toString(), {
-        method: 'POST', headers: { Authorization: `Bearer ${token}` },
+      const res = await globalThis.fetch(new URL(`/api/community/questions/${questionId}/upvote`, getApiUrl()).toString(), {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
       });
       if (res.ok) {
         const { upvoted } = await res.json();
         setQuestions(prev => prev.map(q =>
-          q.id === id ? { ...q, hasUpvoted: upvoted, upvoteCount: upvoted ? q.upvoteCount + 1 : q.upvoteCount - 1 } : q
+          q.id === questionId ? { ...q, hasUpvoted: upvoted, upvoteCount: upvoted ? q.upvoteCount + 1 : q.upvoteCount - 1 } : q
         ));
       }
     } catch {}
   };
 
-  const handleBookmark = async (id: number) => {
-    if (!isAuthenticated) { router.push('/auth/login'); return; }
+  const handleBookmark = async (questionId: number) => {
+    if (!isAuthenticated) return;
     if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     try {
       const token = await getAuthToken();
-      const res = await globalThis.fetch(new URL(`/api/community/questions/${id}/bookmark`, getApiUrl()).toString(), {
-        method: 'POST', headers: { Authorization: `Bearer ${token}` },
+      const res = await globalThis.fetch(new URL(`/api/community/questions/${questionId}/bookmark`, getApiUrl()).toString(), {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
       });
       if (res.ok) {
         const { bookmarked } = await res.json();
-        setQuestions(prev => prev.map(q => q.id === id ? { ...q, hasBookmarked: bookmarked } : q));
+        setQuestions(prev => prev.map(q =>
+          q.id === questionId ? { ...q, hasBookmarked: bookmarked } : q
+        ));
       }
     } catch {}
   };
 
   const pickImage = async () => {
     try {
-      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, quality: 0.8 });
-      if (!result.canceled && result.assets[0]) setAskImage(result.assets[0].uri);
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        quality: 0.8,
+      });
+      if (!result.canceled && result.assets[0]) {
+        setAskImage(result.assets[0].uri);
+      }
     } catch {}
   };
 
   const uploadImage = async (uri: string): Promise<string | null> => {
     try {
       const token = await getAuthToken();
-      const fd = new FormData();
-      const fname = uri.split('/').pop() || 'photo.jpg';
-      const ext = /\.(\w+)$/.exec(fname);
-      fd.append('file', { uri, name: fname, type: ext ? `image/${ext[1]}` : 'image/jpeg' } as any);
+      const formData = new FormData();
+      const filename = uri.split('/').pop() || 'photo.jpg';
+      const match = /\.(\w+)$/.exec(filename);
+      const type = match ? `image/${match[1]}` : 'image/jpeg';
+      formData.append('file', { uri, name: filename, type } as any);
       const res = await globalThis.fetch(new URL('/api/upload', getApiUrl()).toString(), {
-        method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: fd,
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        body: formData,
       });
-      if (res.ok) { const d = await res.json(); return d.url; }
+      if (res.ok) {
+        const data = await res.json();
+        return data.url;
+      }
     } catch {}
     return null;
   };
@@ -211,17 +228,32 @@ export default function CommunityScreen() {
     try {
       const token = await getAuthToken();
       let imageUrl: string | undefined;
-      if (askImage) { const u = await uploadImage(askImage); if (u) imageUrl = u; }
+      if (askImage) {
+        const uploaded = await uploadImage(askImage);
+        if (uploaded) imageUrl = uploaded;
+      }
       const res = await globalThis.fetch(new URL('/api/community/questions', getApiUrl()).toString(), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ title: askTitle.trim(), description: askDescription.trim(), communityId: askCommunityId || undefined, category: askCategory, isAnonymous: askAnonymous, imageUrl }),
+        body: JSON.stringify({
+          title: askTitle.trim(),
+          description: askDescription.trim(),
+          communityId: askCommunityId || undefined,
+          category: askCategory,
+          isAnonymous: askAnonymous,
+          imageUrl,
+        }),
       });
       if (res.ok) {
         if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         setShowAskModal(false);
-        setAskTitle(''); setAskDescription(''); setAskCategory('other');
-        setAskCommunityId(''); setAskAnonymous(false); setAskImage(null); setAiAnswer('');
+        setAskTitle('');
+        setAskDescription('');
+        setAskCategory('other');
+        setAskCommunityId('');
+        setAskAnonymous(false);
+        setAskImage(null);
+        setAiAnswer('');
         fetchQuestions();
       }
     } catch {}
@@ -230,7 +262,8 @@ export default function CommunityScreen() {
 
   const handleAskAI = async () => {
     if (!askTitle.trim() || !askDescription.trim()) return;
-    setAiLoading(true); setAiAnswer('');
+    setAiLoading(true);
+    setAiAnswer('');
     try {
       const token = await getAuthToken();
       const res = await globalThis.fetch(new URL('/api/ai/community-answer', getApiUrl()).toString(), {
@@ -238,363 +271,744 @@ export default function CommunityScreen() {
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ title: askTitle.trim(), description: askDescription.trim(), category: askCategory }),
       });
-      if (res.ok) { const d = await res.json(); setAiAnswer(d.answer || ''); }
+      if (res.ok) {
+        const data = await res.json();
+        setAiAnswer(data.answer || '');
+        if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      }
     } catch {}
     finally { setAiLoading(false); }
   };
 
-  const catColor = (cat: string) => CAT_COLORS[cat] || '#6B7280';
-
   const renderQuestion = ({ item }: { item: Question }) => (
-    <Pressable style={s.card} onPress={() => router.push(`/community/${item.id}`)}>
-      {/* Card header */}
-      <View style={s.cardHeader}>
-        <View style={[s.authorAvatar, { backgroundColor: BLUE }]}>
-          <Text style={s.authorAvatarText}>{(item.isAnonymous ? '?' : item.authorName[0] || '?').toUpperCase()}</Text>
+    <Pressable
+      style={[styles.questionCard, { backgroundColor: theme.surface, borderColor: theme.border }]}
+      onPress={() => router.push(`/community/${item.id}`)}
+    >
+      <View style={styles.questionHeader}>
+        <View style={[styles.avatarCircle, { backgroundColor: Colors.primary + '20' }]}>
+          <Text style={[styles.avatarLetter, { color: Colors.primary }]}>
+            {item.authorName[0]?.toUpperCase() || '?'}
+          </Text>
         </View>
-        <View style={{ flex: 1 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <Text style={s.authorName}>{item.isAnonymous ? 'Anonymous' : item.authorName}</Text>
+        <View style={styles.questionMeta}>
+          <View style={styles.authorRow}>
+            <Text style={[styles.authorName, { color: theme.text }]}>{item.authorName}</Text>
+            {item.authorReputation > 0 && (
+              <View style={[styles.repBadge, { backgroundColor: item.authorReputation >= 10 ? Colors.accent + '15' : theme.surfaceSecondary }]}>
+                <Ionicons name="star" size={10} color={item.authorReputation >= 10 ? Colors.accent : theme.textTertiary} />
+                <Text style={[styles.repText, { color: item.authorReputation >= 10 ? Colors.accent : theme.textTertiary }]}>{item.authorReputation}</Text>
+              </View>
+            )}
             {item.authorReputation >= 10 && (
-              <View style={[s.helpfulBadge, { backgroundColor: '#FEF3C7' }]}>
-                <Text style={[s.helpfulText, { color: '#D97706' }]}>Helpful</Text>
+              <View style={[styles.helpfulBadge, { backgroundColor: Colors.accent + '15' }]}>
+                <Text style={[styles.helpfulText, { color: Colors.accent }]}>Helpful</Text>
               </View>
             )}
           </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <View style={styles.metaRow}>
             {item.communityName && (
-              <Text style={s.metaText}>{item.communityName} ·</Text>
+              <View style={[styles.communityBadge, { backgroundColor: Colors.primary + '15' }]}>
+                <Text style={[styles.communityBadgeText, { color: Colors.primary }]}>{item.communityName}</Text>
+              </View>
             )}
-            <Text style={s.metaText}>{timeAgo(item.createdAt)}</Text>
+            <View style={[styles.categoryBadge, { backgroundColor: theme.surfaceSecondary }]}>
+              <Text style={[styles.categoryBadgeText, { color: theme.textSecondary }]}>{getCategoryLabel(item.category)}</Text>
+            </View>
+            {item.isSolved && (
+              <View style={[styles.solvedBadge, { backgroundColor: Colors.success + '15' }]}>
+                <Ionicons name="checkmark-circle" size={12} color={Colors.success} />
+                <Text style={[styles.solvedText, { color: Colors.success }]}>Solved</Text>
+              </View>
+            )}
           </View>
         </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          {item.isSolved && (
-            <Ionicons name="checkmark-circle" size={18} color="#22C55E" />
-          )}
-          <Pressable onPress={() => handleBookmark(item.id)}>
-            <Ionicons name={item.hasBookmarked ? 'bookmark' : 'bookmark-outline'} size={20} color={item.hasBookmarked ? BLUE : '#9CA3AF'} />
-          </Pressable>
-        </View>
       </View>
 
-      {/* Category pill */}
-      <View style={[s.catPill, { backgroundColor: catColor(item.category) + '14' }]}>
-        <View style={[s.catDot, { backgroundColor: catColor(item.category) }]} />
-        <Text style={[s.catPillText, { color: catColor(item.category) }]}>{getCategoryLabel(item.category)}</Text>
-      </View>
-
-      {/* Title + Description */}
-      <Text style={s.qTitle} numberOfLines={2}>{item.title}</Text>
-      <Text style={s.qDesc} numberOfLines={2}>{item.description}</Text>
+      <Text style={[styles.questionTitle, { color: theme.text }]} numberOfLines={2}>{item.title}</Text>
+      <Text style={[styles.questionDesc, { color: theme.textSecondary }]} numberOfLines={2}>{item.description}</Text>
 
       {item.imageUrl && (
         <Image
           source={{ uri: item.imageUrl.startsWith('/') ? new URL(item.imageUrl, getApiUrl()).toString() : item.imageUrl }}
-          style={s.qImage}
-          contentFit="cover"
+          style={styles.questionImage}
+          resizeMode="cover"
         />
       )}
 
-      {/* Footer */}
-      <View style={s.cardFooter}>
-        <Pressable style={s.footerAction} onPress={() => handleUpvote(item.id)}>
-          <Ionicons name={item.hasUpvoted ? 'arrow-up-circle' : 'arrow-up-circle-outline'} size={18} color={item.hasUpvoted ? BLUE : '#9CA3AF'} />
-          <Text style={[s.footerCount, { color: item.hasUpvoted ? BLUE : '#9CA3AF' }]}>{item.upvoteCount}</Text>
-        </Pressable>
-        <Pressable style={s.footerAction} onPress={() => router.push(`/community/${item.id}`)}>
-          <Ionicons name="chatbubble-outline" size={16} color="#9CA3AF" />
-          <Text style={s.footerCount}>{item.replyCount} {item.replyCount === 1 ? 'reply' : 'replies'}</Text>
-        </Pressable>
-        <Pressable style={[s.answerBtn, { backgroundColor: BLUE + '12' }]} onPress={() => router.push(`/community/${item.id}`)}>
-          <Text style={[s.answerBtnText, { color: BLUE }]}>Answer</Text>
-        </Pressable>
+      <View style={styles.questionFooter}>
+        <View style={styles.footerLeft}>
+          <Pressable style={styles.footerAction} onPress={() => handleUpvote(item.id)}>
+            <Ionicons name={item.hasUpvoted ? 'arrow-up-circle' : 'arrow-up-circle-outline'} size={18} color={item.hasUpvoted ? Colors.primary : theme.textTertiary} />
+            <Text style={[styles.footerCount, { color: item.hasUpvoted ? Colors.primary : theme.textTertiary }]}>{item.upvoteCount}</Text>
+          </Pressable>
+          <View style={styles.footerAction}>
+            <Ionicons name="chatbubble-outline" size={16} color={theme.textTertiary} />
+            <Text style={[styles.footerCount, { color: theme.textTertiary }]}>{item.replyCount} replies</Text>
+          </View>
+        </View>
+        <View style={styles.footerRight}>
+          <Pressable onPress={() => handleBookmark(item.id)}>
+            <Ionicons name={item.hasBookmarked ? 'bookmark' : 'bookmark-outline'} size={18} color={item.hasBookmarked ? Colors.primary : theme.textTertiary} />
+          </Pressable>
+          <Text style={[styles.timeAgo, { color: theme.textTertiary }]}>{timeAgo(item.createdAt)}</Text>
+        </View>
       </View>
     </Pressable>
   );
 
   return (
-    <View style={s.container}>
-      {/* ── HEADER ── */}
-      <View style={[s.header, { paddingTop: insets.top + webTop + 8 }]}>
-        <View style={s.headerTop}>
-          <Text style={s.title}>Community</Text>
-          <Pressable
-            style={[s.askBtn, { backgroundColor: BLUE }]}
-            onPress={() => isAuthenticated ? setShowAskModal(true) : router.push('/auth/login')}
-          >
-            <Feather name="plus" size={14} color="#fff" />
-            <Text style={s.askBtnText}>Ask</Text>
+    <View style={[styles.container, { backgroundColor: theme.background }]}>
+      <View style={[styles.header, { paddingTop: insets.top + webTopInset + 8, backgroundColor: theme.surface, borderBottomColor: theme.border }]}>
+        <View style={styles.headerTop}>
+          <Pressable style={styles.backButton} onPress={() => router.back()}>
+            <Feather name="arrow-left" size={24} color={theme.text} />
           </Pressable>
+          <Text style={[styles.headerTitle, { color: theme.text }]}>Community</Text>
+          {isAuthenticated && (
+            <Pressable
+              style={[styles.askButton, { backgroundColor: Colors.primary }]}
+              onPress={() => setShowAskModal(true)}
+            >
+              <Ionicons name="add" size={18} color="#FFF" />
+              <Text style={styles.askButtonText}>Ask</Text>
+            </Pressable>
+          )}
         </View>
 
-        {/* Sort pills */}
-        <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+          {CATEGORIES.map(cat => (
+            <Pressable
+              key={cat.key}
+              style={[
+                styles.chip,
+                selectedCategory === cat.key
+                  ? { backgroundColor: Colors.primary }
+                  : { backgroundColor: theme.surfaceSecondary, borderColor: theme.border, borderWidth: 1 },
+              ]}
+              onPress={() => setSelectedCategory(cat.key)}
+            >
+              <Text style={[
+                styles.chipText,
+                { color: selectedCategory === cat.key ? '#FFF' : theme.textSecondary },
+              ]}>{cat.label}</Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+
+        <View style={styles.sortRow}>
           {SORT_OPTIONS.map(opt => (
             <Pressable
               key={opt.key}
-              style={[s.sortPill, { backgroundColor: selectedSort === opt.key ? BLUE : '#F3F4F6' }]}
+              style={[styles.sortOption, selectedSort === opt.key && styles.sortOptionActive]}
               onPress={() => setSelectedSort(opt.key)}
             >
-              <Text style={[s.sortPillText, { color: selectedSort === opt.key ? '#fff' : '#374151' }]}>{opt.label}</Text>
+              <Text style={[
+                styles.sortOptionText,
+                { color: selectedSort === opt.key ? Colors.primary : theme.textTertiary },
+              ]}>{opt.label}</Text>
             </Pressable>
           ))}
         </View>
       </View>
 
-      {/* ── CATEGORY FILTER ── */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={s.catScroll}
-        contentContainerStyle={{ paddingHorizontal: 16, gap: 8, paddingVertical: 10 }}
-      >
-        {CATEGORIES.map(c => (
-          <Pressable
-            key={c.key}
-            style={[s.catFilterPill, {
-              backgroundColor: selectedCategory === c.key ? BLUE : '#F3F4F6',
-              borderColor: selectedCategory === c.key ? BLUE : 'transparent',
-            }]}
-            onPress={() => setSelectedCategory(c.key)}
-          >
-            <Text style={[s.catFilterText, { color: selectedCategory === c.key ? '#fff' : '#374151' }]}>{c.label}</Text>
-          </Pressable>
-        ))}
-      </ScrollView>
-
-      {/* ── QUESTIONS LIST ── */}
       {loading ? (
-        <View style={s.loadingWrap}>
-          <ActivityIndicator color={BLUE} size="large" />
+        <View style={styles.loadingContainer}>
+          <ActivityIndicator size="large" color={Colors.primary} />
+        </View>
+      ) : questions.length === 0 ? (
+        <View style={styles.emptyContainer}>
+          <Ionicons name="chatbubbles-outline" size={48} color={theme.textTertiary} />
+          <Text style={[styles.emptyTitle, { color: theme.text }]}>No questions yet</Text>
+          <Text style={[styles.emptySubtitle, { color: theme.textSecondary }]}>
+            Be the first to ask your community for help!
+          </Text>
+          {isAuthenticated && (
+            <Pressable
+              style={[styles.emptyAskButton, { backgroundColor: Colors.primary }]}
+              onPress={() => setShowAskModal(true)}
+            >
+              <Text style={styles.emptyAskButtonText}>Ask a Question</Text>
+            </Pressable>
+          )}
         </View>
       ) : (
         <FlatList
           data={questions}
-          keyExtractor={q => q.id.toString()}
+          keyExtractor={item => item.id.toString()}
           renderItem={renderQuestion}
+          contentContainerStyle={{ paddingBottom: insets.bottom + webBottomInset + 90, paddingTop: 8 }}
           showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={() => { setRefreshing(true); fetchQuestions(true); }}
-              tintColor={BLUE}
-            />
-          }
-          contentContainerStyle={{ gap: 8, paddingTop: 8, paddingBottom: insets.bottom + (Platform.OS === 'web' ? 34 : 0) + 90 }}
-          ListEmptyComponent={
-            <View style={s.emptyWrap}>
-              <Ionicons name="chatbubbles-outline" size={48} color="#D1D5DB" />
-              <Text style={s.emptyTitle}>No questions yet</Text>
-              <Text style={s.emptySub}>Be the first to ask your community</Text>
-              <Pressable style={[s.emptyBtn, { backgroundColor: BLUE }]} onPress={() => isAuthenticated ? setShowAskModal(true) : router.push('/auth/login')}>
-                <Text style={s.emptyBtnText}>Ask a Question</Text>
-              </Pressable>
-            </View>
-          }
+          onRefresh={fetchQuestions}
+          refreshing={loading}
         />
       )}
 
-      {/* ── ASK MODAL ── */}
-      <Modal visible={showAskModal} animationType="slide" presentationStyle="formSheet" onRequestClose={() => setShowAskModal(false)}>
-        <View style={s.modalWrap}>
-          <View style={s.modalHeader}>
-            <Pressable onPress={() => setShowAskModal(false)}>
-              <Text style={[s.modalCancel, { color: '#6B7280' }]}>Cancel</Text>
-            </Pressable>
-            <Text style={s.modalTitle}>Ask the Community</Text>
-            <Pressable
-              style={[s.modalPost, { backgroundColor: !askTitle.trim() || !askDescription.trim() ? '#9CA3AF' : BLUE }]}
-              onPress={handleSubmitQuestion}
-              disabled={isSubmitting || !askTitle.trim() || !askDescription.trim()}
-            >
-              {isSubmitting ? <ActivityIndicator color="#fff" size="small" /> : <Text style={s.modalPostText}>Post</Text>}
-            </Pressable>
-          </View>
-
-          <ScrollView style={s.modalScroll} keyboardShouldPersistTaps="handled">
-            {/* Category selector */}
-            <Pressable style={s.fieldRow} onPress={() => setShowCategoryPicker(true)}>
-              <Text style={s.fieldLabel}>Category</Text>
-              <View style={s.fieldValue}>
-                <Text style={s.fieldValueText}>{getCategoryLabel(askCategory)}</Text>
-                <Feather name="chevron-down" size={16} color="#9CA3AF" />
-              </View>
-            </Pressable>
-
-            {/* Community selector */}
-            {userCommunities.length > 0 && (
-              <Pressable style={s.fieldRow} onPress={() => setShowCommunityPicker(true)}>
-                <Text style={s.fieldLabel}>Community (optional)</Text>
-                <View style={s.fieldValue}>
-                  <Text style={s.fieldValueText}>
-                    {askCommunityId ? userCommunities.find(c => c.id === askCommunityId)?.name || 'Select' : 'All communities'}
-                  </Text>
-                  <Feather name="chevron-down" size={16} color="#9CA3AF" />
-                </View>
+      <Modal visible={showAskModal} animationType="slide" transparent>
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, { backgroundColor: theme.surface }]}>
+            <View style={styles.modalHeader}>
+              <Text style={[styles.modalTitle, { color: theme.text }]}>Ask the Community</Text>
+              <Pressable onPress={() => { setShowAskModal(false); setAiAnswer(''); }}>
+                <Ionicons name="close" size={24} color={theme.textSecondary} />
               </Pressable>
-            )}
-
-            <TextInput
-              style={s.titleInput}
-              placeholder="What's your question?"
-              placeholderTextColor="#9CA3AF"
-              value={askTitle}
-              onChangeText={setAskTitle}
-              maxLength={120}
-              multiline
-            />
-
-            <TextInput
-              style={s.descInput}
-              placeholder="Give some details so the community can help you better…"
-              placeholderTextColor="#9CA3AF"
-              value={askDescription}
-              onChangeText={setAskDescription}
-              multiline
-              maxLength={2000}
-            />
-
-            {askImage && (
-              <View style={{ position: 'relative', marginHorizontal: 16 }}>
-                <Image source={{ uri: askImage }} style={s.previewImg} contentFit="cover" />
-                <Pressable style={s.removeImgBtn} onPress={() => setAskImage(null)}>
-                  <Feather name="x" size={14} color="#fff" />
-                </Pressable>
-              </View>
-            )}
-
-            {/* AI Answer */}
-            {(aiLoading || aiAnswer) && (
-              <View style={[s.aiCard, { backgroundColor: BLUE + '08', borderColor: BLUE + '30' }]}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-                  <Ionicons name="sparkles" size={16} color={BLUE} />
-                  <Text style={[s.aiLabel, { color: BLUE }]}>AI Quick Answer</Text>
-                </View>
-                {aiLoading ? <ActivityIndicator color={BLUE} /> : <Text style={s.aiAnswer}>{aiAnswer}</Text>}
-              </View>
-            )}
-
-            <View style={s.modalActions}>
-              <Pressable style={s.modalActionBtn} onPress={pickImage}>
-                <Feather name="image" size={18} color="#6B7280" />
-                <Text style={s.modalActionText}>Photo</Text>
-              </Pressable>
-              <Pressable style={[s.modalActionBtn, { opacity: !askTitle.trim() || !askDescription.trim() ? 0.5 : 1 }]} onPress={handleAskAI} disabled={!askTitle.trim() || !askDescription.trim() || aiLoading}>
-                <Ionicons name="sparkles" size={18} color={BLUE} />
-                <Text style={[s.modalActionText, { color: BLUE }]}>Ask AI first</Text>
-              </Pressable>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginLeft: 'auto' }}>
-                <Text style={s.fieldLabel}>Anonymous</Text>
-                <Switch value={askAnonymous} onValueChange={setAskAnonymous} trackColor={{ true: BLUE }} thumbColor="#fff" />
-              </View>
             </View>
-          </ScrollView>
 
-          {/* Category picker modal */}
-          <Modal visible={showCategoryPicker} transparent animationType="fade" onRequestClose={() => setShowCategoryPicker(false)}>
-            <Pressable style={s.pickerBackdrop} onPress={() => setShowCategoryPicker(false)}>
-              <View style={s.pickerSheet}>
-                <Text style={s.pickerTitle}>Select Category</Text>
-                {CATEGORIES.filter(c => c.key !== 'all').map(c => (
-                  <Pressable key={c.key} style={s.pickerItem} onPress={() => { setAskCategory(c.key); setShowCategoryPicker(false); }}>
-                    <Text style={[s.pickerItemText, { color: askCategory === c.key ? BLUE : '#111827' }]}>{c.label}</Text>
-                    {askCategory === c.key && <Ionicons name="checkmark" size={18} color={BLUE} />}
-                  </Pressable>
-                ))}
-              </View>
-            </Pressable>
-          </Modal>
+            <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              <TextInput
+                style={[styles.modalInput, { color: theme.text, borderColor: theme.border, backgroundColor: theme.surfaceSecondary }]}
+                placeholder="Your question title..."
+                placeholderTextColor={theme.textTertiary}
+                value={askTitle}
+                onChangeText={(t) => { setAskTitle(t); setAiAnswer(''); }}
+              />
 
-          {/* Community picker modal */}
-          <Modal visible={showCommunityPicker} transparent animationType="fade" onRequestClose={() => setShowCommunityPicker(false)}>
-            <Pressable style={s.pickerBackdrop} onPress={() => setShowCommunityPicker(false)}>
-              <View style={s.pickerSheet}>
-                <Text style={s.pickerTitle}>Select Community</Text>
-                <Pressable style={s.pickerItem} onPress={() => { setAskCommunityId(''); setShowCommunityPicker(false); }}>
-                  <Text style={[s.pickerItemText, { color: !askCommunityId ? BLUE : '#111827' }]}>All communities</Text>
-                  {!askCommunityId && <Ionicons name="checkmark" size={18} color={BLUE} />}
+              <TextInput
+                style={[styles.modalTextArea, { color: theme.text, borderColor: theme.border, backgroundColor: theme.surfaceSecondary }]}
+                placeholder="Describe your question or situation..."
+                placeholderTextColor={theme.textTertiary}
+                value={askDescription}
+                onChangeText={(t) => { setAskDescription(t); setAiAnswer(''); }}
+                multiline
+                numberOfLines={4}
+                textAlignVertical="top"
+              />
+
+              {askTitle.trim().length > 5 && askDescription.trim().length > 10 && !aiAnswer && (
+                <Pressable
+                  style={[styles.aiSuggestBtn, { backgroundColor: Colors.primary + '10', borderColor: Colors.primary + '30' }]}
+                  onPress={handleAskAI}
+                  disabled={aiLoading}
+                >
+                  {aiLoading ? (
+                    <ActivityIndicator size="small" color={Colors.primary} />
+                  ) : (
+                    <Ionicons name="sparkles" size={16} color={Colors.primary} />
+                  )}
+                  <Text style={[styles.aiSuggestText, { color: Colors.primary }]}>
+                    {aiLoading ? 'Getting AI answer...' : 'Get instant AI answer first'}
+                  </Text>
                 </Pressable>
-                {userCommunities.map(c => (
-                  <Pressable key={c.id} style={s.pickerItem} onPress={() => { setAskCommunityId(c.id); setShowCommunityPicker(false); }}>
-                    <Text style={[s.pickerItemText, { color: askCommunityId === c.id ? BLUE : '#111827' }]}>{c.name}</Text>
-                    {askCommunityId === c.id && <Ionicons name="checkmark" size={18} color={BLUE} />}
+              )}
+
+              {!!aiAnswer && (
+                <View style={[styles.aiAnswerBox, { backgroundColor: Colors.primary + '08', borderColor: Colors.primary + '25' }]}>
+                  <View style={styles.aiAnswerHeader}>
+                    <Ionicons name="sparkles" size={14} color={Colors.primary} />
+                    <Text style={[styles.aiAnswerLabel, { color: Colors.primary }]}>AI Answer</Text>
+                  </View>
+                  <Text style={[styles.aiAnswerText, { color: theme.text }]}>{aiAnswer}</Text>
+                  <Text style={[styles.aiAnswerHint, { color: theme.textTertiary }]}>
+                    Still need community input? Post your question below.
+                  </Text>
+                </View>
+              )}
+
+              <Pressable
+                style={[styles.pickerButton, { borderColor: theme.border, backgroundColor: theme.surfaceSecondary }]}
+                onPress={() => setShowCommunityPicker(!showCommunityPicker)}
+              >
+                <Text style={[styles.pickerText, { color: askCommunityId ? theme.text : theme.textTertiary }]}>
+                  {askCommunityId ? userCommunities.find(c => c.id === askCommunityId)?.name : 'Select your community'}
+                </Text>
+                <Feather name="chevron-down" size={18} color={theme.textTertiary} />
+              </Pressable>
+              {showCommunityPicker && (
+                <View style={[styles.pickerDropdown, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+                  <Pressable
+                    style={[styles.pickerOption, !askCommunityId && { backgroundColor: Colors.primary + '10' }]}
+                    onPress={() => { setAskCommunityId(''); setShowCommunityPicker(false); setAiAnswer(''); }}
+                  >
+                    <Text style={[styles.pickerOptionText, { color: theme.textSecondary }]}>No specific community</Text>
                   </Pressable>
-                ))}
+                  {userCommunities.map(c => (
+                    <Pressable
+                      key={c.id}
+                      style={[styles.pickerOption, askCommunityId === c.id && { backgroundColor: Colors.primary + '10' }]}
+                      onPress={() => { setAskCommunityId(c.id); setShowCommunityPicker(false); setAiAnswer(''); }}
+                    >
+                      <Text style={[styles.pickerOptionText, { color: theme.text }]}>{c.name}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              )}
+
+              <Pressable
+                style={[styles.pickerButton, { borderColor: theme.border, backgroundColor: theme.surfaceSecondary }]}
+                onPress={() => setShowCategoryPicker(!showCategoryPicker)}
+              >
+                <Text style={[styles.pickerText, { color: askCategory !== 'other' ? theme.text : theme.textTertiary }]}>
+                  {askCategory !== 'other' ? getCategoryLabel(askCategory) : 'Select a category'}
+                </Text>
+                <Feather name="chevron-down" size={18} color={theme.textTertiary} />
+              </Pressable>
+              {showCategoryPicker && (
+                <View style={[styles.pickerDropdown, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+                  {CATEGORIES.filter(c => c.key !== 'all').map(cat => (
+                    <Pressable
+                      key={cat.key}
+                      style={[styles.pickerOption, askCategory === cat.key && { backgroundColor: Colors.primary + '10' }]}
+                      onPress={() => { setAskCategory(cat.key); setShowCategoryPicker(false); setAiAnswer(''); }}
+                    >
+                      <Text style={[styles.pickerOptionText, { color: theme.text }]}>{cat.label}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              )}
+
+              <Pressable
+                style={[styles.imagePickerBtn, { borderColor: theme.border, backgroundColor: theme.surfaceSecondary }]}
+                onPress={pickImage}
+              >
+                <Ionicons name="image-outline" size={20} color={theme.textSecondary} />
+                <Text style={[styles.imagePickerText, { color: theme.textSecondary }]}>
+                  {askImage ? 'Change image' : 'Attach an image'}
+                </Text>
+              </Pressable>
+              {askImage && (
+                <View style={styles.imagePreviewWrap}>
+                  <Image source={{ uri: askImage }} style={styles.imagePreview} resizeMode="cover" />
+                  <Pressable style={styles.imageRemoveBtn} onPress={() => setAskImage(null)}>
+                    <Ionicons name="close-circle" size={22} color={Colors.error} />
+                  </Pressable>
+                </View>
+              )}
+
+              <View style={styles.anonymousRow}>
+                <View>
+                  <Text style={[styles.anonymousLabel, { color: theme.text }]}>Post anonymously</Text>
+                  <Text style={[styles.anonymousDesc, { color: theme.textSecondary }]}>Your name won't be shown</Text>
+                </View>
+                <Switch
+                  value={askAnonymous}
+                  onValueChange={setAskAnonymous}
+                  trackColor={{ false: theme.border, true: Colors.primary + '60' }}
+                  thumbColor={askAnonymous ? Colors.primary : '#f4f3f4'}
+                />
               </View>
-            </Pressable>
-          </Modal>
+
+              <Pressable
+                style={[
+                  styles.postButton,
+                  { backgroundColor: Colors.primary },
+                  (!askTitle.trim() || !askDescription.trim() || isSubmitting) && { opacity: 0.5 },
+                ]}
+                onPress={handleSubmitQuestion}
+                disabled={!askTitle.trim() || !askDescription.trim() || isSubmitting}
+              >
+                {isSubmitting ? (
+                  <ActivityIndicator color="#FFF" size="small" />
+                ) : (
+                  <Text style={styles.postButtonText}>Post Question</Text>
+                )}
+              </Pressable>
+            </ScrollView>
+          </View>
         </View>
       </Modal>
     </View>
   );
 }
 
-const s = StyleSheet.create({
-  container: { flex: 1, backgroundColor: BG },
+const styles = StyleSheet.create({
+  container: { flex: 1 },
   header: {
-    backgroundColor: '#fff', paddingHorizontal: 16, paddingBottom: 10,
-    shadowColor: '#000', shadowOffset: { width: 0, height: 1 }, shadowOpacity: 0.06, shadowRadius: 4, elevation: 3, zIndex: 10,
+    borderBottomWidth: 1,
+    paddingBottom: 8,
   },
-  headerTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  title: { fontFamily: 'Inter_700Bold', fontSize: 22, color: '#111827' },
-  askBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 16, paddingVertical: 9, borderRadius: 20 },
-  askBtnText: { color: '#fff', fontFamily: 'Inter_700Bold', fontSize: 14 },
-  sortPill: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20 },
-  sortPillText: { fontFamily: 'Inter_600SemiBold', fontSize: 12 },
-  catScroll: { backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#F3F4F6', maxHeight: 58, flexGrow: 0 },
-  catFilterPill: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 24, borderWidth: 1 },
-  catFilterText: { fontFamily: 'Inter_600SemiBold', fontSize: 13 },
-  loadingWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  card: { backgroundColor: '#fff', paddingHorizontal: 16, paddingVertical: 14, marginHorizontal: 0 },
-  cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 10 },
-  authorAvatar: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
-  authorAvatarText: { color: '#fff', fontFamily: 'Inter_700Bold', fontSize: 15 },
-  authorName: { fontFamily: 'Inter_700Bold', fontSize: 14, color: '#111827' },
-  helpfulBadge: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: 20 },
-  helpfulText: { fontFamily: 'Inter_600SemiBold', fontSize: 10 },
-  metaText: { fontFamily: 'Inter_400Regular', fontSize: 12, color: '#9CA3AF' },
-  catPill: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 20, marginBottom: 8 },
-  catDot: { width: 7, height: 7, borderRadius: 4 },
-  catPillText: { fontFamily: 'Inter_700Bold', fontSize: 11 },
-  qTitle: { fontFamily: 'Inter_700Bold', fontSize: 15, color: '#111827', lineHeight: 22, marginBottom: 4 },
-  qDesc: { fontFamily: 'Inter_400Regular', fontSize: 13, color: '#6B7280', lineHeight: 20, marginBottom: 8 },
-  qImage: { width: '100%', height: 160, borderRadius: 12, marginBottom: 10 },
-  cardFooter: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 8, borderTopWidth: 1, borderTopColor: '#F9FAFB' },
-  footerAction: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  footerCount: { fontFamily: 'Inter_500Medium', fontSize: 13, color: '#9CA3AF' },
-  answerBtn: { marginLeft: 'auto', paddingHorizontal: 14, paddingVertical: 6, borderRadius: 20 },
-  answerBtnText: { fontFamily: 'Inter_700Bold', fontSize: 13 },
-  emptyWrap: { alignItems: 'center', paddingTop: 80, paddingHorizontal: 32, gap: 10 },
-  emptyTitle: { fontFamily: 'Inter_700Bold', fontSize: 18, color: '#374151' },
-  emptySub: { fontFamily: 'Inter_400Regular', fontSize: 14, color: '#9CA3AF', textAlign: 'center' },
-  emptyBtn: { paddingHorizontal: 28, paddingVertical: 14, borderRadius: 24, marginTop: 8 },
-  emptyBtnText: { color: '#fff', fontFamily: 'Inter_700Bold', fontSize: 15 },
-  // Modal
-  modalWrap: { flex: 1, backgroundColor: '#fff' },
-  modalHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: '#F3F4F6' },
-  modalCancel: { fontFamily: 'Inter_500Medium', fontSize: 15 },
-  modalTitle: { fontFamily: 'Inter_700Bold', fontSize: 16, color: '#111827' },
-  modalPost: { paddingHorizontal: 18, paddingVertical: 9, borderRadius: 20 },
-  modalPostText: { color: '#fff', fontFamily: 'Inter_700Bold', fontSize: 14 },
-  modalScroll: { flex: 1 },
-  fieldRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: '#F3F4F6' },
-  fieldLabel: { fontFamily: 'Inter_500Medium', fontSize: 14, color: '#374151' },
-  fieldValue: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  fieldValueText: { fontFamily: 'Inter_600SemiBold', fontSize: 14, color: BLUE },
-  titleInput: { fontFamily: 'Inter_600SemiBold', fontSize: 18, color: '#111827', paddingHorizontal: 16, paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: '#F3F4F6', minHeight: 60 },
-  descInput: { fontFamily: 'Inter_400Regular', fontSize: 15, color: '#111827', paddingHorizontal: 16, paddingVertical: 16, minHeight: 120, borderBottomWidth: 1, borderBottomColor: '#F3F4F6' },
-  previewImg: { width: '100%', height: 180, borderRadius: 12, marginVertical: 8 },
-  removeImgBtn: { position: 'absolute', top: 16, right: 8, width: 26, height: 26, borderRadius: 13, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center' },
-  aiCard: { margin: 16, borderRadius: 16, padding: 16, borderWidth: 1 },
-  aiLabel: { fontFamily: 'Inter_700Bold', fontSize: 14 },
-  aiAnswer: { fontFamily: 'Inter_400Regular', fontSize: 14, color: '#374151', lineHeight: 22 },
-  modalActions: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 12, borderTopWidth: 1, borderTopColor: '#F3F4F6', gap: 12 },
-  modalActionBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 20, borderWidth: 1, borderColor: '#E5E7EB' },
-  modalActionText: { fontFamily: 'Inter_600SemiBold', fontSize: 13, color: '#6B7280' },
-  pickerBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-  pickerSheet: { backgroundColor: '#fff', borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingBottom: 32 },
-  pickerTitle: { fontFamily: 'Inter_700Bold', fontSize: 16, color: '#111827', padding: 20, borderBottomWidth: 1, borderBottomColor: '#F3F4F6' },
-  pickerItem: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 16, borderBottomWidth: 1, borderBottomColor: '#F9FAFB' },
-  pickerItemText: { fontFamily: 'Inter_500Medium', fontSize: 15 },
+  headerTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingBottom: 12,
+  },
+  backButton: { padding: 4 },
+  headerTitle: {
+    fontSize: 20,
+    fontFamily: 'Inter_700Bold',
+  },
+  askButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 20,
+    gap: 4,
+  },
+  askButtonText: {
+    color: '#FFF',
+    fontSize: 14,
+    fontFamily: 'Inter_600SemiBold',
+  },
+  chipRow: {
+    paddingHorizontal: 16,
+    gap: 8,
+    paddingBottom: 10,
+  },
+  chip: {
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 20,
+  },
+  chipText: {
+    fontSize: 13,
+    fontFamily: 'Inter_500Medium',
+  },
+  sortRow: {
+    flexDirection: 'row',
+    paddingHorizontal: 16,
+    gap: 16,
+  },
+  sortOption: {
+    paddingVertical: 4,
+  },
+  sortOptionActive: {
+    borderBottomWidth: 2,
+    borderBottomColor: Colors.primary,
+  },
+  sortOptionText: {
+    fontSize: 13,
+    fontFamily: 'Inter_500Medium',
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  emptyContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 40,
+    gap: 12,
+  },
+  emptyTitle: {
+    fontSize: 18,
+    fontFamily: 'Inter_600SemiBold',
+    marginTop: 8,
+  },
+  emptySubtitle: {
+    fontSize: 14,
+    fontFamily: 'Inter_400Regular',
+    textAlign: 'center',
+  },
+  emptyAskButton: {
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    borderRadius: 12,
+    marginTop: 8,
+  },
+  emptyAskButtonText: {
+    color: '#FFF',
+    fontSize: 15,
+    fontFamily: 'Inter_600SemiBold',
+  },
+  questionCard: {
+    marginHorizontal: 16,
+    marginBottom: 12,
+    borderRadius: 14,
+    borderWidth: 1,
+    padding: 16,
+  },
+  questionHeader: {
+    flexDirection: 'row',
+    gap: 10,
+    marginBottom: 10,
+  },
+  avatarCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarLetter: {
+    fontSize: 15,
+    fontFamily: 'Inter_600SemiBold',
+  },
+  questionMeta: {
+    flex: 1,
+    gap: 4,
+  },
+  authorName: {
+    fontSize: 13,
+    fontFamily: 'Inter_600SemiBold',
+  },
+  metaRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+    alignItems: 'center',
+  },
+  communityBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 10,
+  },
+  communityBadgeText: {
+    fontSize: 11,
+    fontFamily: 'Inter_600SemiBold',
+  },
+  categoryBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 10,
+  },
+  categoryBadgeText: {
+    fontSize: 11,
+    fontFamily: 'Inter_500Medium',
+  },
+  solvedBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 10,
+  },
+  solvedText: {
+    fontSize: 11,
+    fontFamily: 'Inter_600SemiBold',
+  },
+  questionTitle: {
+    fontSize: 15,
+    fontFamily: 'Inter_600SemiBold',
+    lineHeight: 20,
+    marginBottom: 4,
+  },
+  questionDesc: {
+    fontSize: 13,
+    fontFamily: 'Inter_400Regular',
+    lineHeight: 18,
+    marginBottom: 12,
+  },
+  questionFooter: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  footerLeft: {
+    flexDirection: 'row',
+    gap: 16,
+  },
+  footerAction: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  footerCount: {
+    fontSize: 12,
+    fontFamily: 'Inter_500Medium',
+  },
+  footerRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  timeAgo: {
+    fontSize: 12,
+    fontFamily: 'Inter_400Regular',
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'flex-end',
+  },
+  modalContent: {
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    paddingBottom: Platform.OS === 'web' ? 34 : 40,
+    maxHeight: '85%',
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontFamily: 'Inter_700Bold',
+  },
+  modalInput: {
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    fontSize: 15,
+    fontFamily: 'Inter_400Regular',
+    marginBottom: 12,
+  },
+  modalTextArea: {
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    fontSize: 15,
+    fontFamily: 'Inter_400Regular',
+    marginBottom: 12,
+    minHeight: 100,
+  },
+  pickerButton: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    marginBottom: 12,
+  },
+  pickerText: {
+    fontSize: 15,
+    fontFamily: 'Inter_400Regular',
+  },
+  pickerDropdown: {
+    borderWidth: 1,
+    borderRadius: 12,
+    marginTop: -8,
+    marginBottom: 12,
+    overflow: 'hidden',
+  },
+  pickerOption: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  pickerOptionText: {
+    fontSize: 14,
+    fontFamily: 'Inter_500Medium',
+  },
+  anonymousRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 20,
+    paddingHorizontal: 4,
+  },
+  anonymousLabel: {
+    fontSize: 15,
+    fontFamily: 'Inter_500Medium',
+  },
+  anonymousDesc: {
+    fontSize: 12,
+    fontFamily: 'Inter_400Regular',
+    marginTop: 2,
+  },
+  postButton: {
+    borderRadius: 12,
+    paddingVertical: 16,
+    alignItems: 'center',
+  },
+  postButtonText: {
+    color: '#FFF',
+    fontSize: 16,
+    fontFamily: 'Inter_600SemiBold',
+  },
+  aiSuggestBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    borderWidth: 1,
+    marginBottom: 12,
+  },
+  aiSuggestText: {
+    fontSize: 14,
+    fontFamily: 'Inter_600SemiBold',
+  },
+  aiAnswerBox: {
+    borderRadius: 12,
+    borderWidth: 1,
+    padding: 14,
+    marginBottom: 12,
+    gap: 8,
+  },
+  aiAnswerHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  aiAnswerLabel: {
+    fontSize: 13,
+    fontFamily: 'Inter_700Bold',
+  },
+  aiAnswerText: {
+    fontSize: 14,
+    fontFamily: 'Inter_400Regular',
+    lineHeight: 21,
+  },
+  aiAnswerHint: {
+    fontSize: 12,
+    fontFamily: 'Inter_400Regular',
+    fontStyle: 'italic',
+    marginTop: 2,
+  },
+  authorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexWrap: 'wrap',
+  },
+  repBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 8,
+  },
+  repText: {
+    fontSize: 10,
+    fontFamily: 'Inter_600SemiBold',
+  },
+  helpfulBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 8,
+  },
+  helpfulText: {
+    fontSize: 10,
+    fontFamily: 'Inter_600SemiBold',
+  },
+  questionImage: {
+    width: '100%',
+    height: 160,
+    borderRadius: 10,
+    marginBottom: 12,
+  },
+  imagePickerBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    marginBottom: 12,
+  },
+  imagePickerText: {
+    fontSize: 14,
+    fontFamily: 'Inter_500Medium',
+  },
+  imagePreviewWrap: {
+    marginBottom: 12,
+    position: 'relative',
+  },
+  imagePreview: {
+    width: '100%',
+    height: 140,
+    borderRadius: 10,
+  },
+  imageRemoveBtn: {
+    position: 'absolute',
+    top: 6,
+    right: 6,
+  },
 });

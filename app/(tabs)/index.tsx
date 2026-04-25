@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useRef, useEffect, useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -8,28 +8,41 @@ import {
   Platform,
   FlatList,
   RefreshControl,
+  Animated as RNAnimated,
+  Modal,
+  Image,
 } from 'react-native';
-import { Image } from 'expo-image';
-import { Feather, Ionicons } from '@expo/vector-icons';
+import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useTheme } from '@/lib/theme';
 import { useApp } from '@/lib/store';
+import { VENDORS } from '@/lib/data';
+import { CategoryGrid } from '@/components/CategoryGrid';
+import { VendorCard } from '@/components/VendorCard';
 import Colors from '@/constants/colors';
 import { getApiUrl, getAuthToken } from '@/lib/query-client';
-
-const BLUE = '#1877F2';
-const BG = '#F0F2F5';
-const CARD = '#FFFFFF';
+import { COMMUNITY_GROUPS } from '@/lib/data';
 
 interface CommunityEvent {
   id: number;
   title: string;
+  description: string | null;
   date: string;
   location: string | null;
+  organizerName: string | null;
   price: number | null;
+  category: string | null;
+  communityId: string | null;
   maxCapacity: number | null;
   ticketsSold: number | null;
+}
+
+interface SubscriptionInfo {
+  tier: 'basic' | 'pro' | 'premium';
+  status: 'active' | 'canceled' | 'past_due' | 'trialing';
 }
 
 interface CommunityQuestion {
@@ -38,486 +51,701 @@ interface CommunityQuestion {
   body: string;
   category: string | null;
   authorName: string;
-  authorAvatar?: string | null;
   upvoteCount: number;
   replyCount: number;
   createdAt: string;
-  communityName?: string | null;
+  feedReason?: string | null;
 }
 
-interface VendorSpotlight {
-  userId: string;
+interface VendorAnnouncement {
+  id: number;
+  vendorId: string;
+  title: string;
+  body: string;
+  type: string;
   businessName: string | null;
-  services: string[] | null;
   photoUrl: string | null;
-  rating: number | null;
-  reviewCount: number | null;
-  userName: string;
-  userAvatar: string | null;
-  communities: Array<{ id: string; name: string }>;
-  subscriptionTier: string | null;
+  imageUrl: string | null;
+  ctaType: string | null;
+  createdAt: string;
 }
 
-function timeAgo(dateStr: string): string {
-  const diff = Date.now() - new Date(dateStr).getTime();
+const HEADER_WORDS = ['your community', 'your culture', 'your language'];
+
+
+function getTimeAgo(dateStr: string): string {
+  const now = Date.now();
+  const diff = now - new Date(dateStr).getTime();
   const mins = Math.floor(diff / 60000);
   if (mins < 1) return 'just now';
-  if (mins < 60) return `${mins}m`;
+  if (mins < 60) return `${mins}m ago`;
   const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h`;
+  if (hrs < 24) return `${hrs}h ago`;
   const days = Math.floor(hrs / 24);
-  if (days < 7) return `${days}d`;
-  return `${Math.floor(days / 7)}w`;
+  if (days < 7) return `${days}d ago`;
+  return `${Math.floor(days / 7)}w ago`;
+}
+
+function UpgradeModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  const theme = useTheme();
+  const insets = useSafeAreaInsets();
+  return (
+    <Modal visible={visible} animationType="slide" presentationStyle="formSheet" transparent onRequestClose={onClose}>
+      <View style={uStyles.overlay}>
+        <Pressable style={uStyles.backdrop} onPress={onClose} />
+        <View style={[uStyles.sheet, { backgroundColor: theme.surface, paddingBottom: insets.bottom + 24 }]}>
+          <View style={uStyles.handle} />
+          <LinearGradient colors={[Colors.primary + '20', Colors.accent + '10']} style={uStyles.iconWrap}>
+            <MaterialCommunityIcons name="calendar-star" size={40} color={Colors.primary} />
+          </LinearGradient>
+          <Text style={[uStyles.title, { color: theme.text }]}>Post Community Events</Text>
+          <Text style={[uStyles.body, { color: theme.textSecondary }]}>
+            Upgrade to a Pro or Premium subscription to host and promote events within your diaspora community.
+          </Text>
+          <View style={uStyles.perks}>
+            {['Post unlimited events', 'Community-targeted visibility', 'Ticket sales with 92% payout', 'Attendee tracking & check-in'].map(p => (
+              <View key={p} style={uStyles.perkRow}>
+                <Feather name="check-circle" size={16} color={Colors.success} />
+                <Text style={[uStyles.perkText, { color: theme.text }]}>{p}</Text>
+              </View>
+            ))}
+          </View>
+          <Pressable
+            style={[uStyles.upgradeBtn, { backgroundColor: Colors.primary }]}
+            onPress={() => { onClose(); router.push('/vendor/dashboard'); }}
+          >
+            <Text style={uStyles.upgradeBtnText}>Upgrade Subscription</Text>
+          </Pressable>
+          <Pressable onPress={onClose} style={{ marginTop: 12 }}>
+            <Text style={[uStyles.notNow, { color: theme.textTertiary }]}>Not now</Text>
+          </Pressable>
+        </View>
+      </View>
+    </Modal>
+  );
 }
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
+  const theme = useTheme();
   const { isAuthenticated, currentUser } = useApp();
-  const webTop = Platform.OS === 'web' ? 67 : 0;
-
+  const [headerWordIndex, setHeaderWordIndex] = useState(0);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [events, setEvents] = useState<CommunityEvent[]>([]);
-  const [questions, setQuestions] = useState<CommunityQuestion[]>([]);
-  const [vendors, setVendors] = useState<VendorSpotlight[]>([]);
+  const [upcomingEvents, setUpcomingEvents] = useState<CommunityEvent[]>([]);
+  const [recentQuestions, setRecentQuestions] = useState<CommunityQuestion[]>([]);
+  const [announcements, setAnnouncements] = useState<VendorAnnouncement[]>([]);
+  const [subscription, setSubscription] = useState<SubscriptionInfo | null>(null);
+  const [showUpgrade, setShowUpgrade] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
+  const headerWordFade = useRef(new RNAnimated.Value(1)).current;
 
-  const fetchData = useCallback(async () => {
-    const base = getApiUrl();
-    const token = await getAuthToken();
-    const headers = token ? { Authorization: `Bearer ${token}` } : {};
+  const hasPaidSub = subscription?.status === 'active' && (subscription.tier === 'pro' || subscription.tier === 'premium');
 
-    await Promise.allSettled([
-      (async () => {
-        try {
-          const res = await fetch(new URL('/api/events', base).toString(), { headers });
-          if (res.ok) {
-            const j = await res.json();
-            if (j?.events) setEvents(j.events.slice(0, 6));
-          }
-        } catch {}
-      })(),
-      (async () => {
-        try {
-          const url = token
-            ? new URL('/api/community/questions/personalized', base)
-            : new URL('/api/community/questions?sort=recent', base);
-          const res = await fetch(url.toString(), { headers });
-          if (res.ok) {
-            const j = await res.json();
-            if (Array.isArray(j)) setQuestions(j.slice(0, 5));
-          }
-        } catch {}
-      })(),
-      (async () => {
-        try {
-          const res = await fetch(new URL('/api/vendors?sort=highest_rated&limit=4', base).toString(), { headers });
-          if (res.ok) {
-            const j = await res.json();
-            if (j?.vendors) setVendors(j.vendors.slice(0, 4));
-          }
-        } catch {}
-      })(),
-      (async () => {
-        if (!token) return;
-        try {
-          const res = await fetch(new URL('/api/messages/unread-count', base).toString(), { headers });
-          if (res.ok) { const j = await res.json(); setUnreadCount(j.count || 0); }
-        } catch {}
-      })(),
-    ]);
+  const fetchEvents = useCallback(async () => {
+    try {
+      const base = getApiUrl();
+      const url = new URL('/api/events', base);
+      const token = await getAuthToken();
+      const res = await fetch(url.toString(), {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (res.ok) {
+        const json = await res.json();
+        if (json?.events) setUpcomingEvents(json.events);
+      }
+    } catch {}
   }, []);
 
-  useEffect(() => { fetchData(); }, [fetchData]);
+  const fetchQuestions = useCallback(async () => {
+    try {
+      const base = getApiUrl();
+      const token = await getAuthToken();
+      if (token) {
+        const url = new URL('/api/community/questions/personalized', base);
+        const res = await globalThis.fetch(url.toString(), {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (res.ok) {
+          const json = await res.json();
+          if (Array.isArray(json)) setRecentQuestions(json.slice(0, 5));
+        }
+      } else {
+        const url = new URL('/api/community/questions?sort=recent', base);
+        const res = await globalThis.fetch(url.toString());
+        if (res.ok) {
+          const json = await res.json();
+          if (Array.isArray(json)) setRecentQuestions(json.slice(0, 5));
+        }
+      }
+    } catch {}
+  }, []);
+
+  const fetchAnnouncements = useCallback(async () => {
+    try {
+      const base = getApiUrl();
+      const url = new URL('/api/vendor/announcements', base);
+      const res = await fetch(url.toString());
+      if (res.ok) {
+        const json = await res.json();
+        if (Array.isArray(json)) setAnnouncements(json.slice(0, 5));
+      }
+    } catch {}
+  }, []);
 
   const handleRefresh = useCallback(() => {
     if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setIsRefreshing(true);
-    fetchData().finally(() => setIsRefreshing(false));
-  }, [fetchData]);
+    Promise.all([fetchEvents(), fetchQuestions(), fetchAnnouncements()]).finally(() => setIsRefreshing(false));
+  }, [fetchEvents, fetchQuestions, fetchAnnouncements]);
 
-  const avatarUrl = currentUser?.avatarUrl;
-  const userName = currentUser?.name || 'You';
+  const webTopInset = Platform.OS === 'web' ? 67 : 0;
 
-  const renderEventCard = ({ item }: { item: CommunityEvent }) => {
-    const date = new Date(item.date);
-    const month = date.toLocaleDateString('en-CA', { month: 'short' }).toUpperCase();
-    const day = date.getDate();
-    const isFree = !item.price || item.price === 0;
-    const spotsLeft = item.maxCapacity ? item.maxCapacity - (item.ticketsSold || 0) : null;
-    const COVER_IMGS = [
-      'https://images.unsplash.com/photo-1489392191049-fc10c97e64b9?w=400&q=80',
-      'https://images.unsplash.com/photo-1604329760661-e71dc83f8f26?w=400&q=80',
-      'https://images.unsplash.com/photo-1533174072545-7a4b6ad7a6c3?w=400&q=80',
-    ];
-    const img = COVER_IMGS[item.id % COVER_IMGS.length];
-    return (
-      <Pressable style={s.eventCard} onPress={() => router.push(`/events/${item.id}`)}>
-        <View style={s.eventImgWrap}>
-          <Image source={{ uri: img }} style={s.eventImg} contentFit="cover" />
-          <View style={[s.eventPriceBadge, { backgroundColor: isFree ? '#22C55E' : BLUE }]}>
-            <Text style={s.eventPriceText}>{isFree ? 'FREE' : `$${item.price}`}</Text>
-          </View>
-        </View>
-        <View style={s.eventInfo}>
-          <View style={[s.eventDateBadge, { backgroundColor: BLUE + '12' }]}>
-            <Text style={[s.eventDateMonth, { color: BLUE }]}>{month}</Text>
-            <Text style={[s.eventDateDay, { color: BLUE }]}>{day}</Text>
-          </View>
-          <Text style={s.eventTitle} numberOfLines={2}>{item.title}</Text>
-          {item.location && (
-            <View style={s.eventLocRow}>
-              <Feather name="map-pin" size={10} color="#9CA3AF" />
-              <Text style={s.eventLoc} numberOfLines={1}>{item.location}</Text>
-            </View>
-          )}
-          {spotsLeft !== null && spotsLeft <= 10 && (
-            <Text style={s.eventSpots}>{spotsLeft} spots left</Text>
-          )}
-        </View>
-      </Pressable>
-    );
+  useEffect(() => {
+    const interval = setInterval(() => {
+      RNAnimated.timing(headerWordFade, { toValue: 0, duration: 250, useNativeDriver: true }).start(() => {
+        setHeaderWordIndex(prev => (prev + 1) % HEADER_WORDS.length);
+        RNAnimated.timing(headerWordFade, { toValue: 1, duration: 250, useNativeDriver: true }).start();
+      });
+    }, 2500);
+    return () => clearInterval(interval);
+  }, []);
+
+  useEffect(() => { fetchEvents(); fetchQuestions(); fetchAnnouncements(); }, [fetchEvents, fetchQuestions, fetchAnnouncements]);
+
+  useEffect(() => {
+    const fetchSub = async () => {
+      try {
+        const token = await getAuthToken();
+        if (!token) return;
+        const base = getApiUrl();
+        const url = new URL('/api/subscription', base);
+        const res = await fetch(url.toString(), { headers: { Authorization: `Bearer ${token}` } });
+        if (res.ok) {
+          const json = await res.json();
+          if (json?.subscription) setSubscription(json.subscription);
+        }
+      } catch {}
+    };
+    fetchSub();
+  }, []);
+
+  const userId = currentUser ? currentUser.id : null;
+
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const fetchUnread = async () => {
+      try {
+        const token = await getAuthToken();
+        if (!token) return;
+        const base = getApiUrl();
+        const dmRes = await globalThis.fetch(new URL('/api/dm/conversations', base).toString(), {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        let total = 0;
+        if (dmRes.ok) {
+          const data = await dmRes.json();
+          total += (data.conversations || []).reduce((sum: number, c: any) => sum + (c.unreadCount || 0), 0);
+        }
+        setUnreadCount(total);
+      } catch {}
+    };
+    fetchUnread();
+    const interval = setInterval(fetchUnread, 30000);
+    return () => clearInterval(interval);
+  }, [isAuthenticated, userId]);
+
+  const topProfessionals = [...VENDORS].sort((a, b) => b.rating - a.rating).slice(0, 5);
+
+  const handleCategoryPress = (name: string) => {
+    router.push({ pathname: '/(tabs)/search', params: { category: name } });
   };
 
-  const renderQuestion = (q: CommunityQuestion) => (
-    <Pressable key={q.id} style={s.pulseCard} onPress={() => router.push(`/community/${q.id}`)}>
-      <View style={s.pulseHeader}>
-        <View style={[s.pulseAvatar, { backgroundColor: BLUE }]}>
-          <Text style={s.pulseAvatarText}>{(q.authorName || 'A')[0].toUpperCase()}</Text>
-        </View>
-        <View style={{ flex: 1 }}>
-          <Text style={s.pulseName}>{q.authorName}</Text>
-          {q.communityName && <Text style={s.pulseCommunity}>{q.communityName} · {timeAgo(q.createdAt)}</Text>}
-        </View>
-        <Text style={s.pulseTime}>{timeAgo(q.createdAt)}</Text>
-      </View>
-      <Text style={s.pulseQuestion} numberOfLines={2}>{q.title}</Text>
-      <View style={s.pulseFooter}>
-        <Text style={s.pulseAnswers}>{q.replyCount} {q.replyCount === 1 ? 'answer' : 'answers'}</Text>
-        <View style={[s.answerBtn, { backgroundColor: BLUE + '12' }]}>
-          <Text style={[s.answerBtnText, { color: BLUE }]}>Answer</Text>
-        </View>
-      </View>
-    </Pressable>
-  );
+  const handleAddEvent = () => {
+    if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    if (hasPaidSub) {
+      router.push('/events/create');
+    } else {
+      setShowUpgrade(true);
+    }
+  };
 
   return (
-    <View style={[s.container, { backgroundColor: BG }]}>
-      {/* ── STICKY HEADER ── */}
-      <View style={[s.header, { paddingTop: insets.top + webTop + 8 }]}>
-        <Text style={s.logo}>VillaGo</Text>
-        <Pressable style={s.searchBar} onPress={() => router.push('/(tabs)/search')}>
-          <Feather name="search" size={15} color="#9CA3AF" />
-          <Text style={s.searchPlaceholder}>Search communities, vendors…</Text>
-        </Pressable>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Pressable style={s.iconBtn} onPress={() => router.push('/(tabs)/messages')}>
-            <Ionicons name="notifications-outline" size={20} color="#374151" />
-            {unreadCount > 0 && (
-              <View style={s.notifBadge}>
-                <Text style={s.notifBadgeText}>{unreadCount > 9 ? '9+' : unreadCount}</Text>
-              </View>
-            )}
-          </Pressable>
-          <Pressable onPress={() => router.push('/(tabs)/profile')}>
-            {avatarUrl ? (
-              <Image source={{ uri: avatarUrl }} style={s.headerAvatar} contentFit="cover" />
-            ) : (
-              <View style={[s.headerAvatar, { backgroundColor: BLUE, alignItems: 'center', justifyContent: 'center' }]}>
-                <Text style={{ color: '#fff', fontFamily: 'Inter_700Bold', fontSize: 14 }}>{(userName[0] || 'V').toUpperCase()}</Text>
-              </View>
-            )}
-          </Pressable>
+    <View style={[styles.container, { backgroundColor: theme.background }]}>
+      <View style={[styles.header, { paddingTop: insets.top + webTopInset + 8, backgroundColor: theme.surface, borderBottomColor: theme.border }]}>
+        <View style={styles.headerLeft}>
+          <Text style={styles.logoText}>VillaGo</Text>
+          <RNAnimated.Text style={[styles.headerTitle, { color: theme.textSecondary, opacity: headerWordFade }]}>{HEADER_WORDS[headerWordIndex]}</RNAnimated.Text>
         </View>
+        <Pressable
+          style={[styles.headerIcon, { backgroundColor: unreadCount > 0 ? Colors.primary + '15' : theme.surfaceSecondary }]}
+          onPress={() => {
+            if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            router.push('/(tabs)/messages');
+          }}
+        >
+          <Feather name="bell" size={20} color={unreadCount > 0 ? Colors.primary : theme.textSecondary} />
+          {unreadCount > 0 && (
+            <View style={styles.bellBadge}>
+              <Text style={styles.bellBadgeText}>{unreadCount > 9 ? '9+' : unreadCount}</Text>
+            </View>
+          )}
+        </Pressable>
+      </View>
+
+      <View style={[styles.topSearchWrap, { backgroundColor: theme.background }]}>
+        <Pressable
+          style={[styles.searchBar, { backgroundColor: theme.isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.06)', borderColor: theme.isDark ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.08)' }]}
+          onPress={() => {
+            if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            router.push('/chat');
+          }}
+        >
+          <Feather name="message-circle" size={18} color={theme.textTertiary} />
+          <Text style={[styles.searchPlaceholder, { color: theme.textTertiary }]}>Ask VillaGo AI anything...</Text>
+        </Pressable>
       </View>
 
       <ScrollView
-        style={{ flex: 1 }}
+        style={styles.scroll}
+        contentContainerStyle={{ paddingBottom: 100 }}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} tintColor={BLUE} />}
-        contentContainerStyle={{ paddingBottom: insets.bottom + (Platform.OS === 'web' ? 34 : 0) + 90 }}
+        refreshControl={
+          <RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} tintColor={Colors.primary} colors={[Colors.primary]} />
+        }
       >
-        {/* ── POST COMPOSER ── */}
-        <View style={[s.card, { marginTop: 8 }]}>
-          <View style={s.composerRow}>
-            {avatarUrl ? (
-              <Image source={{ uri: avatarUrl }} style={s.composerAvatar} contentFit="cover" />
-            ) : (
-              <View style={[s.composerAvatar, { backgroundColor: BLUE, alignItems: 'center', justifyContent: 'center' }]}>
-                <Text style={{ color: '#fff', fontFamily: 'Inter_700Bold', fontSize: 16 }}>{(userName[0] || 'V').toUpperCase()}</Text>
-              </View>
+
+        <View style={[styles.sectionHeader, { marginTop: 16 }]}>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>Community Events</Text>
+          <View style={styles.eventActions}>
+            {isAuthenticated && (
+              <Pressable onPress={() => router.push('/events/tickets')} style={styles.myEventsLink}>
+                <Text style={[styles.seeAll, { marginRight: 8 }]}>My Tickets</Text>
+              </Pressable>
             )}
-            <Pressable
-              style={s.composerInput}
-              onPress={() => isAuthenticated ? router.push('/community') : router.push('/auth/login')}
-            >
-              <Text style={s.composerPlaceholder}>Share with your community…</Text>
-            </Pressable>
-          </View>
-          <View style={s.composerActions}>
-            <Pressable style={s.composerAction} onPress={() => router.push('/events/create')}>
-              <Ionicons name="calendar-outline" size={18} color={BLUE} />
-              <Text style={s.composerActionLabel}>Event</Text>
-            </Pressable>
-            <Pressable style={s.composerAction} onPress={() => router.push('/(tabs)/search')}>
-              <Feather name="briefcase" size={17} color="#F7B928" />
-              <Text style={s.composerActionLabel}>Service</Text>
-            </Pressable>
-            <Pressable style={s.composerAction} onPress={() => router.push('/(tabs)/community')}>
-              <Ionicons name="help-circle-outline" size={18} color="#E91E8C" />
-              <Text style={s.composerActionLabel}>Question</Text>
+            {hasPaidSub && (
+              <Pressable onPress={() => router.push('/events/mine')} style={styles.myEventsLink}>
+                <Text style={[styles.seeAll, { marginRight: 8 }]}>My Events</Text>
+              </Pressable>
+            )}
+            <Pressable onPress={handleAddEvent} style={[styles.addEventBtn, { backgroundColor: Colors.primary + '15', borderColor: Colors.primary + '30' }]}>
+              <Feather name="plus" size={14} color={Colors.primary} />
+              <Text style={[styles.addEventText, { color: Colors.primary }]}>Host</Text>
             </Pressable>
           </View>
         </View>
 
-        {/* ── EVENTS CAROUSEL ── */}
-        <View style={[s.card, { marginTop: 8, paddingHorizontal: 0 }]}>
-          <View style={[s.sectionHeader, { paddingHorizontal: 16 }]}>
-            <Text style={s.sectionTitle}>Events in your communities</Text>
-            <Pressable onPress={() => router.push('/events/mine')}>
-              <Text style={[s.seeAll, { color: BLUE }]}>See all</Text>
-            </Pressable>
-          </View>
-          {events.length > 0 ? (
-            <FlatList
-              data={events}
-              renderItem={renderEventCard}
-              keyExtractor={e => e.id.toString()}
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={{ paddingHorizontal: 16, gap: 12, paddingBottom: 4 }}
-              scrollEnabled={events.length > 1}
-            />
-          ) : (
-            <View style={s.emptySection}>
-              <Feather name="calendar" size={28} color="#D1D5DB" />
-              <Text style={s.emptyText}>No upcoming events yet</Text>
-              <Pressable onPress={() => router.push('/events/create')}>
-                <Text style={[s.emptyAction, { color: BLUE }]}>Host the first one →</Text>
-              </Pressable>
-            </View>
-          )}
-        </View>
-
-        {/* ── VENDOR SPOTLIGHT ── */}
-        {vendors.length > 0 && (
-          <View style={[s.card, { marginTop: 8 }]}>
-            <View style={s.sectionHeader}>
-              <View>
-                <Text style={s.sectionTitle}>Trusted in your community</Text>
-                <Text style={s.sectionSub}>Verified by community members</Text>
-              </View>
-              <Pressable onPress={() => router.push('/(tabs)/search')}>
-                <Text style={[s.seeAll, { color: BLUE }]}>Explore</Text>
-              </Pressable>
-            </View>
-            {vendors.map((v) => {
-              const displayName = v.businessName || v.userName;
-              const role = v.services?.[0] || 'Professional';
-              const rating = v.rating ? v.rating.toFixed(1) : null;
+        {upcomingEvents.length === 0 ? (
+          <Pressable
+            onPress={handleAddEvent}
+            style={[styles.emptyEvents, { backgroundColor: theme.surfaceSecondary, borderColor: theme.border }]}
+          >
+            <MaterialCommunityIcons name="calendar-plus" size={32} color={Colors.primary + '80'} />
+            <Text style={[styles.emptyEventsTitle, { color: theme.text }]}>No upcoming events yet</Text>
+            <Text style={[styles.emptyEventsBody, { color: theme.textSecondary }]}>
+              {hasPaidSub ? 'Be the first to host an event for your community.' : 'Upgrade to Pro to host community events.'}
+            </Text>
+          </Pressable>
+        ) : (
+          <FlatList
+            data={upcomingEvents}
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.horizontalList}
+            keyExtractor={item => item.id.toString()}
+            renderItem={({ item }) => {
+              const date = new Date(item.date);
+              const month = date.toLocaleDateString('en-CA', { month: 'short' }).toUpperCase();
+              const day = date.getDate();
+              const isFree = !item.price || item.price === 0;
+              const spotsInfo = item.maxCapacity ? `${item.maxCapacity - (item.ticketsSold || 0)} left` : null;
               return (
                 <Pressable
-                  key={v.userId}
-                  style={s.vendorRow}
-                  onPress={() => router.push(`/vendor/${v.userId}`)}
+                  style={[styles.eventCard, { backgroundColor: theme.surface, borderColor: theme.border }]}
+                  onPress={() => {
+                    if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    router.push({ pathname: '/events/[id]', params: { id: item.id } });
+                  }}
                 >
-                  <View style={s.vendorAvatarWrap}>
-                    {v.photoUrl ? (
-                      <Image source={{ uri: v.photoUrl }} style={s.vendorAvatar} contentFit="cover" />
-                    ) : (
-                      <View style={[s.vendorAvatar, { backgroundColor: BLUE, alignItems: 'center', justifyContent: 'center' }]}>
-                        <Text style={{ color: '#fff', fontFamily: 'Inter_700Bold', fontSize: 18 }}>{(displayName[0] || 'V').toUpperCase()}</Text>
+                  <View style={[styles.eventDate, { backgroundColor: Colors.primary + '12' }]}>
+                    <Text style={[styles.eventMonth, { color: Colors.primary }]}>{month}</Text>
+                    <Text style={[styles.eventDay, { color: Colors.primary }]}>{day}</Text>
+                  </View>
+                  <View style={styles.eventInfo}>
+                    <Text style={[styles.eventTitle, { color: theme.text }]} numberOfLines={2}>{item.title}</Text>
+                    {item.location && (
+                      <View style={styles.eventMeta}>
+                        <Feather name="map-pin" size={11} color={theme.textTertiary} />
+                        <Text style={[styles.eventMetaText, { color: theme.textSecondary }]} numberOfLines={1}>{item.location}</Text>
                       </View>
                     )}
-                    <View style={s.verifiedBadge}>
-                      <Feather name="check" size={8} color="#fff" />
+                    <View style={styles.eventBottom}>
+                      <View style={[styles.eventPriceBadge, { backgroundColor: isFree ? Colors.success + '15' : Colors.primary + '12' }]}>
+                        <Text style={[styles.eventPriceText, { color: isFree ? Colors.success : Colors.primary }]}>
+                          {isFree ? 'Free' : `$${item.price}`}
+                        </Text>
+                      </View>
+                      {spotsInfo && (
+                        <Text style={[styles.spotsText, { color: theme.textTertiary }]}>{spotsInfo}</Text>
+                      )}
                     </View>
                   </View>
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={s.vendorName} numberOfLines={1}>{displayName}</Text>
-                    <Text style={s.vendorRole} numberOfLines={1}>{role}</Text>
-                    {rating && (
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, marginTop: 2 }}>
-                        <Text style={s.vendorStar}>★ {rating}</Text>
-                        {v.reviewCount ? <Text style={s.vendorReviews}>({v.reviewCount} reviews)</Text> : null}
+                </Pressable>
+              );
+            }}
+          />
+        )}
+
+        {announcements.length > 0 && (
+          <View style={styles.sponsoredSection}>
+            {announcements.map((item) => (
+              <Pressable
+                key={item.id}
+                style={[styles.sponsoredCard, { borderColor: theme.border }]}
+                onPress={() => {
+                  if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  router.push({ pathname: '/vendor/[id]', params: { id: item.vendorId } });
+                }}
+              >
+                <LinearGradient
+                  colors={[Colors.primary + '08', 'transparent']}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={styles.sponsoredGradient}
+                />
+                <View style={styles.sponsoredAccent} />
+                <View style={styles.sponsoredContent}>
+                  <View style={styles.sponsoredHeader}>
+                    <View style={[styles.sponsoredAvatar, { backgroundColor: Colors.primary + '15' }]}>
+                      <Text style={styles.sponsoredAvatarText}>{item.businessName?.charAt(0)?.toUpperCase() || 'V'}</Text>
+                    </View>
+                    <View style={styles.sponsoredMeta}>
+                      <View style={styles.sponsoredNameRow}>
+                        <Text style={[styles.sponsoredBizName, { color: theme.text }]} numberOfLines={1}>{item.businessName || 'Business'}</Text>
+                        <View style={[styles.sponsoredPill, { backgroundColor: theme.isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.04)' }]}>
+                          <Text style={[styles.sponsoredPillText, { color: theme.textTertiary }]}>Sponsored</Text>
+                        </View>
+                      </View>
+                      <View style={styles.sponsoredTypeRow}>
+                        <View style={[styles.sponsoredTypeBadge, { backgroundColor: item.type === 'offer' ? Colors.success + '12' : item.type === 'promotion' ? Colors.accent + '12' : Colors.primary + '12' }]}>
+                          <Feather name={item.type === 'offer' ? 'tag' : item.type === 'promotion' ? 'trending-up' : 'info'} size={10} color={item.type === 'offer' ? Colors.success : item.type === 'promotion' ? Colors.accent : Colors.primary} />
+                          <Text style={[styles.sponsoredTypeText, { color: item.type === 'offer' ? Colors.success : item.type === 'promotion' ? Colors.accent : Colors.primary }]}>
+                            {item.type === 'offer' ? 'Special Offer' : item.type === 'promotion' ? 'Promotion' : 'Business Update'}
+                          </Text>
+                        </View>
+                      </View>
+                    </View>
+                  </View>
+                  <Text style={[styles.sponsoredTitle, { color: theme.text }]} numberOfLines={2}>{item.title}</Text>
+                  <Text style={[styles.sponsoredBody, { color: theme.textSecondary }]} numberOfLines={2}>{item.body}</Text>
+                  {item.imageUrl ? (
+                    <Image source={{ uri: item.imageUrl }} style={styles.announcementImage} />
+                  ) : null}
+                  <View style={styles.sponsoredAction}>
+                    <Text style={styles.sponsoredActionText}>
+                      {item.ctaType === 'book_now' ? 'Book Now' : item.ctaType === 'learn_more' ? 'Learn More' : item.ctaType === 'contact' ? 'Contact' : 'View Business'}
+                    </Text>
+                    <Feather name="arrow-right" size={12} color={Colors.primary} />
+                  </View>
+                </View>
+              </Pressable>
+            ))}
+          </View>
+        )}
+
+        {announcements.length === 0 && (
+          <Pressable
+            style={[styles.promoEmptyCard, { backgroundColor: theme.surfaceSecondary, borderColor: theme.border }]}
+            onPress={() => router.push('/vendor/dashboard')}
+          >
+            <View style={[styles.promoEmptyIcon, { backgroundColor: Colors.primary + '12' }]}>
+              <Feather name="briefcase" size={22} color={Colors.primary} />
+            </View>
+            <View style={styles.promoEmptyContent}>
+              <Text style={[styles.promoEmptyTitle, { color: theme.text }]}>Promote your business</Text>
+              <Text style={[styles.promoEmptySub, { color: theme.textSecondary }]}>Reach thousands in your community with a promoted listing</Text>
+            </View>
+            <Feather name="chevron-right" size={18} color={Colors.primary} />
+          </Pressable>
+        )}
+
+        <View style={styles.sectionHeader}>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>Browse Services</Text>
+        </View>
+        <CategoryGrid onCategoryPress={handleCategoryPress} />
+
+        <View style={styles.sectionHeader}>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>Top Professionals</Text>
+          <Pressable onPress={() => router.push('/(tabs)/search')}>
+            <Text style={styles.seeAll}>See all</Text>
+          </Pressable>
+        </View>
+        <FlatList
+          data={topProfessionals}
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.horizontalList}
+          scrollEnabled={topProfessionals.length > 0}
+          renderItem={({ item }) => (
+            <VendorCard vendor={item} variant="compact" onPress={() => router.push({ pathname: '/vendor/[id]', params: { id: item.id } })} />
+          )}
+          keyExtractor={item => item.id}
+        />
+
+        <View style={styles.sectionHeader}>
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>Community Pulse</Text>
+          <Pressable onPress={() => router.push('/(tabs)/community')}>
+            <Text style={styles.seeAll}>See all</Text>
+          </Pressable>
+        </View>
+        {recentQuestions.length === 0 && announcements.length === 0 ? (
+          <Pressable
+            onPress={() => router.push('/(tabs)/community')}
+            style={[styles.emptyActivity, { backgroundColor: theme.surfaceSecondary, borderColor: theme.border }]}
+          >
+            <Feather name="message-circle" size={28} color={Colors.primary + '80'} />
+            <Text style={[styles.emptyEventsTitle, { color: theme.text }]}>Join the conversation</Text>
+            <Text style={[styles.emptyEventsBody, { color: theme.textSecondary }]}>
+              Ask questions, share advice, and connect with your community.
+            </Text>
+          </Pressable>
+        ) : (
+          <View style={styles.activityList}>
+            {announcements.slice(0, 2).map((a) => {
+              const timeAgo = getTimeAgo(a.createdAt);
+              return (
+                <Pressable
+                  key={`anno-${a.id}`}
+                  style={[styles.activityCard, { backgroundColor: theme.surface, borderColor: theme.border }]}
+                  onPress={() => {
+                    if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    router.push({ pathname: '/vendor/[id]', params: { id: a.vendorId } });
+                  }}
+                >
+                  <View style={styles.activityTop}>
+                    <View style={[styles.activityAvatar, { backgroundColor: Colors.primary + '15' }]}>
+                      <Text style={styles.activityAvatarText}>{a.businessName?.charAt(0)?.toUpperCase() || 'V'}</Text>
+                    </View>
+                    <View style={styles.activityMeta}>
+                      <Text style={[styles.activityAuthor, { color: theme.text }]}>{a.businessName || 'Vendor'}</Text>
+                      <Text style={[styles.activityTime, { color: theme.textTertiary }]}>{timeAgo}</Text>
+                    </View>
+                    <View style={[styles.activityCatBadge, { backgroundColor: Colors.primary + '12' }]}>
+                      <Text style={[styles.activityCatText, { color: Colors.primary }]}>
+                        {a.type === 'offer' ? 'Offer' : a.type === 'promotion' ? 'Promo' : 'Update'}
+                      </Text>
+                    </View>
+                  </View>
+                  <Text style={[styles.activityTitle, { color: theme.text }]} numberOfLines={2}>{a.title}</Text>
+                  <Text style={[styles.activityAnnoBody, { color: theme.textSecondary }]} numberOfLines={2}>{a.body}</Text>
+                </Pressable>
+              );
+            })}
+            {recentQuestions.map((q) => {
+              const timeAgo = getTimeAgo(q.createdAt);
+              return (
+                <Pressable
+                  key={`q-${q.id}`}
+                  style={[styles.activityCard, { backgroundColor: theme.surface, borderColor: theme.border }]}
+                  onPress={() => {
+                    if (Platform.OS !== 'web') Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    router.push({ pathname: '/community/[id]', params: { id: q.id } });
+                  }}
+                >
+                  <View style={styles.activityTop}>
+                    <View style={[styles.activityAvatar, { backgroundColor: Colors.primary + '18' }]}>
+                      <Text style={styles.activityAvatarText}>{q.authorName?.charAt(0)?.toUpperCase() || '?'}</Text>
+                    </View>
+                    <View style={styles.activityMeta}>
+                      <Text style={[styles.activityAuthor, { color: theme.text }]}>{q.authorName}</Text>
+                      <Text style={[styles.activityTime, { color: theme.textTertiary }]}>{timeAgo}</Text>
+                    </View>
+                    {q.category && (
+                      <View style={[styles.activityCatBadge, { backgroundColor: Colors.accent + '12' }]}>
+                        <Text style={[styles.activityCatText, { color: Colors.accent }]}>{q.category}</Text>
                       </View>
                     )}
                   </View>
-                  <Pressable
-                    style={[s.connectBtn, { backgroundColor: BLUE + '14' }]}
-                    onPress={() => router.push(`/vendor/${v.userId}`)}
-                  >
-                    <Text style={[s.connectBtnText, { color: BLUE }]}>View</Text>
-                  </Pressable>
+                  <Text style={[styles.activityTitle, { color: theme.text }]} numberOfLines={2}>{q.title}</Text>
+                  {q.feedReason && (
+                    <View style={[styles.feedReasonTag, { backgroundColor: Colors.primary + '10' }]}>
+                      <Feather
+                        name={q.feedReason === 'From your community' ? 'users' : q.feedReason === 'Based on your interests' ? 'heart' : q.feedReason === 'Trending' ? 'trending-up' : 'help-circle'}
+                        size={11}
+                        color={Colors.primary}
+                      />
+                      <Text style={[styles.feedReasonText, { color: Colors.primary }]}>{q.feedReason}</Text>
+                    </View>
+                  )}
+                  <View style={styles.activityStats}>
+                    <View style={styles.activityStat}>
+                      <Feather name="arrow-up" size={13} color={theme.textTertiary} />
+                      <Text style={[styles.activityStatText, { color: theme.textSecondary }]}>{q.upvoteCount || 0}</Text>
+                    </View>
+                    <View style={styles.activityStat}>
+                      <Feather name="message-circle" size={13} color={theme.textTertiary} />
+                      <Text style={[styles.activityStatText, { color: theme.textSecondary }]}>{q.replyCount || 0} replies</Text>
+                    </View>
+                  </View>
                 </Pressable>
               );
             })}
           </View>
         )}
-
-        {/* ── COMMUNITY PULSE ── */}
-        <View style={[s.card, { marginTop: 8, marginBottom: 4 }]}>
-          <View style={s.sectionHeader}>
-            <Text style={s.sectionTitle}>Community Pulse</Text>
-            <Pressable onPress={() => router.push('/(tabs)/community')}>
-              <Text style={[s.seeAll, { color: BLUE }]}>Ask</Text>
-            </Pressable>
-          </View>
-          {questions.length > 0 ? (
-            questions.map(renderQuestion)
-          ) : (
-            <View style={s.emptySection}>
-              <Feather name="message-circle" size={28} color="#D1D5DB" />
-              <Text style={s.emptyText}>No questions yet in your communities</Text>
-              <Pressable onPress={() => router.push('/(tabs)/community')}>
-                <Text style={[s.emptyAction, { color: BLUE }]}>Ask the first question →</Text>
-              </Pressable>
-            </View>
-          )}
-        </View>
-
-        {/* ── BECOME A VENDOR CTA ── */}
-        {!isAuthenticated && (
-          <Pressable style={s.ctaBanner} onPress={() => router.push('/auth/register')}>
-            <View style={{ flex: 1 }}>
-              <Text style={s.ctaTitle}>Offer services to your community</Text>
-              <Text style={s.ctaSub}>Join as a vendor and grow your business</Text>
-            </View>
-            <View style={[s.ctaBtn, { backgroundColor: '#fff' }]}>
-              <Text style={[s.ctaBtnText, { color: BLUE }]}>Get started →</Text>
-            </View>
-          </Pressable>
-        )}
       </ScrollView>
+
+      <UpgradeModal visible={showUpgrade} onClose={() => setShowUpgrade(false)} />
     </View>
   );
 }
 
-const s = StyleSheet.create({
+const styles = StyleSheet.create({
   container: { flex: 1 },
-  header: {
-    backgroundColor: CARD,
-    paddingHorizontal: 14,
-    paddingBottom: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.06,
-    shadowRadius: 4,
-    elevation: 3,
-    zIndex: 10,
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingBottom: 12, borderBottomWidth: 1 },
+  headerLeft: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+  logoText: { fontSize: 28, fontFamily: 'Inter_700Bold', color: '#F08C6A', letterSpacing: -0.5 },
+  headerTitle: { fontSize: 13, fontFamily: 'Inter_600SemiBold', letterSpacing: -0.1 },
+  headerIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center' as const, justifyContent: 'center' as const, position: 'relative' as const },
+  bellBadge: {
+    position: 'absolute' as const,
+    top: 2,
+    right: 2,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: Colors.primary,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    paddingHorizontal: 3,
   },
-  logo: { fontFamily: 'Inter_700Bold', fontSize: 22, color: BLUE, letterSpacing: -0.5 },
-  searchBar: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: '#F0F2F5',
-    borderRadius: 24,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
+  bellBadgeText: {
+    fontSize: 9,
+    fontFamily: 'Inter_700Bold',
+    color: '#FFF',
   },
-  searchPlaceholder: { fontFamily: 'Inter_400Regular', fontSize: 13, color: '#9CA3AF', flex: 1 },
-  iconBtn: { position: 'relative', width: 36, height: 36, borderRadius: 18, backgroundColor: '#F0F2F5', alignItems: 'center', justifyContent: 'center' },
-  notifBadge: {
-    position: 'absolute', top: -2, right: -2, width: 16, height: 16, borderRadius: 8,
-    backgroundColor: '#E41E3F', alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: '#fff',
-  },
-  notifBadgeText: { color: '#fff', fontSize: 9, fontFamily: 'Inter_700Bold' },
-  headerAvatar: { width: 36, height: 36, borderRadius: 18, borderWidth: 2, borderColor: BLUE },
-  card: {
-    backgroundColor: CARD,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 3,
-    elevation: 2,
-  },
-  composerRow: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 12 },
-  composerAvatar: { width: 42, height: 42, borderRadius: 21, flexShrink: 0 },
-  composerInput: {
-    flex: 1, backgroundColor: '#F0F2F5', borderRadius: 24,
-    paddingHorizontal: 16, paddingVertical: 11,
-  },
-  composerPlaceholder: { fontFamily: 'Inter_400Regular', fontSize: 14, color: '#9CA3AF' },
-  composerActions: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: '#F3F4F6', paddingTop: 10, gap: 4 },
-  composerAction: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingVertical: 6, borderRadius: 8 },
-  composerActionLabel: { fontFamily: 'Inter_600SemiBold', fontSize: 12, color: '#65676B' },
-  sectionHeader: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 14 },
-  sectionTitle: { fontFamily: 'Inter_700Bold', fontSize: 15, color: '#111827' },
-  sectionSub: { fontFamily: 'Inter_400Regular', fontSize: 11, color: '#9CA3AF', marginTop: 2 },
-  seeAll: { fontFamily: 'Inter_600SemiBold', fontSize: 13 },
-  eventCard: {
-    width: 180,
+  scroll: { flex: 1 },
+  topSearchWrap: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 6 },
+  searchBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, height: 48, borderRadius: 24, borderWidth: 1, gap: 10 },
+  searchPlaceholder: { fontSize: 16, fontFamily: 'Inter_400Regular' },
+  sponsoredSection: { paddingHorizontal: 16, marginTop: 12, gap: 10 },
+  sponsoredCard: {
     borderRadius: 16,
-    overflow: 'hidden',
     borderWidth: 1,
-    borderColor: '#F3F4F6',
-    backgroundColor: CARD,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.06,
-    shadowRadius: 3,
-    elevation: 2,
+    overflow: 'hidden' as const,
+    position: 'relative' as const,
   },
-  eventImgWrap: { position: 'relative' },
-  eventImg: { width: '100%', height: 100 },
-  eventPriceBadge: {
-    position: 'absolute', top: 8, left: 8, paddingHorizontal: 8, paddingVertical: 3,
-    borderRadius: 20,
+  sponsoredGradient: {
+    position: 'absolute' as const,
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderRadius: 16,
   },
-  eventPriceText: { color: '#fff', fontFamily: 'Inter_700Bold', fontSize: 10 },
-  eventInfo: { padding: 10 },
-  eventDateBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, alignSelf: 'flex-start', marginBottom: 6 },
-  eventDateMonth: { fontFamily: 'Inter_600SemiBold', fontSize: 10 },
-  eventDateDay: { fontFamily: 'Inter_700Bold', fontSize: 12 },
-  eventTitle: { fontFamily: 'Inter_600SemiBold', fontSize: 12, color: '#111827', lineHeight: 16, marginBottom: 4 },
-  eventLocRow: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-  eventLoc: { fontFamily: 'Inter_400Regular', fontSize: 10, color: '#9CA3AF', flex: 1 },
-  eventSpots: { fontFamily: 'Inter_600SemiBold', fontSize: 10, color: '#EF4444', marginTop: 3 },
-  emptySection: { alignItems: 'center', paddingVertical: 28, gap: 8 },
-  emptyText: { fontFamily: 'Inter_400Regular', fontSize: 13, color: '#9CA3AF' },
-  emptyAction: { fontFamily: 'Inter_600SemiBold', fontSize: 13 },
-  vendorRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderTopWidth: 1, borderTopColor: '#F9FAFB' },
-  vendorAvatarWrap: { position: 'relative', flexShrink: 0 },
-  vendorAvatar: { width: 48, height: 48, borderRadius: 24 },
-  verifiedBadge: {
-    position: 'absolute', bottom: -1, right: -1, width: 18, height: 18, borderRadius: 9,
-    backgroundColor: BLUE, borderWidth: 2, borderColor: '#fff', alignItems: 'center', justifyContent: 'center',
+  sponsoredAccent: {
+    position: 'absolute' as const,
+    left: 0,
+    top: 8,
+    bottom: 8,
+    width: 3,
+    borderRadius: 2,
+    backgroundColor: Colors.primary,
   },
-  vendorName: { fontFamily: 'Inter_700Bold', fontSize: 14, color: '#111827' },
-  vendorRole: { fontFamily: 'Inter_400Regular', fontSize: 12, color: '#6B7280' },
-  vendorStar: { fontFamily: 'Inter_600SemiBold', fontSize: 11, color: '#F59E0B' },
-  vendorReviews: { fontFamily: 'Inter_400Regular', fontSize: 11, color: '#9CA3AF' },
-  connectBtn: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20 },
-  connectBtnText: { fontFamily: 'Inter_600SemiBold', fontSize: 13 },
-  pulseCard: { paddingVertical: 12, borderTopWidth: 1, borderTopColor: '#F9FAFB' },
-  pulseHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 },
-  pulseAvatar: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
-  pulseAvatarText: { color: '#fff', fontFamily: 'Inter_700Bold', fontSize: 14 },
-  pulseName: { fontFamily: 'Inter_600SemiBold', fontSize: 13, color: '#111827' },
-  pulseCommunity: { fontFamily: 'Inter_400Regular', fontSize: 11, color: '#9CA3AF' },
-  pulseTime: { fontFamily: 'Inter_400Regular', fontSize: 11, color: '#9CA3AF' },
-  pulseQuestion: { fontFamily: 'Inter_500Medium', fontSize: 14, color: '#1F2937', lineHeight: 20, marginBottom: 8 },
-  pulseFooter: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  pulseAnswers: { fontFamily: 'Inter_400Regular', fontSize: 12, color: '#6B7280' },
-  answerBtn: { paddingHorizontal: 12, paddingVertical: 5, borderRadius: 20 },
-  answerBtnText: { fontFamily: 'Inter_600SemiBold', fontSize: 12 },
-  ctaBanner: {
-    margin: 16,
-    borderRadius: 20,
-    padding: 20,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 16,
-    backgroundColor: '#111827',
+  sponsoredContent: { paddingLeft: 16, paddingRight: 14, paddingVertical: 14, gap: 8 },
+  sponsoredHeader: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 10 },
+  sponsoredAvatar: { width: 38, height: 38, borderRadius: 19, alignItems: 'center' as const, justifyContent: 'center' as const },
+  sponsoredAvatarText: { fontSize: 16, fontFamily: 'Inter_700Bold', color: Colors.primary },
+  sponsoredMeta: { flex: 1, gap: 3 },
+  sponsoredNameRow: { flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'space-between' as const },
+  sponsoredBizName: { fontSize: 14, fontFamily: 'Inter_600SemiBold', flex: 1, marginRight: 8 },
+  sponsoredPill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10 },
+  sponsoredPillText: { fontSize: 10, fontFamily: 'Inter_500Medium' },
+  sponsoredTypeRow: { flexDirection: 'row' as const },
+  sponsoredTypeBadge: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 4, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6 },
+  sponsoredTypeText: { fontSize: 10, fontFamily: 'Inter_500Medium' },
+  sponsoredTitle: { fontSize: 15, fontFamily: 'Inter_600SemiBold', lineHeight: 20 },
+  sponsoredBody: { fontSize: 13, fontFamily: 'Inter_400Regular', lineHeight: 18 },
+  announcementImage: { width: '100%' as any, height: 140, borderRadius: 10, marginTop: 8, marginBottom: 4 },
+  sponsoredAction: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 4, marginTop: 2 },
+  sponsoredActionText: { fontSize: 12, fontFamily: 'Inter_600SemiBold', color: Colors.primary },
+  promoEmptyCard: {
+    marginHorizontal: 16,
+    borderWidth: 1,
+    borderRadius: 14,
+    padding: 16,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 14,
   },
-  ctaTitle: { fontFamily: 'Inter_700Bold', fontSize: 15, color: '#fff', marginBottom: 3 },
-  ctaSub: { fontFamily: 'Inter_400Regular', fontSize: 12, color: 'rgba(255,255,255,0.7)' },
-  ctaBtn: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 12 },
-  ctaBtnText: { fontFamily: 'Inter_700Bold', fontSize: 13 },
+  promoEmptyIcon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center' as const, justifyContent: 'center' as const },
+  promoEmptyContent: { flex: 1 },
+  promoEmptyTitle: { fontSize: 15, fontFamily: 'Inter_600SemiBold', marginBottom: 2 },
+  promoEmptySub: { fontSize: 13, fontFamily: 'Inter_400Regular', lineHeight: 18 },
+  activityAnnoBody: { fontSize: 13, fontFamily: 'Inter_400Regular', lineHeight: 18, marginTop: 4 },
+  communityPillSection: { marginTop: 14, marginBottom: 4 },
+  communityPillHeader: { flexDirection: 'row' as const, justifyContent: 'space-between' as const, alignItems: 'center' as const, paddingHorizontal: 20, marginBottom: 10 },
+  communityPillTitle: { fontSize: 16, fontFamily: 'Inter_600SemiBold' },
+  communityPillSeeAll: { fontSize: 13, fontFamily: 'Inter_500Medium', color: Colors.primary },
+  communityPillRow: { paddingHorizontal: 20, gap: 8 },
+  communityPill: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 8, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 24, borderWidth: 1 },
+  communityPillIconWrap: { width: 28, height: 28, borderRadius: 14, alignItems: 'center' as const, justifyContent: 'center' as const },
+  communityPillLabel: { fontSize: 13, fontFamily: 'Inter_600SemiBold' },
+  communityPillCount: { minWidth: 20, height: 20, borderRadius: 10, alignItems: 'center' as const, justifyContent: 'center' as const, paddingHorizontal: 5 },
+  communityPillCountText: { fontSize: 11, fontFamily: 'Inter_700Bold', color: '#FFF' },
+  feedReasonTag: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, alignSelf: 'flex-start' as const, marginTop: 2 },
+  feedReasonText: { fontSize: 11, fontFamily: 'Inter_500Medium' },
+  emptyActivity: { marginHorizontal: 20, borderRadius: 16, borderWidth: 1, borderStyle: 'dashed' as const, padding: 28, alignItems: 'center' as const, gap: 8, marginBottom: 8 },
+  activityList: { paddingHorizontal: 20, gap: 10, marginBottom: 8 },
+  activityCard: { borderRadius: 14, borderWidth: 1, padding: 14, gap: 10 },
+  activityTop: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 10 },
+  activityAvatar: { width: 32, height: 32, borderRadius: 16, alignItems: 'center' as const, justifyContent: 'center' as const },
+  activityAvatarText: { fontSize: 14, fontFamily: 'Inter_600SemiBold', color: Colors.primary },
+  activityMeta: { flex: 1 },
+  activityAuthor: { fontSize: 13, fontFamily: 'Inter_600SemiBold' },
+  activityTime: { fontSize: 11, fontFamily: 'Inter_400Regular' },
+  activityCatBadge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
+  activityCatText: { fontSize: 11, fontFamily: 'Inter_500Medium' },
+  activityTitle: { fontSize: 14, fontFamily: 'Inter_500Medium', lineHeight: 20 },
+  activityStats: { flexDirection: 'row' as const, gap: 16 },
+  activityStat: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 4 },
+  activityStatText: { fontSize: 12, fontFamily: 'Inter_400Regular' },
+  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, marginBottom: 14, marginTop: 8 },
+  sectionTitle: { fontSize: 18, fontFamily: 'Inter_600SemiBold' },
+  seeAll: { fontSize: 14, fontFamily: 'Inter_500Medium', color: Colors.primary },
+  eventActions: { flexDirection: 'row', alignItems: 'center' },
+  myEventsLink: { marginRight: 4 },
+  addEventBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 20, borderWidth: 1 },
+  addEventText: { fontSize: 12, fontFamily: 'Inter_600SemiBold' },
+  horizontalList: { paddingHorizontal: 20, paddingBottom: 8 },
+  eventCard: { width: 220, borderRadius: 14, borderWidth: 1, padding: 14, marginRight: 10, flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
+  eventDate: { width: 44, height: 52, borderRadius: 10, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+  eventMonth: { fontSize: 11, fontFamily: 'Inter_600SemiBold' },
+  eventDay: { fontSize: 22, fontFamily: 'Inter_700Bold', marginTop: -2 },
+  eventInfo: { flex: 1, gap: 4 },
+  eventTitle: { fontSize: 13, fontFamily: 'Inter_600SemiBold', lineHeight: 18 },
+  eventMeta: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  eventMetaText: { fontSize: 11, fontFamily: 'Inter_400Regular', flexShrink: 1 },
+  eventBottom: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2 },
+  eventPriceBadge: { alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
+  eventPriceText: { fontSize: 11, fontFamily: 'Inter_600SemiBold' },
+  spotsText: { fontSize: 10, fontFamily: 'Inter_400Regular' },
+  emptyEvents: { marginHorizontal: 20, borderRadius: 16, borderWidth: 1, borderStyle: 'dashed', padding: 28, alignItems: 'center', gap: 8, marginBottom: 8 },
+  emptyEventsTitle: { fontSize: 15, fontFamily: 'Inter_600SemiBold', marginTop: 4 },
+  emptyEventsBody: { fontSize: 13, fontFamily: 'Inter_400Regular', textAlign: 'center', lineHeight: 20 },
+});
+
+
+const uStyles = StyleSheet.create({
+  overlay: { flex: 1, justifyContent: 'flex-end' },
+  backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: 'rgba(0,0,0,0.4)' },
+  sheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, alignItems: 'center' },
+  handle: { width: 40, height: 4, borderRadius: 2, backgroundColor: '#ccc', marginBottom: 20 },
+  iconWrap: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
+  title: { fontSize: 22, fontFamily: 'Inter_700Bold', textAlign: 'center', marginBottom: 10 },
+  body: { fontSize: 14, fontFamily: 'Inter_400Regular', textAlign: 'center', lineHeight: 22, marginBottom: 20 },
+  perks: { width: '100%', gap: 10, marginBottom: 24 },
+  perkRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  perkText: { fontSize: 14, fontFamily: 'Inter_500Medium' },
+  upgradeBtn: { width: '100%', height: 50, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  upgradeBtnText: { fontSize: 16, fontFamily: 'Inter_600SemiBold', color: '#fff' },
+  notNow: { fontSize: 14, fontFamily: 'Inter_400Regular' },
 });
