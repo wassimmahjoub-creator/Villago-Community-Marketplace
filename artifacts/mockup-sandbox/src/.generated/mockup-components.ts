@@ -10,5 +10,10 @@ export const modules: ModuleMap = {
   "./components/mockups/welcome-screen/WelcomeRedesign.tsx": () => import("../components/mockups/welcome-screen/WelcomeRedesign.tsx"),
   "./components/mockups/villago-redesign/CommunityPage.tsx": () => import("../components/mockups/villago-redesign/CommunityPage.tsx"),
   "./components/mockups/villago-redesign/HomeFeed.tsx": () => import("../components/mockups/villago-redesign/HomeFeed.tsx"),
-  "./components/mockups/villago-redesign/ProfilePage.tsx": () => import("../components/mockups/villago-redesign/ProfilePage.tsx")
+  "./components/mockups/villago-redesign/ProfilePage.tsx": () => import("../components/mockups/villago-redesign/ProfilePage.tsx"),
+  "./components/mockups/villago-v2/EventsV2.tsx": () => import("../components/mockups/villago-v2/EventsV2.tsx"),
+  "./components/mockups/villago-v2/ExploreV2.tsx": () => import("../components/mockups/villago-v2/ExploreV2.tsx"),
+  "./components/mockups/villago-v2/HomeFeedV2.tsx": () => import("../components/mockups/villago-v2/HomeFeedV2.tsx"),
+  "./components/mockups/villago-v2/InboxV2.tsx": () => import("../components/mockups/villago-v2/InboxV2.tsx"),
+  "./components/mockups/villago-v2/OnboardingV2.tsx": () => import("../components/mockups/villago-v2/OnboardingV2.tsx")
 };
